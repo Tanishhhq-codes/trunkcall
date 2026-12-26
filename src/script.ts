@@ -6,7 +6,7 @@ export const questions: Question[] = [
   { id: 'pickup', label: 'Pickup', kind: 'yesno', hi: 'pickup service hai kya', en: 'whether you pick the bike up' },
 ]
 const said = (value: string | number, quote: string): Fact => ({ value, quote, by: 'shop' })
-const open: Line = { who: 'rova', text: 'Namaste, main ROVA hoon, ek AI assistant, ek customer ki taraf se call kar raha hoon. Bike servicing ke baare mein poochna tha. Servicing ka total kitna lagega?' }
+const open: Line = { who: 'rova', text: 'Namaste, main Trunk Call app se ek AI assistant bol raha hoon, ek customer ki taraf se. Bike servicing ke baare mein poochna tha. Servicing ka total kitna lagega?' }
 
 export interface Script { lines: Line[]; status: Status; answer: Record<string, Fact>; promise?: string }
 /** Made-up shops and made-up calls. They show the whole flow without phoning anyone or using credit. */
@@ -26,7 +26,7 @@ export const SCRIPTS: Record<string, Script> = {
 }
 /** How each sample line is spoken: Hindi in its own script, which Bulbul reads far better. scripts/voices.ts records them. */
 export const SPOKEN: Record<string, string> = {
-  [open.text]: 'नमस्ते, मैं ROVA हूँ, एक AI assistant, एक customer की तरफ़ से call कर रहा हूँ। Bike servicing के बारे में पूछना था। Servicing का total कितना लगेगा?',
+  [open.text]: 'नमस्ते, मैं Trunk Call app से एक AI assistant बोल रहा हूँ, एक customer की तरफ़ से। Bike servicing के बारे में पूछना था। Servicing का total कितना लगेगा?',
   'Haan ji, full servicing barah sau rupaye. Oil alag nahi lagega.': 'हाँ जी, full servicing बारह सौ रुपये। Oil अलग नहीं लगेगा।',
   'Theek hai. Isme kitna time lagega, aur pickup service hai kya?': 'ठीक है। इसमें कितना time लगेगा, और pickup service है क्या?',
   'Teen ghante mein ho jayega. Haan, pickup kar lenge.': 'तीन घंटे में हो जाएगा। हाँ, pickup कर लेंगे।',

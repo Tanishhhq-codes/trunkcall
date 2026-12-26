@@ -45,7 +45,7 @@ export async function placeCall(o: { phone: string; what: string; questions: Que
   // A mistyped test number must stop every call, not lift the limit.
   if (listed && !only.length) throw new UserError('CALL_ONLY has no full Indian phone number in it. Correct it before calling.', 403)
   if (only.length && !only.includes(to)) throw new UserError('This server may only call its test numbers.', 403)
-  if (!callingHours()) throw new UserError('ROVA only calls between 9 am and 8 pm.')
+  if (!callingHours()) throw new UserError('trunkcall only calls between 9 am and 8 pm.')
   const opening = openingLine(o, o.lang, o.name)
   const firstLine = o.lang === 'en' ? opening : await spoken(opening)
   const count = placedToday()

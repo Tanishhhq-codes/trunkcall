@@ -1,4 +1,4 @@
-/** Checks every outside service ROVA uses, with your real keys. Costs well under ₹1 and never places a phone call. */
+/** Checks every outside service trunkcall uses, with your real keys. Costs well under ₹1 and never places a phone call. */
 import { existsSync } from 'node:fs'
 import { NEED } from '../server/calls.ts'
 
@@ -25,7 +25,7 @@ async function sarvam(path: string, init: RequestInit) {
 }
 const json = (b: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
 
-console.log('\nChecking ROVA against the real services. No phone call is placed.\n')
+console.log('\nChecking trunkcall against the real services. No phone call is placed.\n')
 if (!key) {
   console.log('  FAIL  SARVAM_API_KEY is not set. Run npm run setup, then add it to .env.\n')
   process.exit(1)
@@ -91,5 +91,5 @@ else await step('OpenStreetMap finds shops', async () => {
   return (await res.json()).length ? 'map search answers (few phone numbers in India; add a Google key for more)' : 'no result'
 })
 
-console.log(failed ? `\n${failed} check(s) failed.\n` : '\nEverything ROVA needs is working.\n')
+console.log(failed ? `\n${failed} check(s) failed.\n` : '\nEverything trunkcall needs is working.\n')
 process.exit(failed ? 1 : 0)

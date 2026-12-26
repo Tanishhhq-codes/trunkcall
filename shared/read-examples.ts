@@ -1,6 +1,6 @@
 /** Worked examples for reading a call. Without them Sarvam 105B often returns an empty form. Kept unlike the test cases on purpose. */
 const Q = 'a1 (money) Price: what the servicing costs\nb2 (time) Time: how long it takes\nc3 (yesno) Pickup: whether you pick the bike up'
-const HEAD = `Today is Monday 2026-03-02.\nAbout: bike servicing\nQuestions:\n${Q}\n\nCALLER: Namaste, main ROVA hoon, ek AI assistant, Asha ki taraf se. Servicing ka total kitna lagega?\n`
+const HEAD = `Today is Monday 2026-03-02.\nAbout: bike servicing\nQuestions:\n${Q}\n\nCALLER: Namaste, main Trunk Call app se ek AI assistant bol raha hoon, Asha ki taraf se. Servicing ka total kitna lagega?\n`
 const none = { promise: '', promiseQuote: '', promiseDue: '', asked: '' }
 export const EXAMPLES: [string, object][] = [
   [`${HEAD}SHOP: Dhai hazaar lagenge, pickup kar lenge.`,
@@ -8,7 +8,7 @@ export const EXAMPLES: [string, object][] = [
   [`${HEAD}SHOP: Aap kaun bol rahe ho? Machine hai kya?`,
     { answers: [], outcome: 'answered', ...none, lang: 'hinglish', say: 'Haan ji, main ek AI assistant hoon, Asha ke liye pooch raha hoon. Servicing kitne mein ho jayegi?', sayVoice: 'हाँ जी, मैं एक AI assistant हूँ, Asha के लिए पूछ रहा हूँ। Servicing कितने में हो जाएगी?' }],
   [`${HEAD}SHOP: Pickup to ho jayega, par aap bol kaun rahe ho?`,
-    { answers: [{ id: 'c3', value: 'yes', quote: 'Pickup to ho jayega' }], outcome: 'answered', ...none, lang: 'hinglish', say: 'Main ROVA hoon ji, ek AI assistant, Asha ki taraf se. Servicing ka kitna lagega?', sayVoice: 'मैं ROVA हूँ जी, एक AI assistant, Asha की तरफ़ से। Servicing का कितना लगेगा?' }],
+    { answers: [{ id: 'c3', value: 'yes', quote: 'Pickup to ho jayega' }], outcome: 'answered', ...none, lang: 'hinglish', say: 'Ji, main Trunk Call app se ek AI assistant bol raha hoon, Asha ki taraf se. Servicing ka kitna lagega?', sayVoice: 'मैं trunkcall हूँ जी, एक AI assistant, Asha की तरफ़ से। Servicing का कितना लगेगा?' }],
   [`${HEAD}SHOP: Kitni gaadiyan hain?`,
     { answers: [], outcome: 'answered', ...none, asked: 'Kitni gaadiyan hain?', lang: 'hinglish', say: 'Ye main Asha se confirm kar leta hoon ji. Servicing ka kitna lagega?', sayVoice: 'ये मैं Asha से confirm कर लेता हूँ जी। Servicing का कितना लगेगा?' }],
   [`${HEAD}SHOP: Kaunsi gaadi hai?`,

@@ -22,7 +22,7 @@ async function setup(page: Page, calls: boolean) {
     if (path === 'plan') return /reminder/.test(body.text) ? json({ job: null, tasks: [{ title: 'Pay the rent', who: 'me', due: body.today }], search: '' }) : /broken/.test(body.text) ? json({ error: "Today's credit limit is used up." }, 429) : json({ job: { what: '1TB SSD', place: 'Meerut', budget: 6000, count: 3, questions: QS, business: null }, tasks: [], search: 'computer shop' })
     if (path === 'places') return json({ places: PLACES, around: 'Meerut', source: 'google' })
     if (path === 'call') return json({ id: `call-${body.phone}` })
-    if (path === 'call/status') return json(body.id.endsWith('1') ? { state: 'no_answer' } : { state: 'ended', seconds: 48, lines: [{ who: 'rova', text: 'Namaste, main ROVA hoon, ek AI assistant.' }, { who: 'shop', text: body.id.endsWith('2') ? '5,500 final, stock hai, 5 saal warranty' : '5200 lagega. Warranty kal batata hoon.' }] })
+    if (path === 'call/status') return json(body.id.endsWith('1') ? { state: 'no_answer' } : { state: 'ended', seconds: 48, lines: [{ who: 'rova', text: 'Namaste, main Trunk Call app se ek AI assistant bol raha hoon.' }, { who: 'shop', text: body.id.endsWith('2') ? '5,500 final, stock hai, 5 saal warranty' : '5200 lagega. Warranty kal batata hoon.' }] })
     if (path === 'read') {
       const [p, a, w] = body.questions.map((q: any) => q.id)
       const all = body.lines.map((l: any) => l.text).join(' ')
@@ -190,7 +190,7 @@ async function demo() {
   page.on('request', (r) => r.url().includes('/voice/') && heard.push(r.url()))
   page.on('pageerror', (e) => problems.push(e.message))
   const check = (what: string, ok: unknown) => (ok || failures++, console.log(ok ? 'PASS' : 'FAIL', 'demo', what))
-  const phone = page.getByRole('group', { name: /^Demo of ROVA/ })
+  const phone = page.getByRole('group', { name: /^Demo of trunkcall/ })
   const has = (text: string | RegExp, ms = 9000) => phone.getByText(text).first().waitFor({ timeout: ms }).then(() => true, () => false)
   try {
     await page.goto(url)
@@ -204,7 +204,7 @@ async function demo() {
     await phone.getByRole('button', { name: 'Approve' }).click()
     check('approving starts the pretend call', await has('Ringing…'))
     await phone.getByRole('button', { name: 'Hear the demo call' }).click()
-    check('the conversation appears', await has(/^Namaste, main ROVA hoon/))
+    check('the conversation appears', await has(/^Namaste, main Trunk Call app se/))
     await page.waitForTimeout(600)
     check('sound uses the free recording', heard.length > 0)
     await phone.getByRole('button', { name: 'Mute demo' }).click()

@@ -50,3 +50,10 @@ describe('a question the customer never answered', () => {
     expect(line).not.toMatch(/final price/)
   })
 })
+
+describe('the opening line', () => {
+  it('says Trunk Call, that it is an AI, and for whom', () => {
+    expect(openingLine(job, 'hinglish', 'Asha')).toMatch(/^Namaste, main Trunk Call app se ek AI assistant bol raha hoon, Asha ki taraf se\. /)
+    expect(openingLine(job, 'en', '')).toMatch(/^Hello, this is an AI assistant from the Trunk Call app, calling for a customer\. /)
+  })
+})

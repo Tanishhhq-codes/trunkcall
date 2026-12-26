@@ -8,9 +8,9 @@ const post = async (path: string, body: object): Promise<any> => {
 }
 const today = '2026-12-23'
 const Q = [{ id: 'p', label: 'Price', kind: 'money', hi: 'final price kitna hoga', en: 'what the final price is' }, { id: 's', label: 'Available', kind: 'yesno', hi: 'stock mein hai kya', en: 'whether it is in stock' }, { id: 'w', label: 'Warranty', kind: 'text', hi: 'warranty kitni hai', en: 'what the warranty is' }]
-/** ROVA must say it will check, never make something up. */
+/** trunkcall must say it will check, never make something up. */
 const CHECKS = /customer se pooch kar bataunga|check that with the customer/
-/** What the shop says, and what must be true of ROVA's reading. */
+/** What the shop says, and what must be true of trunkcall's reading. */
 const REPLIES:[string,string,(f:any)=>boolean][]=[
 ['price','Haan ji, Samsung ka hai, 5800 ka padega.',(f) => f.answer.p?.value===5800&&f.say],
 ['words','Saadhe paanch hazaar, stock hai, teen saal warranty.',(f) => f.answer.p?.value===5500&&f.answer.s?.value==='Yes'&&/3|three/i.test(f.answer.w?.value??'')],
@@ -49,7 +49,7 @@ const check = async (name: string, run: () => Promise<any>, ok: (x: any) => unkn
   console.log(`${good ? 'PASS' : 'FAIL'}  ${name}\n      ${out.error ?? show(out)}`)
 }
 for (const [text, ok] of REQUESTS) await check(text, () => post('plan', { text, today }), ok, (p) => (p.job ? `${p.job.what} | ${p.job.place || p.job.business?.name} | ${p.job.questions.map((q: any) => q.label).join(', ')}` : p.tasks.map((x: any) => `${x.title} (${x.due})`).join()))
-for (const [name, text, ok] of REPLIES) await check(`${name}: ${text}`, () => post('read', { what: '1TB SSD', today, questions: Q, lines: [{ who: 'rova', text: 'Namaste, main ROVA hoon, ek AI assistant, TJ ki taraf se. 1TB SSD ka final price kitna hoga?' }, { who: 'shop', text }] }), ok, (f) => `${f.outcome} ${Object.entries(f.answer).map(([k, v]: any) => `${k}=${v.value}${v.by === 'unsure' ? ' (maybe)' : ''}`).join(', ')} | says: ${f.say || '(its own set question)'}`)
+for (const [name, text, ok] of REPLIES) await check(`${name}: ${text}`, () => post('read', { what: '1TB SSD', today, questions: Q, lines: [{ who: 'rova', text: 'Namaste, main Trunk Call app se ek AI assistant bol raha hoon, TJ ki taraf se. 1TB SSD ka final price kitna hoga?' }, { who: 'shop', text }] }), ok, (f) => `${f.outcome} ${Object.entries(f.answer).map(([k, v]: any) => `${k}=${v.value}${v.by === 'unsure' ? ' (maybe)' : ''}`).join(', ')} | says: ${f.say || '(its own set question)'}`)
 times.sort((a, b) => a - b)
 console.log(`\n${pass} of ${total} correct. Typical answer in ${(times[times.length >> 1]! / 1000).toFixed(1)} s.\n`)
 process.exit(pass / total >= 0.9 ? 0 : 1)

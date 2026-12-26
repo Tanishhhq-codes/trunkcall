@@ -82,7 +82,7 @@ describe('evidence', () => {
     expect(read([], 'Abhi customer hai, ek ghante baad call karo', { outcome: 'call_later' }).outcome).toBe('call_later')
   })
   it('drops an invented quote', () => expect(read([{ id: 'p', value: '5500', quote: 'only 5,500' }], 'baad mein bataunga').answer.p).toBeUndefined())
-  it("never takes ROVA's words as the shop's", () => expect(read([{ id: 'p', value: '999', quote: 'Price 999' }], 'ruko').answer.p).toBeUndefined())
+  it("never takes trunkcall's words as the shop's", () => expect(read([{ id: 'p', value: '999', quote: 'Price 999' }], 'ruko').answer.p).toBeUndefined())
   it('drops a promise nobody made', () => expect(read([], 'theek hai', { promise: 'Send a quote', promiseQuote: 'kal bhej dunga' }).promise).toBeNull())
   it('keeps a promise with its date', () => expect(read([], 'kal bhej dunga', { promise: 'Send the quote', promiseQuote: 'kal bhej dunga', promiseDue: '2026-12-24' }).promise).toEqual({ text: 'Send the quote', due: '2026-12-24' }))
 })

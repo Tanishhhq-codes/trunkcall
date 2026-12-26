@@ -10,7 +10,7 @@ await page.getByText('Best confirmed price').waitFor()
 await page.evaluate(() => {
   const card = document.createElement('div')
   card.id = 'share'
-  card.innerHTML = '<div><h1 class="rova-h1">Stop calling around.<br>Just tell <em>ROVA.</em></h1><p>Voice AI that phones India’s local shops, in Hindi and Hinglish</p></div>'
+  card.innerHTML = '<div><h1 class="rova-h1">Stop calling around.<br>Just tell <em>trunkcall.</em></h1><p>Voice AI that phones India’s local shops, in Hindi and Hinglish</p></div>'
   document.querySelector('.rova-stage')!.append(card)
   card.append(document.querySelector('.rova-phone-wrap')!)
   // Nothing but the card: hide every neighbour on the way up.

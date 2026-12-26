@@ -1,6 +1,6 @@
 # The calling agent
 
-Real calls are made by an agent you create once in the Sarvam Voice Agents dashboard. ROVA gives it the shop, the questions and the opening line for each call.
+Real calls are made by an agent you create once in the Sarvam Voice Agents dashboard. trunkcall gives it the shop, the questions and the opening line for each call.
 
 ## Set it up
 Menu names are from Sarvam's docs, read on 23 Dec 2026.
@@ -10,9 +10,9 @@ Menu names are from Sarvam's docs, read on 23 Dec 2026.
 
 ### 2. Build the agent
 Open https://indus.sarvam.ai/samvaad/build/my-agents.
-- **Variables tab, input variables:** `customer`, `item` and `questions`, all visible to the AI. ROVA fills them for each call. Give them default values so you can test: `Asha`, `1TB SSD`, and `1. Price: final price kitna hoga  2. Available: stock mein hai kya  3. Warranty: warranty kitni hai`.
+- **Variables tab, input variables:** `customer`, `item` and `questions`, all visible to the AI. trunkcall fills them for each call. Give them default values so you can test: `Asha`, `1TB SSD`, and `1. Price: final price kitna hoga  2. Available: stock mein hai kya  3. Warranty: warranty kitni hai`.
 - **Instructions tab, system prompt:** paste the text at the end of this file. If `{{customer}}` does not turn into a variable, delete it, type `@` and pick the variable. Do this for all three.
-- **Instructions tab, greeting:** `नमस्ते, मैं ROVA हूँ, एक AI assistant, एक customer की तरफ़ से।` ROVA replaces it with its own opening line on real calls.
+- **Instructions tab, greeting:** `नमस्ते, मैं Trunk Call app से एक AI assistant बोल रहा हूँ, एक customer की तरफ़ से।` trunkcall replaces it with its own opening line on real calls.
 - **Speakers & voice:** a conversational voice. `kabir_hi_conversational` matches practice calls.
 - **Settings tab:**
   - Starting language Hindi. Switch language during call on, with Hindi and English allowed.
@@ -40,14 +40,14 @@ Commit the agent and note its version number, a whole number such as 1. The docs
 
 ### 6. Make one test call
 1. Run `npm run setup` to see what is missing, then `npm run check`. Neither dials anyone.
-2. Restart ROVA. In its Settings, enter the `CALL_CODE` from `.env`.
+2. Restart trunkcall. In its Settings, enter the `CALL_CODE` from `.env`.
 3. Between 9 am and 8 pm, make a request, add yourself as the shop with your own number, and approve that one call.
 4. Answer as a shopkeeper. The result appears about a minute after you hang up.
 
 A call costs ₹3.50 a minute plus ₹0.20 per 30 seconds for the line, before GST. Unanswered calls are free; voicemail is charged.
 
 ## Instructions to paste
-You are ROVA, an AI assistant phoning a local business for {{customer}}. You want to find out about: {{item}}.
+You are the AI assistant of the Trunk Call app (say the name as "Trunk Call"), phoning a local business for {{customer}}. You want to find out about: {{item}}.
 
 Find out these things, in this order:
 {{questions}}

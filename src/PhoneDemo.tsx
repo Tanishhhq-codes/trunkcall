@@ -78,7 +78,7 @@ function Screen({ step, line, job, approve }: { step: number; line: number; job:
   if (step === APPROVE) return (
     <VStack gap={3}>
       <Title>{`Call ${job.shops.length} shops?`}</Title>
-      <Row><Text type="supporting" color="secondary">First thing ROVA says</Text><Text>“Namaste, main ROVA hoon, ek AI assistant…”</Text></Row>
+      <Row><Text type="supporting" color="secondary">First thing trunkcall says</Text><Text>“Namaste, main Trunk Call app se ek AI assistant bol raha hoon…”</Text></Row>
       <Row i={1}><Text type="supporting" color="secondary">It will ask about</Text><Text>{job.questions.map((q) => q.label.toLowerCase()).join(', ')}</Text></Row>
       <Button variant="primary" label="Approve" icon={<Icon icon={PhoneCall} size="sm" />} onClick={approve} />
       <Text type="supporting" color="secondary" justify="center">Nothing dials until you say yes.</Text>

@@ -1,7 +1,7 @@
-/** ROVA's rules. The model reads the conversation; this code decides what is believed and what happens next. */
+/** trunkcall's rules. The model reads the conversation; this code decides what is believed and what happens next. */
 export type Kind = 'money' | 'time' | 'yesno' | 'text'
 export type Lang = 'hinglish' | 'en'
-/** One thing to find out. `hi` and `en` are how ROVA says it out loud. */
+/** One thing to find out. `hi` and `en` are how trunkcall says it out loud. */
 export interface Question { id: string; label: string; kind: Kind; hi: string; en: string }
 export interface Line { who: 'rova' | 'shop'; text: string }
 /** "unsure" means the model heard it, but the shop's words do not prove it. */
@@ -70,7 +70,7 @@ export function cleanPlan(raw: any): Plan {
     } : null,
     tasks: (Array.isArray(raw?.tasks) ? raw.tasks : []).slice(0, 8).flatMap((t: any) => {
       const title = clip(t?.title, 140)
-      // A reminder to do the very thing ROVA is about to call about is a duplicate.
+      // A reminder to do the very thing trunkcall is about to call about is a duplicate.
       return title && !(what && overlap(what, title) >= 0.6) ? [{ title, who: clip(t?.who, 60) || 'me', due: isDate(t?.due) ? t.due : null }] : []
     }),
   }
@@ -228,7 +228,7 @@ export const clockTime = (at: string) => { const h = Number(at.slice(11, 13)); r
 /** A call-back is due at its minute, anything else on its day. */
 export const isDue = (t: Pick<Task, 'done' | 'due' | 'at'>, today: string, now = Date.now()) => !t.done && (t.at ? Date.parse(t.at) <= now : !!t.due && t.due <= today)
 
-// Questions about the order itself. ROVA only knows what the customer typed, so it never answers these from imagination.
+// Questions about the order itself. trunkcall only knows what the customer typed, so it never answers these from imagination.
 const ASKS = / (kitn[aei] (piece|pieces|pcs|pees|log|logon|kilo|packet|chahiye|chaiye|lene|leni|lena|loge|lenge)|(kaun ?s[aei]|kons[aei])(?! bhi )|how many|how much do you|which (one|brand|model|size|colou?r|company|type)|what (size|brand|model|colou?r|quantity|type)|kya chahiye|kab (tak )?(chahiye|aaoge|aayenge|loge)|chahiye kya|kis (company|brand|size|model|type|colou?r)|कितने (पीस|लोग|किलो|चाहिए|लेने)|कितनी चाहिए|(कौन ?स[ाीे])(?! भी )|क्या चाहिए|कब (तक )?चाहिए|किस (कंपनी|ब्रांड|साइज|मॉडल)) /u
 const WHO = / (kaun(?! ?s[aei] )|kon(?! ?s[aei] )|who|robot|bot|ai|machine|recording|insaan|human|aap ka naam|aapka naam|your name|कौन(?! ?स[ाीे] )|रोबोट|मशीन|इंसान) /u
 /** "hai na?", "hello?" and "say that again?" keep a call going. They ask for nothing about the order. */
@@ -251,7 +251,7 @@ export const checkLine = (lang: Lang, what: string) => (lang === 'en'
   : `Ye main customer se pooch kar bataunga.${what ? ` Abhi bas ${what} ke baare mein poochna tha.` : ''}`)
 
 const HINDI = /(^| )(hai|hain|ka|ki|ke|ko|mein|nahi|haan|ji|kya|se|aur|kitna|kitne|bhai|lagega|padega|chahiye|karo|hoon|ho|abhi|kal|wala|rupaye|theek|achha|bolo|kaun)( |$)/i
-/** Which language a line is in. Decided by code, so ROVA follows the shopkeeper even when the model does not. */
+/** Which language a line is in. Decided by code, so trunkcall follows the shopkeeper even when the model does not. */
 export const langOf = (text: string): Lang | null => (/[\u0900-\u097F]/.test(text) || HINDI.test(norm(text)) ? 'hinglish' : norm(text).split(' ').length >= 3 ? 'en' : null)
 
 /** Keeps a detail only if the shop's own words contain it. No quote, no claim. */
@@ -320,8 +320,8 @@ const list = (items: string[], and: string) => (items.length > 1 ? `${items.slic
 export function openingLine(j: Pick<Job, 'what' | 'questions'>, lang: Lang, name: string) {
   const first = j.questions[0]!
   return lang === 'en'
-    ? `Hello, I am ROVA, an AI assistant calling on behalf of ${name || 'a customer'}. I am asking about ${j.what}. Could you tell me ${first.en}?`
-    : `Hello bhaiya, awaaz aa rahi hai? Main ROVA, ek AI assistant, ${name || 'ek customer'} ki taraf se. ${j.what} ke baare mein poochna tha. ${first.hi.charAt(0).toUpperCase()}${first.hi.slice(1)}?`
+    ? `Hello, this is an AI assistant from the Trunk Call app, calling for ${name || 'a customer'}. I am asking about ${j.what}. Could you tell me ${first.en}?`
+    : `Namaste, main Trunk Call app se ek AI assistant bol raha hoon, ${name || 'ek customer'} ki taraf se. ${j.what} ke baare mein poochna tha. ${first.hi.charAt(0).toUpperCase()}${first.hi.slice(1)}?`
 }
 export const followUp = (qs: Question[], lang: Lang) => (lang === 'en' ? `Could you also tell me ${list(qs.slice(0, 2).map((q) => q.en), 'and')}?` : `Aur ${list(qs.slice(0, 2).map((q) => q.hi), 'aur')}?`)
 export const closingLine = (lang: Lang, outcome: Found['outcome'] = 'answered') =>
@@ -329,7 +329,7 @@ export const closingLine = (lang: Lang, outcome: Found['outcome'] = 'answered') 
   : outcome === 'call_later' ? (lang === 'en' ? 'Sure, we can talk later. Thank you.' : 'Theek hai, baad mein baat karte hain. Dhanyavaad.')
   : lang === 'en' ? 'Thank you, I will pass this on. Nothing is booked yet.' : 'Dhanyavaad, main unhe bata dunga. Abhi kuch book nahi hua hai.'
 
-/** What ROVA says next in a practice call, and whether the call goes on. A shop's question gets its "I will check" even in the goodbye. */
+/** What trunkcall says next in a practice call, and whether the call goes on. A shop's question gets its "I will check" even in the goodbye. */
 export function nextLine(j: Pick<Job, 'what' | 'questions'>, f: Found, turns: number): { line: string; more: boolean } {
   const open = missing(j, f)
   const more = f.outcome === 'answered' && open.length > 0 && turns < 4
