@@ -1,0 +1,93 @@
+import { AppShell } from '@astryxdesign/core/AppShell'
+import { CommandPalette } from '@astryxdesign/core/CommandPalette'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { TopNav, TopNavHeading, TopNavItem } from '@astryxdesign/core/TopNav'
+import { createStaticSource } from '@astryxdesign/core/Typeahead'
+import { Phone, Search, Settings2, Volume2, VolumeX } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { isDue } from '../shared/core.ts'
+import { work } from './caller.ts'
+import { FollowUps } from './FollowUps.tsx'
+import { Home } from './Home.tsx'
+import { HowItWorks, NotFound, Privacy } from './Learn.tsx'
+import { JobView } from './Job.tsx'
+import { Memory } from './Memory.tsx'
+import { Requests } from './Requests.tsx'
+import { Settings } from './Settings.tsx'
+import { setSettings, today, useData } from './store.ts'
+import { go, useClock, usePath } from './ui.tsx'
+import { hush } from './voice.ts'
+
+const PLACES = [['home', 'New call'], ['requests', 'Requests'], ['followups', 'Follow-ups'], ['memory', 'Memory'], ['how', 'How it works']] as const
+
+/** Reminders work while ROVA is open in a tab. */
+function useReminders() {
+  const { tasks, settings } = useData()
+  useEffect(() => {
+    if (!settings.notify || !('Notification' in window) || Notification.permission !== 'granted') return
+    const check = () => {
+      const day = today()
+      const due = tasks.filter((t) => isDue(t, day))
+      // Once a day for the list, and once more for each call-back when its time comes.
+      const [on, ...told] = (localStorage.getItem('rova.reminded') ?? '').split(',')
+      const timed = due.filter((t) => t.at).map((t) => t.id)
+      if (!due.length || (on === day && timed.every((x) => told.includes(x)))) return
+      localStorage.setItem('rova.reminded', [day, ...timed].join())
+      try {
+        new Notification(due.length === 1 ? due[0]!.title : `${due.length} follow-ups are due`, { body: due.slice(0, 4).map((t) => t.title).join('\n') })
+      } catch {}
+    }
+    check()
+    const timer = setInterval(check, 60_000)
+    return () => clearInterval(timer)
+  }, [tasks, settings.notify])
+}
+
+export default function App() {
+  const d = useData()
+  const [page = 'home', rest = ''] = usePath().split(/\/(.*)/s)
+  const [search, setSearch] = useState(false)
+  useReminders()
+  useClock()
+  useEffect(() => {
+    work()
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') e.preventDefault(), setSearch(true)
+    }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  }, [])
+  const source = useMemo(() => createStaticSource([
+    ...PLACES.map(([id, label]) => ({ id, label })), { id: 'settings', label: 'Settings' }, { id: 'privacy', label: 'Privacy' },
+    ...d.jobs.map((j) => ({ id: `requests/${j.id}`, label: j.place ? `${j.what}, ${j.place}` : j.what })),
+  ]), [d.jobs])
+  const due = d.tasks.filter((t) => isDue(t, today())).length
+  const job = page === 'requests' && d.jobs.find((j) => j.id === rest)
+  const title = job ? job.what : ({ requests: 'Requests', followups: 'Follow-ups', memory: 'Memory', settings: 'Settings', how: 'How it works', privacy: 'Privacy' } as Record<string, string>)[page]
+  useEffect(() => void (document.title = title ? `${title} | ROVA` : 'ROVA: AI that calls local shops for you, in Hindi and Hinglish'), [title])
+  const quiet = d.settings.voice === 'off'
+  return (
+    <AppShell
+      contentPadding={0}
+      variant="surface"
+      mobileNav={{ breakpoint: 'md' }}
+      topNav={
+        <TopNav
+          heading={<TopNavHeading heading="ROVA" headingHref="#/home" logo={<Icon icon={Phone} size="sm" color="accent" />} />}
+          centerContent={PLACES.map(([id, label]) => <TopNavItem key={id} label={id === 'followups' && due ? `${label} ${due}` : label} href={`#/${id}`} isSelected={page === id} />)}
+          endContent={
+            <>
+              <IconButton variant="ghost" label={quiet ? 'Turn sound on' : 'Turn sound off'} icon={quiet ? <VolumeX /> : <Volume2 />} onClick={() => (hush(), setSettings({ voice: quiet ? 'sarvam' : 'off' }))} />
+              <IconButton variant="ghost" label="Search" icon={<Search />} onClick={() => setSearch(true)} />
+              <IconButton variant="ghost" label="Settings" icon={<Settings2 />} onClick={() => go('settings')} />
+            </>
+          }
+        />
+      }
+    >
+      {job ? <JobView key={job.id} j={job} /> : page === 'requests' ? (rest ? <NotFound /> : <Requests />) : page === 'followups' ? <FollowUps /> : page === 'memory' ? <Memory /> : page === 'settings' ? <Settings /> : page === 'how' ? <HowItWorks /> : page === 'privacy' ? <Privacy /> : page === 'home' ? <Home /> : <NotFound />}
+      <CommandPalette isOpen={search} onOpenChange={setSearch} searchSource={source} label="Search ROVA" onValueChange={(to) => (setSearch(false), go(to))} />
+    </AppShell>
+  )
+}

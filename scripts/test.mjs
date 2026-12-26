@@ -1,0 +1,6 @@
+/** Runs the tests from the folder's true path. VS Code can open it as "c:\" in lower case, and Vitest then loads twice and finds no tests. */
+import { spawnSync } from 'node:child_process'
+import { realpathSync } from 'node:fs'
+
+const cwd = realpathSync.native('.')
+process.exit(spawnSync(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', ...process.argv.slice(2)], { cwd, stdio: 'inherit' }).status ?? 1)

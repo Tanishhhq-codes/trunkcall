@@ -1,0 +1,238 @@
+/** Drives the running app in Edge. Every /api answer is faked here: no phone rings and no credit is used. */
+import { mkdir } from 'node:fs/promises'
+import { chromium, type Page } from 'playwright-core'
+
+const url = process.argv[2] ?? 'http://localhost:8790'
+await mkdir('shots', { recursive: true })
+const browser = await chromium.launch({ channel: process.env.BROWSER ?? 'msedge' })
+let failures = 0
+
+const fact = (value: string | number, quote: string, by = 'shop') => ({ value, quote, by })
+const QS = [{ label: 'Price', kind: 'money', hi: 'final price kitna hoga', en: 'what the price is' }, { label: 'Available', kind: 'yesno', hi: 'stock mein hai kya', en: 'whether it is in stock' }, { label: 'Warranty', kind: 'text', hi: 'warranty kitni hai', en: 'what the warranty is' }]
+const PLACES = [['Verma Infotech', '98100 00001', 1.1, 4.4, 320], ['ABC Computers', '98100 00002', 0.6, 4.1, 95], ['No Number Store', '', 0.3, 4.9, 12], ['Gupta Digital', '98100 00003', 2.2, 4.7, 540]].map(([name, phone, km, rating, ratings], i) => ({ id: `${i}`, name, phone, km, rating, ratings, address: 'Meerut', map: 'https://maps.google.com' }))
+
+async function setup(page: Page, calls: boolean) {
+  const sent: { path: string; body: any }[] = []
+  await page.route('**/api/**', async (r) => {
+    const path = new URL(r.request().url()).pathname.replace('/api/', '')
+    const body = r.request().postDataJSON?.() ?? {}
+    sent.push({ path, body })
+    const json = (j: unknown, status = 200) => r.fulfill({ status, json: j })
+    if (path === 'health') return json({ live: true, spentToday: 0.4, cap: 8, calls, callsToday: 1, callCap: 6, places: 'google' })
+    if (path === 'plan') return /reminder/.test(body.text) ? json({ job: null, tasks: [{ title: 'Pay the rent', who: 'me', due: body.today }], search: '' }) : /broken/.test(body.text) ? json({ error: "Today's credit limit is used up." }, 429) : json({ job: { what: '1TB SSD', place: 'Meerut', budget: 6000, count: 3, questions: QS, business: null }, tasks: [], search: 'computer shop' })
+    if (path === 'places') return json({ places: PLACES, around: 'Meerut', source: 'google' })
+    if (path === 'call') return json({ id: `call-${body.phone}` })
+    if (path === 'call/status') return json(body.id.endsWith('1') ? { state: 'no_answer' } : { state: 'ended', seconds: 48, lines: [{ who: 'rova', text: 'Namaste, main ROVA hoon, ek AI assistant.' }, { who: 'shop', text: body.id.endsWith('2') ? '5,500 final, stock hai, 5 saal warranty' : '5200 lagega. Warranty kal batata hoon.' }] })
+    if (path === 'read') {
+      const [p, a, w] = body.questions.map((q: any) => q.id)
+      const all = body.lines.map((l: any) => l.text).join(' ')
+      const base = { outcome: 'answered', promise: null, say: '', lang: 'hinglish' }
+      if (/quota/.test(all)) return json({ error: "Today's credit limit is used up." }, 429)
+      if (/ghante baad/.test(all)) return json({ ...base, outcome: 'call_later', answer: {} })
+      if (/5,500 final/.test(all)) return json({ ...base, answer: { [p]: fact(5500, '5,500 final'), [a]: fact('Yes', 'stock hai'), [w]: fact('5 years', '5 saal warranty') } })
+      if (/5200/.test(all)) return json({ ...base, answer: { [p]: fact(5200, '5200 lagega') }, promise: { text: 'Tell you the warranty', due: null } })
+      return json({ ...base, say: 'Ji. Warranty kitni milegi?', answer: { [p]: fact(5800, '5800'), [a]: fact('Yes', 'stock hai') } })
+    }
+    return json({ error: 'unexpected' }, 404)
+  })
+  return sent
+}
+
+async function run(name: string, width: number, height: number, light = false) {
+  const context = await browser.newContext({ viewport: { width, height }, timezoneId: 'Asia/Kolkata', hasTouch: width < 700, reducedMotion: 'reduce' })
+  const page = await context.newPage()
+  page.setDefaultTimeout(7000)
+  await page.clock.install({ time: new Date('2026-12-23T06:00:00Z') })
+  const problems: string[] = []
+  page.on('console', (m) => m.type() === 'error' && !m.text().includes('status of 429') && problems.push(m.text().slice(0, 300)))
+  page.on('pageerror', (e) => problems.push(e.message))
+  const sent = await setup(page, true)
+  await page.addInitScript((mode) => localStorage.getItem('rova.v2') ?? localStorage.setItem('rova.v2', JSON.stringify({ settings: { mode, voice: 'off' } })), light ? 'light' : 'dark')
+  const check = (what: string, ok: unknown) => (ok || failures++, console.log(ok ? 'PASS' : 'FAIL', name, what))
+  const has = (text: string | RegExp) => page.getByText(text).first().waitFor({ timeout: 5000 }).then(() => true, () => false)
+  const button = (n: string | RegExp) => page.getByRole('button', { name: n }).first()
+  const shot = async (n: string) => {
+    await page.waitForTimeout(350)
+    await page.screenshot({ path: `shots/${name}-${n}.png` })
+    const wide = await page.evaluate(() => [...document.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowX) && !e.querySelector('table') && !e.closest('[aria-hidden]')).map((e) => e.className.toString().slice(0, 60)))
+    check(`${n}: nothing spills sideways ${wide.join(' ')}`, !wide.length && (await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)))
+  }
+  /** Moves the clock until no call is waiting or on. A fixed number of steps is too few on a busy computer. */
+  const callsEnd = async () => {
+    for (let i = 0; i < 40; i++) {
+      if (await page.evaluate(() => !JSON.parse(localStorage.getItem('rova.v2')!).jobs.some((j: any) => j.shops.some((s: any) => ['queued', 'calling'].includes(s.status))))) return true
+      await page.clock.runFor(4000)
+      await page.waitForTimeout(100)
+    }
+    return false
+  }
+  const composer = () => page.getByRole('textbox').first()
+  try {
+    await page.goto(url, { waitUntil: 'networkidle', timeout: 40_000 })
+    await shot('1-home')
+
+    // The sample, from approval to recommendation.
+    await button('Hear a sample call').click()
+    check('sample asks before calling', await has(/^Call these 3 shops\?$/) && await has('Sample Motors, Sample Auto Care and Sample Service Point'))
+    await shot('2-approve')
+    await button('Approve and hear the calls').click()
+    check('a call is on', await has('Made-up call'))
+    await page.clock.runFor(4500)
+    await shot('3-calling')
+    await page.clock.runFor(110_000)
+    check('names the cheapest', await has(/Sample Auto Care has the lowest fully confirmed price, ₹950/))
+    check('and the faster one', await has(/Sample Motors is faster \(3 hours\), for ₹250 more/))
+    check('unanswered call is shown', await has('No answer'))
+    check('the promise became a follow-up', (await page.evaluate(() => JSON.parse(localStorage.getItem('rova.v2')!).tasks))?.[0]?.title === 'Send the parts list')
+    await shot('4-result')
+
+    // A real request, with real calls faked at the server.
+    await page.evaluate(() => (location.hash = '/settings'))
+    await page.getByLabel('Calling on behalf of').fill('Asha')
+    await page.getByLabel('Calling code').fill('secret')
+    await shot('5-settings')
+    await page.evaluate(() => (location.hash = '/home'))
+    await has('Stop calling')
+    await composer().click()
+    await page.keyboard.type('1TB SSD chahiye, 6000 ke andar, Meerut mein')
+    await page.keyboard.press('Enter')
+    check('three shops with numbers are picked', await has(/^Call these 3 shops\?$/) && await has('Gupta Digital, Verma Infotech and ABC Computers'))
+    check('nothing was dialled yet', !sent.some((s) => s.path === 'call'))
+    check('introduces itself as an AI, by name', await has(/ek AI assistant, Asha ki taraf se/))
+    await shot('6-who')
+    await button('Approve these 3 calls').click()
+    check('on the phone', await has('Talking to the shop'))
+    check('every call finishes', await callsEnd())
+    check('recommends the proven price, not the lower one', await has(/ABC Computers has the lowest fully confirmed price, ₹5,500/))
+    check('explains the lower one', await has(/Gupta Digital said ₹5,200, but did not confirm availability and warranty/))
+    const dialled = sent.filter((s) => s.path === 'call')
+    check('each shop was dialled once, never the one without a number', dialled.length === 3 && new Set(dialled.map((d) => d.body.phone)).size === 3 && dialled.every((d) => d.body.code === 'secret'))
+    await shot('7-compared')
+    await page.reload({ waitUntil: 'networkidle' })
+    check('a reload keeps the answers', await has(/has the lowest fully confirmed price, ₹5,500/))
+    check('and dials nobody again', sent.filter((s) => s.path === 'call').length === 3)
+    await button('Go with ABC Computers').click()
+    await page.getByRole('button', { name: 'Yes, choose' }).click()
+    check('choice is saved', await has('Your choice'))
+
+    // Memory pays off the second time, then a practice call.
+    await page.evaluate(() => (location.hash = '/home'))
+    await has('Stop calling')
+    await composer().click()
+    await page.keyboard.type('1TB SSD again')
+    await page.keyboard.press('Enter')
+    check('remembers the last price', await has(/ABC Computers was best at ₹5,500/))
+    check('remembers the shop', await has(/Told you ₹5,500 for 1TB SSD on 23 Dec\. You chose them/))
+    await button(/^Practise with/).click()
+    const reply = page.getByLabel('What the shop said')
+    await reply.fill('5800, stock hai')
+    await button('Reply').click()
+    check('asks only what is open', await has('Ji. Warranty kitni milegi?'))
+    check('the reply box stays in view', await reply.evaluate((e) => { const b = e.getBoundingClientRect(); return b.top > 0 && b.bottom <= innerHeight }))
+    await shot('8-practice')
+    await reply.fill('quota')
+    await button('Reply').click()
+    check('a failed read says why and keeps the words', (await has("Today's credit limit is used up.")) && (await reply.inputValue()) === 'quota')
+    await button('End call').click()
+    check('practice is labelled', await has('Answered (practice)'))
+
+    // Asked to call later: the time is kept, one tap opens the go-ahead, and only approving dials.
+    const before = sent.filter((s) => s.path === 'call').length
+    await button(/^More for Verma/).click()
+    await page.getByRole('menuitem', { name: 'Practise this call' }).click()
+    await reply.fill('Abhi customer hai, do ghante baad call karo')
+    await button('Reply').click()
+    await button('See the answers').click()
+    check('the time to call back is shown', await has(/^Call again: Today, \d+:\d\d pm$/))
+    check('no Call again before its time', !(await button('Call again').isVisible()))
+    await shot('8b-later')
+    await page.clock.fastForward(2 * 3600_000 + 120_000)
+    check('Call again appears when it is due', await button('Call again').isVisible())
+    await shot('8c-due')
+    await button('Call again').click()
+    check('it asks about that shop alone', await has(/^Call Verma Infotech\?$/))
+    check('and dials nobody by itself', sent.filter((s) => s.path === 'call').length === before)
+    await shot('8d-again')
+    await button('Approve this call').click()
+    await page.waitForTimeout(300)
+    check('approving dials once', sent.filter((s) => s.path === 'call').length === before + 1)
+    check('the call again finishes', await callsEnd())
+
+    await page.evaluate(() => (location.hash = '/followups'))
+    check('promise from the real call is tracked', await has('Tell you the warranty'))
+    await shot('9-followups')
+    await page.evaluate(() => (location.hash = '/memory'))
+    check('memory lists what a shop said', await has(/₹5,500 for 1TB SSD, 23 Dec \(chosen\)/))
+    await shot('10-memory')
+    await button('Forget everything').click()
+    await button('Forget it all').click()
+    check('everything can be forgotten', await has(/After the first call/))
+
+    await page.evaluate(() => (location.hash = '/home'))
+    await has('Stop calling')
+    await composer().click()
+    await page.keyboard.type('broken')
+    await page.keyboard.press('Enter')
+    check('an AI failure offers a way on', (await has("Today's credit limit is used up.")) && (await button('Set it up without AI').isVisible()))
+  } catch (e) {
+    check(`finished: ${(e as Error).message.slice(0, 500)}`, false)
+    await page.screenshot({ path: `shots/${name}-stuck.png` })
+  }
+  check(`no console errors ${problems.join(' | ')}`, !problems.length)
+  await context.close()
+}
+/** The phone on the home page. It must play through by itself and never reach the server for anything but its health. */
+async function demo() {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  page.setDefaultTimeout(9000)
+  const sent = await setup(page, true)
+  const heard: string[] = [], problems: string[] = []
+  page.on('request', (r) => r.url().includes('/voice/') && heard.push(r.url()))
+  page.on('pageerror', (e) => problems.push(e.message))
+  const check = (what: string, ok: unknown) => (ok || failures++, console.log(ok ? 'PASS' : 'FAIL', 'demo', what))
+  const phone = page.getByRole('group', { name: /^Demo of ROVA/ })
+  const has = (text: string | RegExp, ms = 9000) => phone.getByText(text).first().waitFor({ timeout: ms }).then(() => true, () => false)
+  try {
+    await page.goto(url)
+    check('it says the call is simulated', await has(/Simulated call, made-up shops/))
+    check('it moves on by itself', await has('Here is what I understood'))
+    await phone.getByRole('button', { name: 'Pause demo' }).click()
+    await phone.getByRole('button', { name: /^Step 4/ }).click()
+    check('it asks before calling', await has('Call 3 shops?'))
+    await page.waitForTimeout(4800)
+    check('pause holds it there', await has('Call 3 shops?', 500))
+    await phone.getByRole('button', { name: 'Approve' }).click()
+    check('approving starts the pretend call', await has('Ringing…'))
+    await phone.getByRole('button', { name: 'Hear the demo call' }).click()
+    check('the conversation appears', await has(/^Namaste, main ROVA hoon/))
+    await page.waitForTimeout(600)
+    check('sound uses the free recording', heard.length > 0)
+    await phone.getByRole('button', { name: 'Mute demo' }).click()
+    await phone.getByRole('button', { name: /^Step 7/ }).click()
+    check('it ends on the best confirmed price', await has('₹950') && await has('950 lagega'))
+    await page.locator('#proof').scrollIntoViewIfNeeded()
+    check('a price without GST is a Maybe', await page.getByText('Maybe ₹5,200').isVisible())
+    check(`it asked the server for nothing else: ${[...new Set(sent.map((x) => x.path))]}`, sent.every((x) => x.path === 'health'))
+    check('it saved nothing', !(await page.evaluate(() => JSON.parse(localStorage.getItem('rova.v2') ?? '{}').jobs?.length)))
+  } catch (e) {
+    check(`finished: ${(e as Error).message.slice(0, 300)}`, false)
+  }
+  check(`no errors ${problems.join(' | ')}`, !problems.length)
+  await page.close()
+}
+/** The moving cord, seen as people see it. */
+async function moving() {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 860 } })
+  await page.goto(url)
+  await page.waitForTimeout(2500)
+  await page.screenshot({ path: 'shots/live-1-home.png' })
+  await page.getByRole('button', { name: 'Hear a sample call' }).first().click()
+  await page.getByRole('button', { name: 'Approve and hear the calls' }).click()
+  await page.waitForTimeout(6500)
+  await page.screenshot({ path: 'shots/live-2-calling.png' })
+  await page.close()
+}
+await Promise.all([moving(), demo(), run('desktop', 1280, 860), run('phone', 390, 844, true), run('narrow', 320, 640)])
+await browser.close()
+console.log(failures ? `${failures} FAILED` : 'all passed')
+process.exit(failures ? 1 : 0)

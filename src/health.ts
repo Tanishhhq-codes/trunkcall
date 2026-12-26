@@ -1,0 +1,8 @@
+import { useEffect, useState } from 'react'
+
+export interface Health { live: boolean; spentToday: number; cap: number; calls: boolean; callsMissing?: number; callsToday: number; callCap: number; places: 'google' | 'tomtom' | 'osm' }
+export function useHealth() {
+  const [health, setHealth] = useState<Health>()
+  useEffect(() => void fetch('/api/health').then((r) => r.json()).then(setHealth).catch(() => {}), [])
+  return health
+}
