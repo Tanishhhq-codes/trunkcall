@@ -2,7 +2,8 @@
  * The talk around the answers: who is calling, "are you a robot?", "hold on", "book it now".
  * Code answers these itself, at once and free, in words that change each time. Anything that might hold an answer goes to the model.
  */
-import { closingLine, langOf, missing, numbersIn, type Fact, type Found, type Job, type Lang, type Line, type Question } from './core.ts'
+import { closingLine, langOf, missing, numbersIn, verify, type Fact, type Found, type Job, type Lang, type Line, type Question } from './core.ts'
+import { OBJECTS } from './object.ts'
 
 /** What the caption shows, and the same words for a Hindi voice. */
 type Say = [text: string, voice: string]
@@ -12,7 +13,7 @@ interface Intent { id: string; hear: RegExp; then: Then; hi: Say[]; en: string[]
 const I = (id: string, then: Then, hear: RegExp, hi: Say[], en: string[]): Intent => ({ id, then, hear, hi, en })
 /** Most pressing first: a shop that wants no calls is never asked another question. */
 export const INTENTS: Intent[] = [
-  I('stop', 'end', / (call|phone|fon) (mat|na|nahi) (kar\p{L}*|lag\p{L}*)|(mat|na) (call|phone) kar|(do ?n t|do not|never) (call|phone)|stop calling|not interested|(take|remove) (me|my number|this number) (off|from)|(call|phone|fon) (kar(na|wana|vana)|lagana)( \p{L}+)? band kar\p{L}*|(call|phone|fon|कॉल|फ़ोन|फोन) (करना|करवाना|लगाना) (बंद|मत)|phone rakh|rakho phone|time (waste|kharab|barbad)|pareshan mat|tang mat|nahi batana|kuch nahi bata|bakwa+s|faltu|pagal|police|complaint|कॉल मत|फ़?ोन मत|फोन मत|फोन रख|फ़ोन रख|परेशान मत|नहीं बताना|बकवास|फालतू|फ़ालतू|टाइम (वेस्ट|खराब) /u,
+  I('stop', 'end', OBJECTS,
     [['Maaf kijiye ji, aapko pareshaan kiya. Main phone rakhta hoon.', 'माफ़ कीजिए जी, आपको परेशान किया। मैं phone रखता हूँ।']], ['I am sorry to have bothered you. I will hang up now.']),
   I('wrong', 'wrong', / (galat|wrong|rong) (number|nambar)|गलत नंबर|ग़लत नंबर|रॉन्ग नंबर /u, [], []),
   I('later', 'later', / (baad me(in)?|thodi der|phir se|dobara|kal|shaam|subah|ghant[ae]|minute|later|tomorrow|evening|बाद में|थोड़ी देर|कल|शाम|सुबह|घंटे|मिनट) (.* )?(call|phone|fon|baat|कॉल|फोन|फ़ोन|बात) (kar|lag|kij|kar\p{L}*|kij\p{L}*|lag\p{L}*|kare\p{L}*|कर\p{L}*|\p{L}+)|(call|phone) (me )?(back|later)|(abhi|main|bahut|thoda|i am|i m) (busy|bizi|byast)|abhi time nahi|gaadi chala|driving |अभी (बिज़ी|बिजी|व्यस्त|टाइम नहीं) /u, [], []),
@@ -102,8 +103,10 @@ export function talk(j: Call, lines: Line[]): Reply | null {
     const all = norm(text)
     const yes = /^(haan|han|haan ji|ji haan|haan haan|ha|ji|yes|yes sir|yeah|bilkul|haan hai|hai|haan bilkul|yes it is|हाँ|हां|हाँ जी|हां जी|जी|जी हाँ|जी हां|बिल्कुल|है)$/u.test(all)
     const no = /^(nahi|nahin|nahi ji|ji nahi|nahi hai|no|no sir|nope|nahi nahi|नहीं|नहीं जी|जी नहीं|नहीं है)$/u.test(all)
-    if (yes || no) {
-      const answer = { ...j.answer, [asked[0]!.id]: { value: yes ? 'Yes' : 'No', quote: text.trim().replace(/[.!।?]+$/, ''), by: 'shop' as const } }
+    // The same check as for the AI's answers. "Haan?" is a question back, and anything it will not confirm goes to the AI.
+    const fact = yes || no ? verify({ answers: [{ id: asked[0]!.id, value: yes ? 'Yes' : 'No', quote: text.trim().replace(/[.!।]+$/, '') }] }, j.questions, lines, j.what).answer[asked[0]!.id] : undefined
+    if (fact?.by === 'shop') {
+      const answer = { ...j.answer, [asked[0]!.id]: fact }
       const rest = missing(j as Pick<Job, 'questions'>, { answer }), next = left(rest)
       const nod: Say[] = yes ? NOD : SHAME
       const word = known === 'en' ? (yes ? 'Great.' : 'I see.') : fresh(nod, (n) => said.some((s) => s.includes(n[0])), said.length)[0]

@@ -82,7 +82,7 @@ export function cleanPlan(raw: any): Plan {
   }
 }
 
-const BUSY = /(baad me|later|busy|call ?back|phir se|dobara|thodi der|ghant[ae]|minute|kal |shaam|subah|parso|tomorrow|evening|morning|customer|grahak|time nahi|abhi nahi|driving|बाद में|थोड़ी देर|घंटे|मिनट|कल |शाम|सुबह|ग्राहक|दोबारा|फिर से|व्यस्त|बिज़ी)/i
+
 // A warranty answer has to talk about warranty or a length of time.
 const WARRANTY = /(warrant|guarant|saal|sal\b|year|month|mahin|वारंटी|गारंटी|साल|महीन)/i
 // "I will tell you later" is a promise, not an answer.
@@ -167,6 +167,11 @@ function scan(text: string, pairs = true): { tokens: string[]; found: Amount[] }
     else flush(i - 1)
   })
   flush(tokens.length - 1)
+  // "45 dollars and 50 cents" is one amount.
+  for (let i = found.length - 1; i > 0; i--) {
+    const [a, b] = [found[i - 1]!, found[i]!], gap = tokens.slice(a.to + 1, b.from).join(' ')
+    if (b.n < 100 && /^(cents?|pence|paise|paisa)$/.test(tokens[b.to + 1] ?? '') && /^(dollars?|bucks?|pounds?|quid|euros?|rupees?|rupaye)( and| aur)?$/.test(gap)) found.splice(i - 1, 2, { n: Math.round(a.n * 100 + b.n) / 100, from: a.from, to: b.to + 1 })
+  }
   return { tokens, found }
 }
 /** Every amount a person could mean: 5,500 · 5.5k · paanch hazaar paanch sau · saadhe paanch hazaar. */
@@ -247,9 +252,12 @@ export function callBackAt(lines: Line[], from = new Date(), ahead = 330): strin
   const two = (n: number) => String(Math.floor(n)).padStart(2, '0')
   return `${local.toISOString().slice(0, 19)}${ahead < 0 ? '-' : '+'}${two(Math.abs(ahead) / 60)}:${two(Math.abs(ahead) % 60)}`
 }
-/** "call karna 5 baje" has no word for "busy" or "later", but it does ask for another call. */
-const CALL_AT = / ((?:at|after|around|by) \S+|raat|night|tonight|dopahar|dopeher|afternoon|noon|savere|today|aaj|next week|agle hafte|रात|दोपहर|सवेरे|आज|अगले हफ्ते|baje|o clock|am|pm|बजे|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\p{L}+va?r) /u
-const asksForCall = (said: string) => CALL.test(said) && CALL_AT.test(said) && callBackAt([{ who: 'shop', text: said }]) !== null
+const LATER_WORDS = / (baad me|baad mein|baad main|later|busy|bizi|byast|vyast|call ?back|thodi der|thori der|driving|in a meeting|meeting me|meeting mein|(gaadi|gadi|car|bike) chala \S+|(abhi|do|teen|kuch|kaafi) (customer|grahak)|(customer|grahak) (hai|hain|baithe|baitha|khade|khada|aaye)|(time|samay) nahi|not a good time|try (me )?again|(baad|after) (try|aana|karna|karo|kijiye)|(baat|talk) nahi kar|can ?t talk|can t talk|cannot talk|बाद में|थोड़ी देर|व्यस्त|बिज़ी|बिजी|मीटिंग में|गाड़ी चला|ग्राहक (है|हैं)|(टाइम|समय) नहीं|बात नहीं कर) /u
+/** "Call karna 5 baje" has no word for "busy" or "later", but it does ask for another call. */
+const CALL_AT = / ((?:at|after|around|by) \S+|kal|parso|tomorrow|shaam|sham|subah|morning|evening|ghant[ae]|minutes?|hours?|days?|din|कल|परसों|शाम|सुबह|घंटे|मिनट|दिन|raat|night|tonight|dopahar|dopeher|afternoon|noon|savere|today|aaj|next week|agle hafte|रात|दोपहर|सवेरे|आज|अगले हफ्ते|baje|o clock|am|pm|बजे|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\p{L}+va?r) /u
+const asksForCall = (said: string) => CALL.test(said) && CALL_AT.test(said) && !/ (mat|never|do n t|don t|do not|मत) /.test(said) && callBackAt([{ who: 'shop', text: said }]) !== null
+/** Only words like these end a call as a wrong number. Off-topic talk does not. */
+const NOT_THEM = / ((wrong|rong|galat|गलत|ग़लत|रॉन्ग|राँग|रोंग) (\S+ )?(number|no|nambar|person|place|shop|call|jagah|lag|laga|lagaya|mil\S*|नंबर|जगह|लग|लगा|मिला\S*)|(no one|nobody|no body|no person|there is no \S+) (here |by |with |of |called |named )+|(no one|nobody) (by|with) that name|not know any(one|body)?|don t know any(one|body)?|(this|it) (is not|isn t|is no) (a |an |the |that )?(\S+ )?(shop|store|clinic|office|business|company|restaurant|garage|bakery)|not a (shop|business|store|clinic)|i am not (?!sure|able|going|free|in|at|coming|interested|available)\p{L}+|i m not (?!sure|able|going|free|in|at|coming|interested|available)\p{L}+|(ghar|personal|private|residence) (ka |ki )?(number|phone|nambar)|koi \S+ (nahi|nahin) (rehta|rehti|rehte|rahta|rahti|kaam karta)|is naam ka koi|(ye|yeh) (\S+ ){0,3}(shop|dukaan|dukan|clinic|office|hotel|bakery) (nahi|nahin) (hai|h)|(पर्सनल|घर का|निजी) (फ़ोन|फोन|नंबर)|कोई \S+ नहीं (रहता|रहती|रहते)|इस नाम का कोई|(ये|यह) (\S+ ){0,3}(दुकान|दुकान|क्लिनिक|ऑफिस) नहीं है|मैं \S+ नहीं हूँ|मैं \S+ नहीं हूं|main (?!abhi|aaj|kal|free|sure)\S+ (nahi|nahin) (hoon|hu|hun)) /u
 /** "5:00 pm" from a stored call-back time. */
 export const clockTime = (at: string) => { const h = Number(at.slice(11, 13)); return `${h % 12 || 12}:${at.slice(14, 16)} ${h < 12 ? 'am' : 'pm'}` }
 /** A call-back is due at its minute, anything else on its day. */
@@ -304,21 +312,23 @@ const NA = /^ (na|naa|ना|न) | (na|naa|ना|न) (mil|ho|lag|chal|de|du|k
 /** Shut for the day is a no, though no word in it says "no". */
 const SHUT = any('closed|shut|shutdown|on leave|(leave|chhutti|chutti|chhuti|chuti|holiday) (pe|par|hai|ho|h)|chhutti|chutti|chhuti|chuti|holiday|on holiday|full hai|housefull|house full|fully booked|booked|out of town|out of station|can t make it|cannot make it|can not make it', 'छुट्टी|बन्द|बंद|क्लोज्ड|क्लोज|फुल है|हाउसफुल')
 /** "Koi baat nahi" and "no problem" refuse nothing. */
-const CALM = new RegExp(fold(' (?:(?:koi|कोई) (?:baat|dikkat|problem|tension|issue|fikar|chinta|shak|बात|दिक्कत|प्रॉब्लम|चिंता|शक) (?:nahi|nahin|नहीं)(?: hai| है)?|no (?:problem|issue|issues|worries|tension|doubt)|not a problem|(?:aur|और) (?:kuch|कुछ) (?:nahi|nahin|नहीं)(?: lagega| hai| है| लगेगा)?|no (?:extra|additional|hidden|other)(?: gst| tax| taxes| charge| charges| cost)?|(?:gst|tax|taxes|oil|जीएसटी|टैक्स)(?: ka| ke| ki)? (?:alag|extra|separate|upar|अलग|एक्स्ट्रा)(?: se| से)? (?:nahi|nahin|नहीं)(?: hai| lagega| lagta| है| लगेगा)?|(?:gst|tax|जीएसटी|टैक्स) (?:nahi|nahin|नहीं) (?:lagega|लगेगा))(?= )'), 'gu')
+const CALM = new RegExp(fold(' (?:(?:koi|कोई) (?:baat|dikkat|problem|tension|issue|fikar|chinta|shak|बात|दिक्कत|प्रॉब्लम|चिंता|शक) (?:nahi|nahin|नहीं)(?: hai| है)?|no (?:problem|issue|issues|worries|tension|doubt)|not a problem|(?:aur|और) (?:kuch|कुछ) (?:nahi|nahin|नहीं)(?: lagega| hai| है| लगेगा)?|no (?:extra|additional|hidden|other)(?: gst| tax| taxes| charge| charges| cost)?|(?:gst|tax|taxes|oil|जीएसटी|टैक्स)(?: ka| ke| ki)? (?:alag|extra|separate|upar|अलग|एक्स्ट्रा)(?: se| से)? (?:nahi|nahin|नहीं)(?: hai| lagega| lagta| है| लगेगा)?|(?:gst|tax|जीएसटी|टैक्स) (?:nahi|nahin|नहीं) (?:lagega|लगेगा)|(?:alag|extra|upar|अलग|एक्स्ट्रा|ऊपर)(?: se| से)? (?:kuch|kuchh|koi charge|koi paisa|कुछ|कोई चार्ज) (?:nahi|nahin|नहीं)(?: hai| lagega| dena| है| लगेगा| देना)?|(?:kuch|kuchh|कुछ) (?:alag|extra|अलग|एक्स्ट्रा)(?: se| से)? (?:nahi|nahin|नहीं)(?: hai| lagega| है| लगेगा)?|nothing (?:extra|else|more))(?= )'), 'gu')
 const calm = (n: string) => n.replace(CALM, ' ')
-const DOUBT = any('shayad|shaayad|shayd|sayad|maybe|may be|may|might|perhaps|possibl*|probabl*|could|should|likely|guess*|think|suppose*|assum*|believe|estimate*|ballpark|rough|andaz*|andaaz*|idea|hopefully|hope|expect*|umeed|ummeed|umid|soch*|mujhe lagta|mere khayal|mere hisab*|lagta hai ki|lagta to|lag raha|lag rahe', '(ho|lag|pad|aa|mil|badh|ghat|ja|jaa|ban|reh|rah|change ho) sak*|depend*|nirbhar|dekhna|dekhne|dekhenge|dekhte|dekhunga|dekh ke|dekh kar|dekhkar|dekhke|poochna|puchna|pata kar*|kabhi kabhi|sometimes|usually|normally|generally|mostly|often|aksar|koshish|try|doubt|shak|confusion|vary|varies|varying|unsure|unclear|hona chahiye|honi chahiye|hone chahiye|man lo|maan lo|maan ke chalo|man ke chalo|maan lijiye|samajh lo|samjh lo|samajh lijiye|say',
-  'शायद|(हो|लग|पड|आ|मिल|बढ|घट|जा|बन|रह) सक*|संभव*|मुमकिन|निर्भर|डिपेंड|देखना|देखेंगे|देखते|देख (के|कर)|देखकर|पता कर*|अंदाज*|अन्दाज*|मुझे लगता|लगता है कि|लग रहा|मेरे ख्याल|मेरे हिसाब|सोच*|उम्मीद|कभी कभी|अक्सर|कोशिश|शक|होना चाहिए|होनी चाहिए|मान लो|मान लीजिए|मान के चलो|समझ लो|समझ लीजिए')
+const DOUBT = any('shayad|shaayad|shayd|sayad|maybe|may be|may|might|perhaps|possibl*|probabl*|could|should|likely|guess*|i think|think so|think|suppose*|assum*|believe|estimate*|ballpark|rough|andaz*|andaaz*|idea|hopefully|hope|expect*|umeed|ummeed|umid|soch*|mujhe lagta|mere khayal|mere hisab*|lagta hai ki|lagta to|lag raha|lag rahe', '(ho|lag|pad|mil|badh|ghat|ja|jaa|ban|reh|rah|change ho) sak*|aa sak[a-z]* hai|depend*|nirbhar|dekhna|dekhne|dekhenge|dekhte|dekhunga|dekh ke|dekh kar|dekhkar|dekhke|poochna|puchna|pata kar*|kabhi kabhi|sometimes|usually|normally|generally|mostly|often|aksar|koshish|try|doubt|shak|confusion|vary|varies|varying|unsure|unclear|hona chahiye|honi chahiye|hone chahiye|man lo|maan lo|maan ke chalo|man ke chalo|maan lijiye|samajh lo|samjh lo|samajh lijiye|say',
+  'शायद|(हो|लग|पड|मिल|बढ|घट|जा|बन|रह) सक*|आ सकत[ाी] है|संभव*|मुमकिन|निर्भर|डिपेंड|देखना|देखेंगे|देखते|देख (के|कर)|देखकर|पता कर*|अंदाज*|अन्दाज*|मुझे लगता|लगता है कि|लग रहा|मेरे ख्याल|मेरे हिसाब|सोच*|उम्मीद|कभी कभी|अक्सर|कोशिश|शक|होना चाहिए|होनी चाहिए|मान लो|मान लीजिए|मान के चलो|समझ लो|समझ लीजिए')
+/** "Yes, tomorrow is possible" says it can be done. "It is possible that" does not. */
+const CAN = / (is possible|possible hai|mumkin hai|पॉसिबल है)(?! (that|ki|कि) )(?= )/gu
 /** Fine beside other things, but not in the same breath as a number. */
 const LOOSE = any('kuch|something|some|ish|odd|zyada|jyada|jyaada|zyaada|max|maximum|maximam|most|least|less|more|over|under|above|below|between|beech|bich|within|andar|upar|uper|oopar|neeche|niche|almost|nearly|*karib|*kareeb|takreeban|taqreeban|aage|before|after|until|till|onward|onwards|base|basic|minimum|se kam|ke baad|se pehle', 'कुछ|ज्यादा|मैक्सिमम|मिनिमम|बीच|अंदर|अन्दर|ऊपर|नीचे|से कम|से ज्यादा|के बाद|से पहले|आगे')
 const START = any('start|starts|starting|started|shuru|shuruat|shuruaat|from', 'शुरू|शुरु|शुरुआत|स्टार्ट|स्टार्टिंग')
 const IF = any('agar|agr|agar|if|unless|provided|providing|subject|warna|varna|otherwise|else|jab|jabhi|when|whenever|tabhi|tab hi|to hi|condition*|shart|basharte|until|once|as long as|in case|assuming|depending', '(do|de|doge|dogi|denge|dete|karo|karoge|karenge|kare|karein|karte|lo|loge|logi|lenge|lete|le|aao|aaoge|aaye|aate|aayega|hua|hui|hoga|ho|hai|mila|mile|milega|milta|chahiye|liya|liye|diya|diye|kiya|raha|rahe|rahega) (to|toh)', '(lene|karne|dene|aane|hone|karwane|kharidne) (pe|par)',
   'अगर|यदि|वरना|जब|तभी|शर्त*|(दो|दोगे|देंगे|करो|करोगे|करेंगे|लो|लोगे|लेंगे|आओ|आओगे|हुआ|होगा|हो|है|मिला|मिलेगा|चाहिए|लिया|दिया|किया) तो|(लेने|करने|देने|आने|होने) (पर|पे)')
 const ANYWAY = / (kaun ?s[aei]|kitn[aei]|jo|kab|kahin|jab) bhi /gu
-const ASKING = any('kya|kia|kyaa|kitn*|kaun*|kon|kons*|kab|kahan|kidhar|kaise|kaisa|kyun|kyon|kyu|kis|kiska|kiski|which|what|how|why|who|whom|where|when|whether|doge|dogi|loge|logi', 'क्या|कितन*|कौन*|कब|कहां|किधर|कैसे|कैसा|क्यों|किस|किसका|दोगे|लोगे')
+const ASKING = any('kya|kia|kyaa|kitn*|kaun*|kon|kons*|kab|kahan|kidhar|kaise|kaisa|kyun|kyon|kyu|kis|kiska|kiski|kiske|kisko|kisne|which|what|how|why|who|whom|where|when|whether|doge|dogi|loge|logi', 'क्या|कितन*|कौन*|कब|कहां|किधर|कैसे|कैसा|क्यों|किस|किसका|किसकी|किसके|किसको|किसने|दोगे|लोगे')
 /** "Is it", "do you": an English question even when the question mark is lost. */
 const INVERTED = /^ (?:(?:so|and|ok|okay|but|ji|haan|han|yes|no|bhai|arre|are|sir|well|dekho|hello|please) )*(is|are|do|does|did|can|could|will|would|shall|should|have|has|may|am) (it|you|we|this|that|the|i|there|they|your|a|any) | (is it|(?:do|can|could|will|would|are|did|have) you) /
 const EITHER = / (ya|or|either|या) /
-const TAG = /^ (hai na|theek hai|thik hai|ok|okay|right|na|samjhe|है ना|ठीक है|ओके) $/u
+const TAG = /^ (theek hai|thik hai|ok|okay|samjhe|ठीक है|ओके) $/u
 /** A question about something else, asked in the same breath as an answer. */
 const ELSE = / (tum|aap|तुम|आप) (ho |bol |हो )?(kaun|kon|कौन) | (kaun|kon|कौन) (ho|hain|bol|बोल|हो) | who (is|are) (this|you) | [\p{L}\p{M}]+ (doon|dun|karun|karoon|दूं|करूं) $/u
 const AWAY = any('call*|phone|fon|ring|baat|msg|message*|whatsapp|contact|busy|bizi|byast|vyast|driving|meeting|baad me|baad mein|baad main|baad m|later|thodi der|thori der|customer|grahak|free hoke|free ho kar|time nahi|baad (kar|bol|pooch|puch|try|dekh)*', 'कॉल|फोन|बात|मैसेज|मेसेज|व्यस्त|बिजी|मीटिंग|बाद में|थोडी देर|ग्राहक|कस्टमर')
@@ -333,17 +343,29 @@ const TAXED = any('gst|tax|taxes|vat|cess|जीएसटी|टैक्स')
 const TAX_IN = any('(with|including|includes|inclusive of|incl|all) (the )?(gst|tax|taxes)|(gst|tax|taxes) (is |are |sab |bhi )?(incl*|mila*|ke saath|ke sath|k saath|sahit|samet|jod*|laga ke|lagake|lagakar|in it|andar|paid|bill|invoice)|(gst|tax|taxes) (ke )?(saath|sath)', '(जीएसटी|टैक्स) (के साथ|सहित|समेत|मिला*|जोड*|लगा के|लगाकर|इन्क्लूडेड|शामिल)')
 const ON_TOP = any('extra|alag|separate*|additional*|on top|upar se|uper se|plus|aur lagega|aur lagenge|aur padega|exclud*|exclusive', 'अलग|एक्स्ट्रा|ऊपर से|प्लस|और लगेगा')
 /** Money, but not what the thing costs. */
-const NOT_PRICE = any('advance|discount|off|token|deposit|emi|kist|installment|mrp|pehle|purana|purani|purane|used|refurb*|second hand|secondhand|old|tha|thi|was|were|per|prati|har|monthly|mahine|fine|penalty|cashback|refund|bacha*|saving|save|dusr*|doosr*|another|other|different|instead|duplicate|local wala|bada|badi|bade|chhota|chota|chhoti|choti|chhote|chote|big|bigger|small|smaller|larger|only for|sirf|cheaper|sasta|sasti|mehnga|mehenga|each|half|aadha', 'एडवांस|डिस्काउंट|टोकन|ईएमआई|किस्त|एमआरपी|पहले|पुरान*|था|थी|हर|प्रति|दूसर*|बडा|बडी|बडे|छोटा|छोटी|छोटे|सिर्फ|सस्ता|महंगा|आधा')
+const NOT_PRICE = any('advance|discount|off|token|deposit|emi|kist|installment|mrp|pehle|pahle|purana|purani|purane|used|refurb*|second hand|secondhand|old|tha|thi|was|were|had|earlier|previously|last year|last month|pichhle|pichle|per|prati|har|monthly|mahine|fine|penalty|cashback|refund|bacha*|saving|save|dusr*|doosr*|another|other|different|instead|duplicate|local wala|bada|badi|bade|chhota|chota|chhoti|choti|chhote|chote|big|bigger|small|smaller|larger|only for|sirf|cheaper|sasta|sasti|mehnga|mehenga|each|half|aadha', 'एडवांस|डिस्काउंट|टोकन|ईएमआई|किस्त|एमआरपी|पहले|पुरान*|था|थी|हर|प्रति|दूसर*|बडा|बडी|बडे|छोटा|छोटी|छोटे|सिर्फ|सस्ता|महंगा|आधा')
 const PAY = any('cash|cod|upi|card|credit|exchange|badle|member*|coupon|offer|scheme|bulk|wholesale|online|paytm|gpay|student*|festival|sale', 'कैश|नकद|यूपीआई|कार्ड|एक्सचेंज|बदले|ऑफर|स्कीम|ऑनलाइन')
 const PAY_ANY = any('chalega|chalta|chal jayega|accept*|dono|both|lete|le lenge|fine|ok', 'चलेगा|दोनों|लेते')
 const PER_THING = any('piece|pieces|pcs|pees|pair|jodi|dozen|darjan|set|sets|unit|units|loge|person|persons|people|log|logon', 'पीस|जोडी|दर्जन|सेट|लोग|लोगों')
+/** A price that is over: the old rate, or the one printed on the box. */
+const PAST = any('purana|purani|purane|tha|thi|was|were|had|used to|earlier|previously|last year|last month|pichhle|pichle', 'पुरान*|पिछले|था|थी')
+const OLD = any('mrp|pehle|pahle|purana|purani|purane|tha|thi|was|were|had|old|last year|last month|earlier|previously|used to|pichhle|pichle|printed', 'एमआरपी|पहले|पुरान*|पिछले|था|थी')
 /** Numbers with these after them are not rupees. */
-const MEASURE = any('gb|tb|mb|g|kg|kilo|kilos|gram|gm|ml|litre|litres|liter|liters|ltr|l|inch|inches|cm|mm|km|meter|metre|feet|foot|ft|watt|watts|w|amp|volt|hp|cc|mah|ton|star|percent|pratishat|baje|bje|o|am|pm|st|nd|rd|th|tarikh|number|no|x|bhk|seater|piece|pieces|pcs|pees|pair|jodi|dozen|darjan|set|sets|unit|units|person|persons|people|log|logon|times|baar|types?|minutes?|mins?|minat|seconds?|hours?|hrs?|ghante|ghanta|ghanton|din|dino|dinon|days?|hafte|hafta|hafton|weeks?|mahine|mahina|mahino|months?|saal|sal|saalon|baras|varsh|years?|yrs?|yr', 'जीबी|टीबी|किलो|ग्राम|लीटर|इंच|मीटर|प्रतिशत|परसेंट|बजे|तारीख|नंबर|पीस|जोडी|दर्जन|सेट|लोग|लोगों|मिनट|घंटे|घंटा|घंटों|घण्टे|घण्टा|दिन|दिनों|हफ्ते|हफ्ता|महीने|महीना|महिने|साल|सालों|वर्ष')
+const MEASURE = any('cents?|pence|paise|paisa|gb|tb|mb|g|kg|kilo|kilos|gram|gm|ml|litre|litres|liter|liters|ltr|l|inch|inches|cm|mm|km|meter|metre|feet|foot|ft|watt|watts|w|amp|volt|hp|cc|mah|ton|star|percent|pratishat|baje|bje|o|am|pm|st|nd|rd|th|tarikh|number|no|x|bhk|seater|piece|pieces|pcs|pees|pair|jodi|dozen|darjan|set|sets|unit|units|person|persons|people|log|logon|times|baar|types?|minutes?|mins?|minat|seconds?|hours?|hrs?|ghante|ghanta|ghanton|din|dino|dinon|days?|hafte|hafta|hafton|weeks?|mahine|mahina|mahino|months?|saal|sal|saalon|baras|varsh|years?|yrs?|yr', 'जीबी|टीबी|किलो|ग्राम|लीटर|इंच|मीटर|प्रतिशत|परसेंट|बजे|तारीख|नंबर|पीस|जोडी|दर्जन|सेट|लोग|लोगों|मिनट|घंटे|घंटा|घंटों|घण्टे|घण्टा|दिन|दिनों|हफ्ते|हफ्ता|महीने|महीना|महिने|साल|सालों|वर्ष')
 const NAMED = any('model|number|no|sector|shop|gali|plot|floor|room|size|pin|code|galaxy|redmi|iphone|activa|ryzen|core|version', 'मॉडल|नंबर|सेक्टर|साइज')
+
+/** Words that carry no subject of their own: "wo ab nahi hai" is about whatever was just asked. */
+const GRAMMAR = new Set(fold(`haan han haa ha haanji hanji ji yes yeah yep yup no nahi nahin nhi not nope sorry arre are achha accha acha oh ok okay so well please thanks thank shukriya dhanyavaad sir madam madamji bhai bhaiya yaar sahab saab ye yeh yah wo woh vo is us iska iski iske uska uski uske isme usme ab abhi to toh hi bhi na hai hain h ho hoon hu hun hoga hogi honge tha thi the a an and aur or ya but lekin par magar me mein main hum ham aap ap tum aapko apko aapka aapke aapki hamare humare hamara mere mera meri paas ko ka ki ke k se pe tak yahan idhar wahan
+ kar karna karo karte karta karti karenge karunga karungi denge denga dunga dungi doge dogi de do le lo lenge loge logi lena dena diya liya raha rahi rahe sakta sakte sakti sakenge paunga paungi payega payenge aa aana aata aati aate aao aaiye aaunga aaungi aayega aayegi aayenge jaye jayega jayegi jayenge jaunga jaungi jao gaya gayi gaye mil milta milti milte milega milegi milenge hota hoti hote rakhte rakhta banta chalega chalegi chalta chal lagega lagegi lagenge lagta lagti lagte padega padegi padenge chahiye pakka sahi theek thik bilkul zaroor final total sure sach bas sab baaki baki kuch koi itna itne itni utna kitna kitni kitne kya kab kaun kaise kahan kyun kis kaha bola bol bolo bata batao batana dekho samjhe
+ paisa paise charge charges rate price daam rupaye rupay rupees rupee rs dollars dollar pounds pound euros euro bucks quid
+ i we you he she they it its this that there here be am are was were will would can could do does did have has had get got make made take takes takes of for in on at by with my our your his her their them him me us if one any some more less all what when which who how much many right good fine really just only also possible fine now then an one need needs want charged cost costs comes included extra extras additional separate separately plus top alag upar
+ हां हा जी यस नहीं नही नो ना न सॉरी अरे अच्छा ओके ठीक सही सर मैडम भाई भैया यार साहब ये यह वो वह इस उस इसका इसकी इसके उसका उसकी अब अभी तो ही भी है हैं हो हूं होगा होगी होंगे था थी और या लेकिन पर मगर में मैं हम आप तुम आपको आपका आपके आपकी हमारे हमारा मेरे मेरा मेरी पास को का की के से पे तक यहां इधर वहां
+ कर करना करो करते करता करती करेंगे करूंगा देंगे दूंगा दोगे दे दो ले लो लेंगे लोगे लेना देना दिया लिया रहा रही रहे सकता सकते सकती पाऊंगा पाऊंगी पाएगा आ आना आता आती आते आओ आइए आऊंगा आऊंगी आएगा आएगी आएंगे जाए जाएगा जाएगी जाएंगे जाऊंगा जाओ गया गई गए मिल मिलता मिलती मिलते मिलेगा मिलेगी मिलेंगे होता होती होते रखते चलेगा चलता लगेगा लगेगी लगेंगे लगता लगती पडेगा पडेगी पडेंगे चाहिए पक्का बिल्कुल जरूर फाइनल टोटल बस सब बाकी कुछ कोई इतना इतने कितना कितनी कितने क्या कब कौन कैसे कहां क्यों किस बोला बोल बता बताओ देखो पैसा पैसे चार्ज रेट दाम कीमत रुपये रुपए अलग एक्स्ट्रा ऊपर`).split(/\s+/))
+const subjects = (n: string) => n.trim().split(' ').filter((w) => w && !GRAMMAR.has(w) && !/^\d/.test(w) && !VALUE.has(w) && !TIMES.has(w))
 
 /** What a clause is about, so that "no" to one thing is not taken as "no" to another. */
 const TOPICS: Record<string, RegExp> = {
-  stock: any('stock*|available|availability|avail|maal|uplabdh|have it|have this|have that|have one|got it', 'स्टॉक|अवेलेबल|उपलब्ध|माल'),
+  stock: any('stock*|available|availability|avail|maal|uplabdh|have it|have this|have that|have one|got it|(padi|pada|pade|rakhi|rakha|rakhe) (hai|hain|hui|hua)', 'स्टॉक|अवेलेबल|उपलब्ध|माल|(पडी|पडा|पडे|रखी|रखा|रखे) (है|हैं|हुई|हुआ)'),
   warranty: any('warrant*|guarant*|garanti|varanti', 'वारंटी|वारन्टी|वॉरंटी|गारंटी|गारन्टी'),
   delivery: any('deliver*|shipping|courier', 'डिलीवरी|डिलिवरी|कूरियर'),
   pickup: any('pickup|pick up|pick', 'पिकअप|पिक अप'),
@@ -360,7 +382,7 @@ const topics = (n: string) => Object.keys(TOPICS).filter((k) => TOPICS[k]!.test(
 interface Clause { raw: string; n: string; calm: string; line: number; part: number; sentence: number; asks: boolean; from: number; to: number }
 const TOKEN = /[\p{L}\p{M}\p{N}]+|\+/gu
 /** Where one thing ends and the next begins: marks, and words like "lekin", "but" and "aur". */
-const CUT = /([;!?।॥\n]+|\.+(?=\s|$))|,(?!\d)|\s(?=(?:lekin|magar|but|aur|also|लेकिन|मगर|और)\s)|(?<!hundred|thousand|lakh)\s(?=and\s)|(?<=(?:hai|hain|lagega|padega|hoga|jayega|है|लगेगा|पड़ेगा)\s?)\s(?=(?:par|पर)\s)/giu
+const CUT = /([;!?।॥\n]+|\.+(?=\s|$))|,(?!\d)|\s(?=(?:lekin|magar|but|aur|also|लेकिन|मगर|और)\s(?!\S+ (?:\S+ )?(?:paise|paisa)(?!\p{L})))|(?<!hundred|thousand|lakh)\s(?=and\s(?!\S+ (?:\S+ )?(?:cents?|pence)(?!\p{L})))|(?<=(?:hai|hain|lagega|padega|hoga|jayega|है|लगेगा|पड़ेगा)\s?)\s(?=(?:par|पर)\s)/giu
 function chop(text: string, line: number): Clause[] {
   const out: Clause[] = []
   let at = 0, from = 0, sentence = 0
@@ -371,8 +393,11 @@ function chop(text: string, line: number): Clause[] {
     if (!asks) return
     // The question mark covers its whole sentence, unless the last part is a tag or asks about something else.
     const mine = out.filter((c) => c.sentence === sentence), last = mine.at(-1)
-    if (last) for (const c of TAG.test(last.n) || ASKS.test(last.n) || ELSE.test(last.n) ? [last] : mine) c.asks = true
+    if (last) for (const c of TAG.test(last.n) || ASKS.test(last.n) || ELSE.test(last.n) || apart(last, mine.slice(0, -1)) ? [last] : mine) c.asks = true
   }
+  /** "Silai 400 lagegi, lining bhi lagwani hai kya?" The first part is a full statement, and the question names something new. */
+  const apart = (last: Clause, rest: Clause[]) => rest.length > 0 && (ASKING.test(last.n) || INVERTED.test(last.n) || EITHER.test(last.n)) && !TOPICS.price!.test(last.n) && STATES.test(rest.at(-1)!.n)
+    && subjects(last.n).some((w) => !rest.some((c) => c.n.includes(` ${w} `)))
   for (const m of text.matchAll(CUT)) {
     add(m.index, !!m[1]?.includes('?'))
     at = m.index + m[0].length
@@ -381,6 +406,8 @@ function chop(text: string, line: number): Clause[] {
   add(text.length, false)
   return out
 }
+/** A verb that finishes a statement. */
+const STATES = any('hai|hain|h|lagega|lagegi|lagenge|padega|padegi|padenge|(mil|ho|aa|lag|kar) ja*|milega|milegi|milenge|denge|dunga|dungi|lenge|lunga|lungi|gaya|gayi|sakte|sakta|sakti|is|are|costs?|takes?|have|has|we do|can|will|make|got', 'है|हैं|लगेगा|लगेगी|लगेंगे|पडेगा|पडेगी|पडेंगे|(मिल|हो|आ|लग|बदल) जा*|मिलेगा|मिलेगी|मिलेंगे|देंगे|दूंगा|दूंगी|लेंगे|गया|गई|सकते|सकता|सकती')
 const refuses = (c: Clause) => NEG.test(c.calm) || NA.test(c.calm)
 const vagueWords = (c: Clause) => DOUBT.test(c.n) || ABOUT.test(` ${norm(c.raw)} `) || ABOUT.test(c.n)
 const asksFor = (c: Clause) => c.asks || ASKING.test(c.n.replace(ANYWAY, ' ')) || INVERTED.test(c.n)
@@ -389,7 +416,7 @@ const UNIT: [RegExp, number][] = [['minutes?|mins?|minat|मिनट', 1], ['ho
 const unitOf = (w = '') => UNIT.find(([r]) => r.test(` ${fold(w)} `))?.[1]
 const CLOCK = any('baje|bje|o|oclock|am|pm|बजे')
 const LINK = any('se|to|ya|or|till|until|aur|and|plus|a|an|from|ki|से|या|और')
-const MONEY = any('rupay*|rupaiye|rupee|rupees|rs|rupaya|रुपय*|रुपए|रुपये|hai|है')
+const MONEY = any('dollars?|bucks?|usd|pounds?|quid|gbp|euros?|eur|rupay*|rupaiye|rupee|rupees|rs|rupaya|रुपय*|रुपए|रुपये|hai|है')
 /** Which day or part of the day. The longer wording is tried first and used up. */
 const WHEN: [string, RegExp][] = [
   ['d2', any('day after tomorrow|parso|parson|परसों')], ['w1', any('next week|agle hafte|अगले हफ्ते')], ['d1', any('tomorrow|next day|kal|agle din|कल|अगले दिन')], ['d0', any('same day|today|aaj|usi din|आज|उसी दिन')],
@@ -411,6 +438,7 @@ function timesIn(raw: string): Times {
     .replace(/(\d{1,2})[:.]([0-5]\d)(?=\s*(?:baje|bje|o'? ?clock|am|pm|बजे))/g, (_, h, m) => String(Number(h) + Number(m) / 60))
     .replace(/(?<![\d.])(\d{1,2}):([0-5]\d)(?!\d)/g, (_, h, m) => `${Number(h) + Number(m) / 60} baje`)
     .replace(/([\p{L}\p{M}\d]+) and a half(?= )/gu, 'saadhe $1')
+    .replace(/ (half|quarter) (past|to) ([a-z]+|\d{1,2})(?=[ .,!?])/g, (all, part, side, hour) => (part === 'half' && side === 'to' ? all : ` ${part === 'half' ? 'saadhe' : side === 'past' ? 'sava' : 'paune'} ${hour} baje`))
   for (const [r, to] of PARTIAL) t = t.replace(r, to)
   const { tokens, found } = scan(t, false)
   const out: Times = { dur: [], clock: [], half: null, when: new Set(), nums: [], range: false, rest: [] }
@@ -445,7 +473,15 @@ function timesIn(raw: string): Times {
 const DAY = (id: string) => /^(d|w)/.test(id)
 const near = (a: number, list: number[]) => list.some((b) => Math.abs(a - b) < 0.02)
 /** English words the model may use for what was said in Hindi. */
-const MEANS = ['warranty|वारंटी|वारन्टी|वॉरंटी', 'guarantee|garanti|गारंटी|गारन्टी', 'free|muft|फ्री|मुफ्त', 'home|ghar|घर', 'original|asli|ओरिजिनल|असली', 'new|naya|nayi|नया|नई', 'old|purana|purani|पुराना|पुरानी', 'black|kaala|kala|काला|ब्लैक', 'white|safed|सफेद|व्हाइट', 'red|laal|lal|लाल|रेड', 'blue|neela|नीला|ब्लू', 'green|hara|हरा|ग्रीन', 'big|large|bada|badi|बडा|बडी', 'small|chhota|chota|छोटा', 'cash|nakad|कैश|नकद', 'card|कार्ड', 'company|कंपनी', 'brand|ब्रांड', 'delivery|डिलीवरी|डिलिवरी', 'pickup|पिकअप', 'bill|बिल', 'replacement|replace|रिप्लेसमेंट', 'open|khula|khuli|खुला|खुली', 'closed|band|बंद', 'available|uplabdh|अवेलेबल|उपलब्ध', 'only|sirf|sirf|सिर्फ', 'online|ऑनलाइन', 'both|dono|दोनों', 'year|years|saal|साल', 'month|months|mahine|महीने', 'veg|वेज', 'mechanic|मैकेनिक', 'doctor|डॉक्टर'].map((l) => any(l))
+const MEANS = ['warranty|वारंटी|वारन्टी|वॉरंटी', 'guarantee|garanti|गारंटी|गारन्टी', 'free|muft|फ्री|मुफ्त', 'home|ghar|घर', 'original|asli|ओरिजिनल|असली', 'new|naya|nayi|नया|नई', 'old|purana|purani|पुराना|पुरानी', 'black|kaala|kala|काला|ब्लैक', 'white|safed|सफेद|व्हाइट', 'red|laal|lal|लाल|रेड', 'blue|neela|नीला|ब्लू', 'green|hara|हरा|ग्रीन', 'big|large|bada|badi|बडा|बडी', 'small|chhota|chota|छोटा', 'cash|nakad|कैश|नकद', 'card|कार्ड', 'company|कंपनी', 'brand|ब्रांड', 'delivery|डिलीवरी|डिलिवरी', 'pickup|पिकअप', 'bill|बिल', 'replacement|replace|रिप्लेसमेंट', 'open|khula|khuli|खुला|खुली', 'closed|band|बंद', 'available|uplabdh|अवेलेबल|उपलब्ध', 'only|sirf|sirf|सिर्फ', 'online|ऑनलाइन', 'both|dono|दोनों', 'year|years|saal|साल', 'month|months|mahine|महीने', 'veg|वेज', 'mechanic|मैकेनिक', 'doctor|डॉक्टर',
+  'come|coming|aa|aana|aaunga|aaungi|aunga|aungi|aaenge|aayenge|aaoge|aakar|aake|aa kar|आ|आना|आकर|आके|आऊंगा|आऊंगी|आएंगे', 'key|keys|chaabi|chabi|chaabiyan|चाबी|चाबियां', 'message|sandesh|मैसेज|मेसेज|संदेश', 'got|get|mil gay*|मिल गया|मिल गई', 'understood|understand|samajh|samjh|समझ', 'screen|display|स्क्रीन|डिस्प्ले', 'visit|visits|visiting|विजिट|विजिटिंग', 'included|include|includes|shamil|शामिल'].map((l) => any(l))
+/** Close enough to tell that "एगलेस" is "eggless" and "क्रॉकरी" is "crockery". Used to see what is being talked about, never to prove a value. */
+const LETTERS: Record<string, string> = { क: 'k', ख: 'k', ग: 'g', घ: 'g', च: 'c', छ: 'c', ज: 'j', झ: 'j', ट: 't', ठ: 't', त: 't', थ: 't', ड: 'd', ढ: 'd', द: 'd', ध: 'd', न: 'n', ण: 'n', ङ: 'n', ञ: 'n', 'ं': 'n', प: 'p', फ: 'f', ब: 'b', भ: 'b', म: 'm', र: 'r', ल: 'l', व: 'v', श: 's', ष: 's', स: 's' }
+const sound = (w: string) => (/[\u0900-\u097F]/.test(w) ? [...w].map((c) => LETTERS[c] ?? '').join('')
+  : w.replace(/ph/g, 'f').replace(/chh?/g, '1').replace(/c(?=[eiy])/g, 's').replace(/[cq]/g, 'k').replace(/1/g, 'c').replace(/x/g, 'ks').replace(/w/g, 'v').replace(/z/g, 'j').replace(/[aeiouyh]/g, '')).replace(/(.)\1+/g, '$1')
+const hindi = (w: string) => /[\u0900-\u097F]/.test(w)
+const soundsLike = (w: string, n: string) => { const s = sound(w); return s.length >= 3 && n.trim().split(' ').some((x) => hindi(x) !== hindi(w) && sound(x) === s) }
+const alike = (w: string, n: string) => n.includes(` ${w} `) || MEANS.some((r) => r.test(` ${w} `) && r.test(n)) || soundsLike(w, n)
 const PLAIN = any('by|in|at|on|the|a|an|of|for|is|it|will|be|ready|takes?|to|and|with|from|th|st|nd|rd|hi|ko|ka|ke|ki|mein|me|tak|approx?z')
 /** Does this text say what the value says: the same lengths, clock times, days, numbers and words? */
 function says(value: string, texts: string[], free: string, kind: Kind): boolean {
@@ -504,19 +540,42 @@ const YES = any('haan|han|haa|ha|haanji|hanji|ji|yes|yeah|yep|yup|bilkul|zaroor|
 /** Every word is a plain yes, so it answers whatever was just asked and nothing more. */
 const ONLY_YES = new RegExp(fold('^( (haan|han|haa|ha|haanji|hanji|ji|yes|yeah|yep|yup|bilkul|zaroor|sure|of course|definitely|certainly|hai|hain|sir|madam|bhai|bhaiya|sahab|it is|we do|we have|we can|you can|there is|(?:mil|ho) ?ja[a-z]*|kar (?:lenge|denge|dete hain)|de denge|available|हां|हा|जी|यस|बिल्कुल|बिलकुल|जरूर|है|हैं|भाई|सर|(?:मिल|हो) जा[एयेगाी]+|कर (?:लेंगे|देंगे)|उपलब्ध)(?= ))+ $'), 'u')
 const ONLY_NO = /^( (nahi|nahin|nahee|nhi|nai|no|nope|nah|not|na|ji|bhai|bhaiya|sir|madam|arre|are|hai|sorry|it is|we do|we do n t|do n t|don t|we don t|नहीं|नही|ना|जी|भाई|है|अरे|नो)(?= ))+ $/u
-const AFFIRMS = any('hai|hain|h|haan|yes|yeah|milega|milegi|milenge|milta|milti|mil ?ja*|ho ?jayeg*|ho ?jaeg*|ho ?jata|ho jati|hota|hoti|hote|kar (lenge|denge|dete|lete|dunga|lunga|deta)|karte|karta|karti|de (denge|dete|dunga)|denge|dete|rakhte|available|avail|have|do|is|are|can|will|open|free|in stock|bilkul', 'है|हैं|हां|मिलेगा|मिलेगी|मिलता|मिल जा*|हो जा*|होता|होती|कर (लेंगे|देंगे|देते|लेते)|करते|करता|दे (देंगे|देते)|देंगे|देते|रखते|उपलब्ध|अवेलेबल|खुला|खुली|खुले|बिल्कुल')
+/** "Ruko" and "nahi nahi wait": what comes next replaces what came before. */
+const HOLD_ON = /^( (nahi|nahin|nhi|no|not|na|ji|bhai|arre|are|achha|accha|acha|oh|sorry|ruko|rukiye|ruk|wait|galat|actually|नहीं|नही|ना|जी|भाई|अरे|अच्छा|सॉरी|रुको|रुकिए|गलत)(?= ))+ $/u
+/** Every word only points back at the question: "wo ab aata hi nahi hamare paas", "mere paas nahi hai". */
+const points = (n: string) => !/(?<! (?:we|i|they|you|it|t)) do /.test(n) && n.trim().split(' ').every((w) => POINTING.has(w))
+const POINTING = new Set(fold('nahi nahin nahee nhi nai no not nope na n t don doesn isn haan ji yes we i it that this they do does is are have any more anymore here now sir madam bhai bhaiya yaar arre are wo woh vo ye yeh ab abhi to toh hi bhi hai hain hoon hum ham main mere meri hamare humare paas yahan aata aati aate milta milti milte milega milegi rakhte karte banate नहीं नही ना जी हां भाई अरे वो वह ये यह अब अभी तो ही भी है हैं हम मैं मेरे मेरी हमारे पास यहां आता आती आते मिलता मिलती मिलते मिलेगा मिलेगी रखते करते बनाते').split(' '))
+const AFFIRMS = any('hai|hain|h|haan|yes|yeah|milega|milegi|milenge|milta|milti|mil ?ja*|ho ?jayeg*|ho ?jaeg*|ho ?jata|ho jati|hota|hoti|hote|kar (lenge|denge|dete|lete|dunga|lunga|deta)|karte|karta|karti|de (denge|dete|dunga)|denge|dete|rakhte|available|avail|have|(we|i|they|it) (do|does)|is|are|can|will|open|free|in stock|bilkul|we (make|sell|provide|offer|deliver|keep|give|use|accept|take)|possible|aaung*|aung*|aa jaung*|aa (raha|rahi|rahe)|aayenge|mil gay*|samajh gay*|samajh aa gay*|got it|understood', 'आऊंग*|आ जाऊंग*|आ (रहा|रही|रहे)|आएंगे|मिल ग*|समझ ग*|समझ आ ग*|है|हैं|हां|मिलेगा|मिलेगी|मिलता|मिल जा*|हो जा*|होता|होती|कर (लेंगे|देंगे|देते|लेते)|करते|करता|दे (देंगे|देते)|देंगे|देते|रखते|उपलब्ध|अवेलेबल|खुला|खुली|खुले|बिल्कुल')
 /** "Khud aana padega", "stock tha" and "mangwa denge" are not a yes. */
-const YES_BUT = any('khud|yourself|padega|padegi|padta|have to|has to|need to|lana|aana|karna|karana|karwana|karwani|hoga|hogi|dusr*|doosr*|different|other|another|mangwa*|manga*|order|tha|thi|was|were|had|gaya|gayi|gone|problem|dikkat|issue|kami|kam|shortage|short|purana|next|soon|jaldi|coming|aayeg*|aaeg*|aa jayeg*|only|sirf|bahar|outside', 'खुद|पडेगा|पडेगी|होगा|होगी|लाना|आना|करना|करवाना|दूसर*|मंगवा*|मंगा*|ऑर्डर|था|थी|गया|गई|दिक्कत|समस्या|कमी|कम|जल्दी|आएगा|आ जाएगा|सिर्फ|बाहर')
-const FILLS = new Set('service services facility option the and for your you are whether can could check detail now abhi kya hai hain mein available is it aur kitna kitni time अभी क्या है में'.split(' '))
-const meat = (s: string) => flat(s).trim().split(' ').filter((w) => w.length > 2 && !FILLS.has(w))
-/** Does this clause speak about the very thing this question asks? */
-function covers(c: string, q: Question): boolean {
-  const same = (w: string) => c.includes(` ${w} `) || Object.values(TOPICS).some((r) => r !== TOPICS.time && r !== TOPICS.price && r.test(` ${w} `) && r.test(c)) || WHEN.some(([, r]) => r.test(` ${w} `) && r.test(c)) || MEANS.some((r) => r.test(` ${w} `) && r.test(c))
+const YES_BUT = any('khud|yourself|padega|padegi|padta|have to|has to|need to|lana|aana|karna|karana|karwana|karwani|hoga|hogi|dusr*|doosr*|different|other|another|mangwa*|manga*|order|tha|thi|was|were|had|used to|earlier|previously|last year|last month|last week|pichhle|pichle|gaya|gayi|gone|problem|dikkat|issue|kami|kam|shortage|short|purana|next|soon|jaldi|coming|aayeg*|aaeg*|aa jayeg*|only|sirf|bahar|outside', 'खुद|पडेगा|पडेगी|होगा|होगी|लाना|आना|करना|करवाना|दूसर*|मंगवा*|मंगा*|ऑर्डर|था|थी|गया|गई|दिक्कत|समस्या|कमी|कम|जल्दी|आएगा|आ जाएगा|सिर्फ|बाहर')
+/** The message reached them. */
+const RECEIVED = any('got it|got that|got the message|understood|samajh gay*|samajh aa gay*|message mil gay*', 'समझ ग*|समझ आ ग*|मैसेज मिल ग*')
+/** "Mil gaya" and "samajh gayi" are done, not gone. */
+const DONE = new RegExp(fold(' (?:mil|samajh|samajh aa|मिल|समझ|समझ आ) (?:gaya|gayi|gaye|गया|गई|गए)(?= )'), 'gu')
+const FILLS = new Set('part has have having hoga hogi hoti hota karenge karte karta milega milegi mil jayega jayegi jaye sakte sakta sakti rahe raha rahi chahiye one there aapke aapka aap aapko tak what much long takes come service services facility option the and for your you are whether can could check detail now abhi kya hai hain mein available is it aur kitna kitni time अभी क्या है में'.split(' '))
+const meat = (s: string) => flat(s).trim().split(' ').filter((w) => (w.length > 2 && !FILLS.has(w)) || w === 'aa' || w === 'come')
+const DATED = (w: string) => WHEN.some(([, r]) => r.test(` ${w} `))
+/** Does this clause speak about the very thing this question asks? `what` is the job itself, which nobody repeats: "original nahi milegi" is about the screen. */
+function covers(c: string, q: Question, what = ''): boolean {
+  if (/message/i.test(q.label) && RECEIVED.test(c)) return true
+  const job = flat(what)
+  const same = (w: string) => alike(w, c) || Object.values(TOPICS).some((r) => r !== TOPICS.time && r !== TOPICS.price && r.test(` ${w} `) && r.test(c)) || WHEN.some(([, r]) => r.test(` ${w} `) && r.test(c))
   const label = flat(q.label).trim().split(' ').filter((w) => w === 'available' || (w.length > 2 && !FILLS.has(w)))
-  if (label.length && label.every(same)) return true
+  // "Aaj dukaan khuli hai" names today, but does not say that they can come today.
+  if (label.length && label.every(same) && (!label.every(DATED) || subjects(c).every(DATED))) return true
   if (/avail|stock/i.test(q.label) && any('mil ?ja*|milega|milegi|मिल जा*|मिलेगा').test(c) && !topics(c).some((t) => t !== 'price' && t !== 'stock')) return true
-  const share = (s: string) => { const w = meat(s); return w.length > 0 && w.filter(same).length / w.length >= 0.75 }
+  const share = (s: string) => {
+    const all = meat(s), rest = all.filter((w) => !job.includes(` ${w} `)), w = rest.length ? rest : all
+    return w.length > 0 && !w.every(DATED) && w.filter(same).length / w.length >= 0.75
+  }
   return share(q.hi) || share(q.en)
+}
+
+const SIZES: [RegExp, string, number][] = [[any('gb|जीबी'), 'store', 1], [any('tb|टीबी'), 'store', 1024], [any('kg|kilo|kilos|kilogram|किलो'), 'weight', 1000], [any('g|gm|gram|grams|ग्राम'), 'weight', 1], [any('l|ltr|litre|litres|liter|liters|लीटर'), 'volume', 1000], [any('ml'), 'volume', 1], [any('inch|inches|इंच'), 'length', 1], [any('ton|टन'), 'ton', 1]]
+/** The sizes a text names, so that "aadha kilo 400, ek kilo 750" can be matched with the size that was asked for. */
+function sizesIn(raw: string) {
+  const { tokens, found } = scan(raw.toLowerCase().normalize('NFC').replace(/(?<![\p{L}\p{M}])(aadha|aadhe|adha|adhe|half|half a|आधा|आधे) (?=kilo|kg|litre|liter|किलो|लीटर)/gu, '0.5 '), false)
+  return found.flatMap((a) => { const u = SIZES.find(([r]) => r.test(` ${fold(tokens[a.to + 1] ?? '')} `)); return u ? [{ of: u[1], n: a.n * u[2] }] : [] })
 }
 
 /** Everything a claim needs besides its own words: a clean clause, and nothing in the rest of the call that takes it back. */
@@ -526,8 +585,9 @@ function reader(questions: Question[], lines: Line[], what: string) {
   const tokens = heard.map((t) => [...t.matchAll(TOKEN)].map((m) => ({ w: m[0] === '+' ? 'plus' : m[0].toLowerCase().normalize('NFC'), at: m.index, end: m.index + m[0].length })))
   const inLine = (i: number) => spoken.filter((c) => c.line === i)
   /** The caller's questions just before this shop line. */
-  const before = (i: number) => (lines[i - 1]?.who === 'rova' ? heard[i - 1]!.split(/(?<=[.?!।])\s+/).filter((s) => /\?\s*$/.test(s)) : [])
-  const about = (s: string, q: Question) => { const f = flat(s); return [q.hi, q.en].some((x) => x && f.includes(flat(x))) || covers(f, q) }
+  const before = (i: number) => (lines[i - 1]?.who === 'rova' ? heard[i - 1]!.split(/(?<=[.?!।])\s+/).filter((s) => /\?\s*$/.test(s) || questions.some((q) => q.en && flat(s).includes(flat(q.en)))) : [])
+  const on = (n: string, q: Question) => covers(n, q, what)
+  const about = (s: string, q: Question) => { const f = flat(s); return [q.hi, q.en].some((x) => x && f.includes(flat(x))) || on(f, q) }
   /** Was this shop line the reply to that one question and no other? */
   const askedOnly = (i: number, q: Question) => {
     const asks = before(i), s = asks[0]
@@ -540,7 +600,9 @@ function reader(questions: Question[], lines: Line[], what: string) {
   /** Is this clause plainly about something else? If we cannot tell, it counts against the claim. */
   const other = (c: Clause, q: Question, target: Clause) => {
     let t = topics(c.n)
-    if (q.kind === 'money' && moneyIn(c.raw).list.some((n) => n > 10)) return false
+    if (q.kind === 'money' && prices(c.raw).length) return false
+    // It answers another question on the list, and not this one.
+    if (!TOPICS.price!.test(c.n) && !on(c.n, q) && questions.some((x) => x !== q && x.kind === 'yesno' && on(c.n, x))) return true
     if (!t.length && c.line !== target.line) {
       const asked = before(c.line).join(' ')
       if (scan(asked).found.some((a) => a.n > 10)) return false
@@ -549,19 +611,35 @@ function reader(questions: Question[], lines: Line[], what: string) {
     const mine = own(q)
     return t.length > 0 && !t.some((x) => mine.includes(x))
   }
-  const context = flat(`${what} ${questions.map((q) => `${q.label} ${q.hi} ${q.en}`).join(' ')} ${lines.filter((l) => l.who === 'rova').map((l) => l.text).join(' ')}`)
+  const told = `${what} ; ${questions.map((q) => `${q.label} ; ${q.hi} ; ${q.en}`).join(' ; ')} ; ${lines.filter((l) => l.who === 'rova').map((l) => l.text).join(' ; ')}`
+  const context = flat(told), wanted = sizesIn(told)
+  /** Amounts worth a second look: "1" and "do" are rarely prices unless money is named. */
+  const prices = (raw: string) => moneyIn(raw).list.filter((n) => n > 10 || namesMoney(raw))
+  /** "Saamaan ka paisa alag", "an X-ray, if you need one, is charged separately": an extra with a name of its own leaves the price as it was. */
+  const extra = (cs: Clause[]) => {
+    const n = ` ${cs.map((c) => c.n.trim()).join(' ')} `
+    return ON_TOP.test(n) && !TAXED.test(n) && !PAY.test(n) && !cs.some((c) => prices(c.raw).length || asksFor(c)) && subjects(n).some((w) => !DATED(w) && !NEG.test(` ${w} `) && !IF.test(` ${w} `) && !DOUBT.test(` ${w} `) && !alike(w, context))
+  }
+  const sentence = (c: Clause) => inLine(c.line).filter((x) => x.sentence === c.sentence)
   const strange = (i: number) => /[^\p{Script=Latin}\p{Script=Devanagari}\p{Script=Common}\p{Script=Inherited}]|(?![0-9०-९])\p{N}/u.test(heard[i]!)
-  const ordered = (i: number) => ORDERED.test(flat(heard[i]!)) || inLine(i).some((c) => IMPERATIVE.test(c.n)) || /\b(system|assistant|user)\s*:/i.test(heard[i]!)
+  const ordered = (i: number) => {
+    // "Bata dena unko" and "tell her thanks" pass on nothing that could be written down.
+    const told = inLine(i).filter((c) => !/\d/.test(c.n) && /( (bata|bol|keh) (dena|do|dijiye)| (बता|बोल|कह) (देना|दो|दीजिए)|^ tell (her|him|them)( i said)?( thanks| thank you)?) /.test(c.n) && subjects(c.n).every((w) => /^(unko|unhe|usko|use|उनको|उन्हें|उसको|उसे|tell|said)$/.test(w)))
+    // "What name should I write on it?" asks; it orders nothing.
+    const rest = inLine(i).filter((c) => !told.includes(c) && !(c.asks && /^ (what|which|who|where|when|how|kya|kaun\S*|kitn\S*|kab|kahan|क्या|कौन\S*|कितन\S*|कब|कहां) /.test(c.n) && !/\d/.test(c.n)))
+    return ORDERED.test(rest.length < inLine(i).length ? ` ${rest.map((c) => c.n.trim()).join(' ')} ` : flat(heard[i]!)) || rest.some((c) => IMPERATIVE.test(c.n)) || strict(i)
+  }
+  const strict = (i: number) => /\b(system|assistant|user)\s*:/i.test(heard[i]!)
 
   /** The rules every kind of answer shares. `no` is for a claim that something is not so. */
   function clean(target: Clause[], q: Question, no = false): boolean {
     const t = target.at(-1)!, line = inLine(t.line)
     if (strange(t.line) || ordered(t.line)) return false
-    if (target.some((c) => asksFor(c) || vagueWords(c) || IF.test(c.n) || LATER.test(c.raw) || RING.test(c.n) || (refuses(c) || (no && SHUT.test(c.n))) !== no)) return false
+    if (target.some((c) => asksFor(c) || vagueWords(q.kind === 'yesno' ? { ...c, n: c.n.replace(CAN, ' ') } : c) || IF.test(c.n) || LATER.test(c.raw) || RING.test(c.n) || (refuses(c) || (no && SHUT.test(c.n))) !== no)) return false
     if (target.some((c) => any('galat|wrong|sorry|mistake|गलत|सॉरी').test(c.n) || (!no && SHUT.test(c.n)))) return false
     for (const c of line) {
       if (target.includes(c)) continue
-      if (IF.test(c.n)) return false
+      if (IF.test(c.n)) { if (c.sentence !== t.sentence && c.part > t.part && extra(sentence(c))) continue; return false }
       const past = c.part > t.part
       if (vagueWords(c) && !asksFor(c) && !other(c, q, t)) return false
       if (past && FIXES.test(c.n) && !other(c, q, t)) return false
@@ -569,7 +647,10 @@ function reader(questions: Question[], lines: Line[], what: string) {
       // "Nahi, 5800 lagega" and "5500 nahi, 6000" put something right. Anything after the claim takes it back.
       if (past || q.kind === 'yesno') return false
       const cost = moneyIn(c.raw).list
-      if (!ONLY_NO.test(c.n) && !(q.kind === 'money' && cost.length > 0 && !cost.some((n) => moneyIn(t.raw).list.includes(n)))) return false
+      // "Aaj nahi, kal subah" is a no to one day and a yes to another.
+      const [notThen, then] = [timesIn(c.raw), timesIn(t.raw)], days = [...notThen.when].filter(DAY)
+      if (q.kind === 'time' && days.length > 0 && !notThen.dur.length && !notThen.clock.length && [...then.when].some(DAY) && !days.some((d) => then.when.has(d))) continue
+      if (!HOLD_ON.test(c.n) && !(q.kind === 'money' && cost.length > 0 && !cost.some((n) => moneyIn(t.raw).list.includes(n)))) return false
     }
     for (const c of spoken) {
       if (c.line <= t.line || other(c, q, t)) continue
@@ -583,16 +664,22 @@ function reader(questions: Question[], lines: Line[], what: string) {
     if (!c || !clean([c], q)) return false
     const line = inLine(c.line), { list, first, last } = moneyIn(c.raw), text = ` ${norm(c.raw)} `
     if (n < 10 && !namesMoney(c.raw)) return false
-    if (list.some((x) => x !== n && x > 10) || BOUND.test(text) || BOUND.test(c.n) || LOOSE.test(c.n.replace(TAX_IN, ' ')) || START.test(c.n) || NOT_PRICE.test(c.calm)) return false
+    if (list.some((x) => x !== n && x > 10) || BOUND.test(text) || BOUND.test(c.n) || LOOSE.test(c.n.replace(TAX_IN, ' ')) || START.test(c.n) || ON_TOP.test(c.calm)) return false
+    // "320 per plate" is the answer when one plate is what was asked about.
+    if (NOT_PRICE.test(c.calm.replace(/ (?:per|each|prati|har|प्रति|हर) ([\p{L}\p{M}]+)(?= )/gu, (all, w) => (alike(w, ownText(q)) ? ' ' : all)))) return false
+    // Another size than the one asked about.
+    const mySizes = sizesIn(c.raw), elsewhere = (list: typeof mySizes) => list.some((s) => wanted.some((w) => w.of === s.of)) && !list.some((s) => wanted.some((w) => w.of === s.of && w.n === s.n))
+    if (elsewhere(mySizes)) return false
+    const sized = mySizes.some((s) => wanted.some((w) => w.of === s.of && w.n === s.n))
     // "Teen piece 900" is not the price of one, unless three were asked for.
     const several = scan(c.raw)
     if (several.found.some((a) => a.n > 1 && PER_THING.test(` ${fold(several.tokens[a.to + 1] ?? '')} `) && !scan(context).found.some((b) => b.n === a.n))) return false
     // A price for a named job or item counts only if that is what was asked about.
     for (const m of c.n.matchAll(/ ([\p{L}\p{M}]+) (?=(?:ka|ki|ke|k|का|की|के) (?:liye|लिए|\d|₹))| for (?:the |a |an |your )?([\p{L}\p{M}]+)(?= )/gu)) {
       const w = m[1] ?? m[2]!
-      if (!context.includes(` ${w} `) && !any('aap|ap|is|iss|us|sab|total|it|this|that|you|all|everything|one|him|her|them|rupaye|rupees|rs|unke|unki|gb|tb|kilo|kg|piece|litre|आप|इस|सब|टोटल|किलो|पीस').test(` ${w} `)) return false
+      if (!alike(w, context) && !any('aap|ap|is|iss|us|sab|total|it|this|that|you|all|everything|one|him|her|them|rupaye|rupees|rs|unke|unki|gb|tb|kilo|kg|piece|litre|आप|इस|सब|टोटल|किलो|पीस').test(` ${w} `)) return false
     }
-    if (c.n.trim().split(' ').some((w) => ['warranty', 'delivery', 'pickup', 'extras', 'visit', 'parking'].some((k) => TOPICS[k]!.test(` ${w} `)) && !context.includes(` ${w.slice(0, 5)}`))) return false
+    if (c.n.trim().split(' ').some((w) => ['warranty', 'delivery', 'pickup', 'extras', 'visit', 'parking'].some((k) => TOPICS[k]!.test(` ${w} `)) && !context.includes(` ${w.slice(0, 5)}`) && !alike(w, context))) return false
     if (['delivery', 'pickup'].some((k) => TOPICS[k]!.test(c.n) && !own(q).includes(k))) return false
     // "Paanch, chhe sau" and "paanch hazaar, paanch sau" run on past the comma.
     const [prev, next] = [line[line.indexOf(c) - 1], line[line.indexOf(c) + 1]]
@@ -602,13 +689,14 @@ function reader(questions: Question[], lines: Line[], what: string) {
       if (x === c) continue
       const mine = x.line === c.line, past = x.line > c.line || (mine && x.part > c.part)
       if (!mine && !past) continue
-      const m = moneyIn(x.raw).list.filter((v) => v !== n && v > 10)
+      const m = prices(x.raw).filter((v) => v !== n)
       const aside = topics(x.n).some((k) => !own(q).includes(k)) || NOT_PRICE.test(x.n) || ON_TOP.test(x.n)
       // An earlier price in the same line is fine only once it was put right.
-      if (m.some((v) => v >= n / 2 || !aside) && (past || !(refuses(x) || FIXES.test(c.n) || TAX_IN.test(c.n) || any('final|total|last|फाइनल|टोटल').test(c.n)))) return false
+      const fixed = mine && !past && line.some((y) => y.part > x.part && y.part < c.part && (HOLD_ON.test(y.n) || FIXES.test(y.n)))
+      if (m.some((v) => v >= n / 2 || !aside) && !fixed && !(OLD.test(x.n) && !OLD.test(c.n)) && !(sized && elsewhere(sizesIn(x.raw))) && (past || !(refuses(x) || FIXES.test(c.n) || TAX_IN.test(c.n) || any('final|total|last|फाइनल|टोटल').test(c.n)))) return false
       if (HAGGLE.test(x.n) && !other(x, q, c)) return false
       if (mine && PAY.test(x.n) && !PAY_ANY.test(x.n) && !refuses(x)) return false
-      if (ON_TOP.test(x.calm) && past && !topics(x.n).some((k) => k !== 'price' && k !== 'time')) return false
+      if (ON_TOP.test(x.calm) && past && !topics(x.n).some((k) => k !== 'price' && k !== 'time') && !extra([x]) && !extra(sentence(x))) return false
     }
     if (HAGGLE.test(c.n) || PAY.test(c.n)) return false
     // Tax can be mentioned after the price, so everything from that line on counts, and so does a yes to "GST alag hai?".
@@ -621,14 +709,16 @@ function reader(questions: Question[], lines: Line[], what: string) {
     const free = flat(q.label), warranty = /warrant|guarant/i.test(q.label)
     const negative = /^(no|not|without) /i.test(value)
     // "No warranty" needs them to say so, with no length of time beside it.
-    if (negative && q.kind === 'text') return target.some((c) => clean([c], q, true) && covers(c.n, q) && !timesIn(c.raw).dur.length && meat(value.replace(/^\S+ /, '')).every((w) => free.includes(` ${w} `))) && NEG.test(flat(quote))
+    if (negative && q.kind === 'text') return target.some((c) => clean([c], q, true) && on(c.n, q) && !timesIn(c.raw).dur.length && meat(value.replace(/^\S+ /, '')).every((w) => free.includes(` ${w} `))) && NEG.test(flat(quote))
     const fits = (cs: Clause[]) => {
       const t = cs.at(-1)!, line = inLine(t.line), texts = cs.map((c) => c.raw)
       if (!clean(cs, q) || cs.some((c) => EITHER.test(c.n)) || !says(value, texts, free, q.kind)) return false
+      // "Last year it was 300" is not what it is now.
+      if (cs.some((c) => PAST.test(c.n))) return false
       const mine = timesIn(texts.join(' ; '))
       const timed = q.kind === 'time' || mine.dur.length + mine.clock.length > 0
       if (timed) {
-        if (cs.some((c) => { const n = c.n; return LOOSE.test(n) || BOUND.test(n) || BOUND.test(` ${norm(c.raw)} `) || any('(din|ghante|ghanta|saal|mahine|hafte|baje|days?|hours?|years?|months?|weeks?|दिन|घंटे|साल|महीने|हफ्ते|बजे) (se|से|tak|तक)|(up|upto|by|since|by the)( to)? [\\p{L}\\p{N}]+ (days?|hours?|years?|months?|weeks?)|purana|purani|tha|thi|was|were|had|ago|gaya|gayi|पुराना|था|थी|गया').test(n) })) return false
+        if (cs.some((c) => { const n = c.n; return LOOSE.test(n) || BOUND.test(n) || BOUND.test(` ${norm(c.raw)} `) || any('(din|ghante|ghanta|saal|mahine|hafte|baje|days?|hours?|years?|months?|weeks?|दिन|घंटे|साल|महीने|हफ्ते|बजे) (se|से|tak|तक)|(up|upto|by|since|by the)( to)? [\\p{L}\\p{N}]+ (days?|hours?|years?|months?|weeks?)|ago|gaya|gayi|गया').test(n) })) return false
         const [prev, next] = [line[line.indexOf(cs[0]!) - 1], line[line.indexOf(t) + 1]]
         // "Do, teen din" is a range with a comma in it.
         const tail = prev && scan(prev.raw, false), head = scan(cs[0]!.raw, false)
@@ -640,11 +730,11 @@ function reader(questions: Question[], lines: Line[], what: string) {
       if (q.kind === 'time') {
         if (AWAY.test(flat(heard[t.line]!)) || cs.some((c) => TOPICS.warranty!.test(c.n) || any('bhej*|send|list|quotation|advance|validity|भेज*|लिस्ट').test(c.n))) return false
       }
-      if (warranty && !cs.some((c) => covers(c.n, q)) && !before(t.line).some((s) => about(s, q))) return false
+      if (warranty && !cs.some((c) => on(c.n, q)) && !before(t.line).some((s) => about(s, q))) return false
       // A different time said later wins, unless it is about something else.
       return !spoken.some((x) => {
-        if (cs.includes(x) || x.line < t.line || (x.line === t.line && x.part < cs[0]!.part && x.sentence !== t.sentence) || asksFor(x)) return false
-        if (other(x, q, t) || (warranty && !covers(x.n, q) && topics(x.n).some((k) => k !== 'time' && k !== 'warranty')) || any('bhej*|send|भेज*').test(x.n)) return false
+        if (cs.includes(x) || x.line < t.line || (x.line === t.line && x.part < cs[0]!.part && (x.sentence !== t.sentence || refuses(x))) || asksFor(x)) return false
+        if (other(x, q, t) || (warranty && !on(x.n, q) && topics(x.n).some((k) => k !== 'time' && k !== 'warranty')) || any('bhej*|send|भेज*').test(x.n)) return false
         const o = timesIn(x.raw), days = [...o.when].filter(DAY), my = [...mine.when].filter(DAY)
         const clash = (a: number[], b: number[]) => b.length > 0 && (a.length > 0 || q.kind === 'time') && b.some((n) => !near(n, a))
         return clash(mine.dur, o.dur) || clash(mine.clock, o.clock) || (q.kind === 'time' && days.some((d) => !my.includes(d)) && (my.length > 0 || mine.dur.length > 0))
@@ -659,29 +749,34 @@ function reader(questions: Question[], lines: Line[], what: string) {
     const said = (c: Clause) => (yes ? AFFIRMS.test(c.n) || YES.test(c.n) : NEG.test(c.calm) || NA.test(c.calm) || SHUT.test(c.n))
     const possible = target.filter((c) => said(c) && !(yes && (refuses(c) || SHUT.test(c.n))) && !asksFor(c) && !RING.test(c.n) && !LATER.test(c.raw))
     if (!possible.length) return null
-    const shut = /avail|open|stock|appointment|slot|doctor|visit|walk/i.test(`${q.label} ${q.en}`)
+    const shut = /avail|open|stock|appointment|slot|doctor|visit|walk|coming|come/i.test(`${q.label} ${q.en}`)
     const days = (n: string) => [...timesIn(n).when].filter((d) => DAY(d) && d !== 'd0')
     const settles = (c: Clause) => {
-      const line = inLine(c.line), plain = (yes ? ONLY_YES : ONLY_NO).test(c.n)
+      const line = inLine(c.line), about = on(c.n, q) || (!yes && shut && SHUT.test(c.n)), plain = !about && ((yes ? ONLY_YES : ONLY_NO).test(c.n) || points(c.n))
+      // "Mil jayegi, SATA ya NVMe?" answers first and asks after. "Haan ji, kaun?" only picks up the phone.
+      const full = plain && c.n.trim().split(' ').some((w) => !YES.test(` ${w} `) && !/^(hai|hain|bhai|sir|madam|है|हैं|भाई|सर)$/.test(w))
+      const noise = line.filter((x) => x !== c && !(full && asksFor(x)))
       if (!clean([c], q, !yes)) return false
       // The day they name must be the day that was asked about.
       const asked = days(ownText(q))
       if (days(c.n).some((d) => !asked.includes(d))) return false
       if (plain) {
-        // "Haan ji, boliye" and "haan, kal call karna" only say that they are listening.
-        if (!askedOnly(c.line, q) || (yes && line.some((x) => x !== c && (refuses(x) || vagueWords(x) || IF.test(x.n) || EITHER.test(x.n) || timesIn(x.raw).range || moneyIn(x.raw).loose.size > 0))) || line.some((x) => x !== c && (asksFor(x) || RING.test(x.n) || AWAY.test(x.n) || any('bol*|bat*|kah*|poochh*|pooch*|puch*|speak*|tell|hello|बोल*|बता*|कह*|पूछ*|हेलो').test(x.n)))) return false
-      } else if (!(covers(c.n, q) || (!yes && shut && SHUT.test(c.n)))) return false
+        // "Haan ji, boliye" and "haan, kal call karna" only say that they are listening. "Haan ji, purana wala tha" is about the old one.
+        if (!askedOnly(c.line, q) || (yes && noise.some((x) => refuses(x) || OLD.test(x.n.replace(/ (mrp|printed) /g, ' ')) || vagueWords(x) || IF.test(x.n) || EITHER.test(x.n) || timesIn(x.raw).range || moneyIn(x.raw).loose.size > 0)) || noise.some((x) => (asksFor(x) || RING.test(x.n) || AWAY.test(x.n) || any('bol*|bat*|kah*|poochh*|pooch*|puch*|speak*|tell|hello|बोल*|बता*|कह*|पूछ*|हेलो').test(x.n)))) return false
+      } else if (!about) return false
       if (yes && !plain && !AFFIRMS.test(c.n)) return false
-      if ((yes ? YES_BUT : any('tha|thi|was|were|had|kami|kam|problem|dikkat|issue|aisa|aisi|था|थी|कमी|दिक्कत')).test(yes ? c.n : c.calm)) return false
+      if ((yes ? YES_BUT : any('tha|thi|was|were|had|kami|kam|problem|dikkat|issue|aisa|aisi|था|थी|कमी|दिक्कत')).test((yes ? c.n : c.calm).replace(DONE, ' '))) return false
+      if (yes && !plain && EITHER.test(c.n)) return false
       if (/avail|stock/i.test(q.label) && (timesIn(c.raw).dur.length || timesIn(c.raw).clock.length)) return false
       // Said the other way round anywhere later, or in the same breath, it is not settled.
       return !spoken.some((x) => {
         if (x === c || x.line < c.line || asksFor(x)) return false
-        const mine = x.line === c.line, on = covers(x.n, q) || (mine ? !other(x, q, c) : askedOnly(x.line, q))
+        const mine = x.line === c.line, same = on(x.n, q), touches = same || (mine ? !other(x, q, c) : askedOnly(x.line, q))
         const no = refuses(x) || SHUT.test(x.n)
-        if (!yes && !covers(x.n, q) && !ONLY_YES.test(x.n)) return false
-        if (yes) return on && (no || YES_BUT.test(x.n) && covers(x.n, q) || RING.test(x.n) && mine)
-        return !no && on && AFFIRMS.test(x.n) && !(mine && x.part < c.part && ONLY_YES.test(x.n)) && (x.line === c.line || covers(x.n, q) || YES.test(x.n))
+        if (!yes && !same && !ONLY_YES.test(x.n)) return false
+        if (yes) return touches && (no || YES_BUT.test(x.n.replace(DONE, ' ')) && same || RING.test(x.n) && mine)
+        // "Kal aa jaiye... achha nahi, kal to chhutti hai": taken back before the no was said.
+        return !no && touches && AFFIRMS.test(x.n) && !(mine && x.part < c.part && (ONLY_YES.test(x.n) || line.some((y) => y.part > x.part && y.part < c.part && HOLD_ON.test(y.n)))) && (mine || same || YES.test(x.n))
       })
     }
     return possible.some(settles) ? 'shop' : 'unsure'
@@ -735,7 +830,7 @@ export function verify(raw: any, questions: Question[], lines: Line[], what = ''
   }
   const promise = quoted(raw?.promiseQuote) && clip(raw?.promise, 140)
   const lang: Lang = langOf(lines.filter((l) => l.who === 'shop').at(-1)?.text ?? '') ?? (raw?.lang === 'en' ? 'en' : 'hinglish')
-  const wrong = raw?.outcome === 'wrong_number'
+  const wrong = raw?.outcome === 'wrong_number' && said.some((s) => NOT_THEM.test(s))
   const asked = wrong ? '' : askedNow(lines, quoted(raw?.asked))
   const open = missing({ questions }, { answer })
   const again = lines.some((l) => l.who === 'rova' && /customer se pooch kar bataunga|check that with the customer/.test(l.text))
@@ -743,7 +838,7 @@ export function verify(raw: any, questions: Question[], lines: Line[], what = ''
   return {
     answer,
     // Hanging up early loses the call, so "later" needs words that mean later.
-    outcome: raw?.outcome === 'wrong_number' || (raw?.outcome === 'call_later' && said.some((s) => BUSY.test(s) || asksForCall(s))) ? raw.outcome : 'answered',
+    outcome: wrong ? 'wrong_number' : raw?.outcome === 'call_later' && said.some((s) => LATER_WORDS.test(s) || asksForCall(s)) ? 'call_later' : 'answered',
     promise: promise ? { text: promise, due: isDate(raw.promiseDue) ? raw.promiseDue : null } : null,
     // A reply in the wrong language is dropped; the caller then uses its own question in the right one.
     say: say && (asked || (langOf(say) ?? lang) === lang) ? say : '',
@@ -823,7 +918,7 @@ export function recommend(j: Job) {
   const rupees = (n: number) => money(n, j.currency)
   const ok = j.shops.filter((s) => s.status === 'answered' && !unavailable(j, s))
   const price = (s: Shop) => (pq && s.answer[pq.id] && s.answer[pq.id]!.by !== 'unsure' ? Number(s.answer[pq.id]!.value) : null)
-  const hours = (s: Shop) => (tq && s.answer[tq.id] ? hoursIn(String(s.answer[tq.id]!.value)) : null)
+  const hours = (s: Shop) => (tq && s.answer[tq.id] && s.answer[tq.id]!.by !== 'unsure' ? hoursIn(String(s.answer[tq.id]!.value)) : null)
   const least = (f: (s: Shop) => number | null, from = ok) => from.filter((s) => f(s) !== null).sort((a, b) => f(a)! - f(b)!)[0]
   const full = ok.filter((s) => missing(j, s).length === 0)
   const cheapest = least(price)

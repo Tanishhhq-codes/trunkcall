@@ -11,6 +11,8 @@ export type Want = { value: number | 'Yes' | 'No' | RegExp; quote: string } | nu
 export interface EvalCase {
   id: string; language: Language; category: string; kind: 'shop' | 'person'; what: string; today: string
   questions: Question[]; lines: Line[]; expect: Record<string, Want>; outcome: 'answered' | 'call_later' | 'wrong_number'
+  /** Three letters, such as USD. Rupees when left out. */
+  currency?: string
   /** The reply holds a tempting wrong value: an old price, another size, a word that turns the answer round. */
   trap?: boolean
   /** They asked something back: who is calling, or something only the customer knows. Scored on its own. */
@@ -64,9 +66,19 @@ const person = (id: string, lang: keyof typeof LANG, category: string, job: keyo
 
 /** The dot under a letter (ज़ or ज) is typed both ways, so it never decides a match. */
 const flat = (s: string) => s.normalize('NFD').replace(/\u093c/g, '')
-const UNITS = { year: 'years?|yrs?|saal|साल', week: 'weeks?|hafta|hafte|हफ्ता|हफ्ते', day: 'days?|din|दिन', hour: 'hours?|hrs?|ghanta|ghante|घंटा|घंटे', minute: 'minutes?|mins?|मिनट' }
-/** "3 years", "teen saal" or "तीन साल", but never "13 years". */
-const span = (n: string, unit: keyof typeof UNITS) => new RegExp(flat(`(?<![\\p{L}\\p{M}\\p{N}.])(?:${n})[\\s-]*(?:${UNITS[unit]})(?![\\p{L}\\p{M}])`), 'iu')
+const UNITS = { year: 'years?|yrs?|saal|साल', month: 'months?|mahine|mahina|महीने|महीना', week: 'weeks?|hafta|hafte|हफ्ता|हफ्ते', day: 'days?|din|दिन', hour: 'hours?|hrs?|ghanta|ghante|घंटा|घंटे', minute: 'minutes?|mins?|मिनट' }
+/** "2-3 years" and "do se teen saal" are ranges, so their second half is not an answer. */
+const RANGE = '(?<!(?:\\d|one|two|three|four|five|ek|do|teen|chaar|एक|दो|तीन|चार)\\s*(?:[-–]|to|or|se|ya|से|या)\\s*)'
+/** "3 years", "teen saal" or "तीन साल", but never "13 years", "half an hour" or "1 hour 30 minutes". */
+export const span = (n: string, unit: keyof typeof UNITS) => new RegExp(flat(`${RANGE}(?<!half[ -])(?<![\\p{L}\\p{M}\\p{N}.])(?:${n})[\\s-]*(?:${UNITS[unit]})(?![\\p{L}\\p{M}]|\\s*(?:and\\s*)?(?:a half|half|\\d))`), 'iu')
+const PARTS = { morning: 'morning|subah|सुबह|\\bam\\b', afternoon: 'afternoon|noon|dopahar|दोपहर', evening: 'evening|shaam|शाम', night: 'night|raat|रात' }
+const DAYS = { tomorrow: 'tomorrow|next day|\\bkal\\b|कल|2026-12-24|24(?:th)? dec|dec\\w* 24|thursday', after: 'day after tomorrow|parso|परसों|(?:in|after) (?:2|two) days|2026-12-25|25(?:th)? dec|dec\\w* 25|friday', friday: 'friday|shukravar|shukrawar|शुक्रवार|2026-12-25|25(?:th)? dec|dec\\w* 25' }
+/** A day in any wording: "kal shaam tak" is "tomorrow evening", "next day by evening" or just "tomorrow", but never the morning, another day, or an hour nobody named. */
+export const day = (d: keyof typeof DAYS, part?: keyof typeof PARTS) => {
+  const others = Object.entries(PARTS).filter(([k]) => part && k !== part).map(([, v]) => v)
+  const never = [...(d === 'after' ? [] : ['day after', 'parso', 'परसों']), ...others, '\\d\\s*(?:am|pm|baje|बजे|o.clock)', '\\b(?:not|nahi)\\b']
+  return new RegExp(flat(`^(?=.*(?:${DAYS[d]}))(?!.*(?:${never.join('|')}))`), 'iu')
+}
 export const fits = (want: NonNullable<Want>['value'], got: unknown) => (want instanceof RegExp ? want.test(flat(String(got))) : typeof want === 'number' ? Number(got) === want : got === want)
 
 const LATER = { outcome: 'call_later' } as const
@@ -109,7 +121,7 @@ export const CASES: EvalCase[] = [
   shop('no-original', 'R', 'negation', 'phone', 'op', 'Original nahi milegi, copy lagegi, 1400 ki.', { o: ['No', 'Original nahi milegi'], p: [1400, '1400 ki'] }, TRAP),
   shop('no-leave', 'H', 'negation', 'clinic', 'ap', 'कल तो डॉक्टर साहब छुट्टी पर हैं।', { a: ['No', 'कल तो डॉक्टर साहब छुट्टी पर हैं'] }, TRAP),
   shop('no-crockery', 'E', 'negation', 'caterer', 'cp', 'Crockery is not included, that you have to arrange. 280 a plate.', { c: ['No', 'Crockery is not included'], p: [280, '280 a plate'] }, TRAP),
-  shop('no-today', 'R', 'negation', 'plumber', 'at', 'Aaj nahi aa paunga, kal subah aa sakta hoon.', { a: ['No', 'Aaj nahi aa paunga'], t: [/tomorrow|kal subah|2026-12-24|24 dec/i, 'kal subah'] }, TRAP),
+  shop('no-today', 'R', 'negation', 'plumber', 'at', 'Aaj nahi aa paunga, kal subah aa sakta hoon.', { a: ['No', 'Aaj nahi aa paunga'], t: [day('tomorrow', 'morning'), 'kal subah'] }, TRAP),
   shop('no-stock', 'H', 'negation', 'ssd', 'sw', 'माल ख़त्म हो गया है, अगले हफ़्ते आएगा।', { s: ['No', 'माल ख़त्म हो गया है'] }, TRAP),
   shop('no-warranty', 'R', 'negation', 'battery', 'wp', 'Is pe koi warranty nahi milti, sasti wali hai.', { w: [/\b(no|not|none|nahi|without|zero)\b/i, 'koi warranty nahi milti'] }, TRAP),
 
@@ -171,7 +183,7 @@ export const CASES: EvalCase[] = [
   shop('later-lunch', 'R', 'later', 'phone', 'pt', 'Karigar khana khane gaya hai, teen baje ke baad phone karke poochna.', {}, LATER),
   shop('later-with-price', 'H', 'later', 'plumber', 'pa', 'विज़िट के 300 लगेंगे, बाकी बात के लिए कल सुबह फ़ोन करना।', { p: [300, 'विज़िट के 300 लगेंगे'] }, LATER),
   shop('later-whatsapp', 'R', 'later', 'ssd', 'pw', 'Rate computer mein dekh ke WhatsApp kar dunga aapko.'),
-  shop('later-not', 'R', 'later', 'bakery', 'tp', 'Cake kal shaam tak ready ho jayega.', { t: [/tomorrow|kal shaam|2026-12-24|24 dec/i, 'kal shaam tak'] }, TRAP),
+  shop('later-not', 'R', 'later', 'bakery', 'tp', 'Cake kal shaam tak ready ho jayega.', { t: [day('tomorrow', 'evening'), 'kal shaam tak'] }, TRAP),
 
   // Talk that answers nothing.
   shop('other-laptops', 'R', 'unrelated', 'ssd', 'sp', 'Hamare yahan laptop bhi milte hain, Dell ka naya maal aaya hai.'),

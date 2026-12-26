@@ -17,10 +17,15 @@ Most neighbourhood shops, mechanics and clinics in India do not list prices onli
 5. You get a call slip for each shop and one recommendation, with the shop's own words behind every answer.
 6. It remembers quotes and turns promises into reminders.
 
+It also passes on short messages: "Call Mom and tell her I'll be late." Only to contacts you added, only in the exact words you approved, and a no ends the call.
+
+Anyone can try it without signing up, from any country: https://trunkcall-ten.vercel.app
+
 ## What matters about it
 - **It handles the way shops talk.** Shopkeepers say "saadhe paanch hazaar", not "5,500", and ask "kitne piece?" halfway through.
 - **It shows its proof.** The model reads the call, but code decides what counts. No matching quote, no confirmed answer.
-- **It never buys or pays,** and it calls only after you approve.
+- **It never buys or pays,** and it calls only after you approve. The server refuses to dial without a saved approval.
+- **Its rules are tested, not promised.** A test visits every state of the call flow (201,698 of them with two calls at once). [docs/PROOFS.md](docs/PROOFS.md) also says what is not proven.
 
 ## Sarvam products
 | Product | Job |
@@ -28,12 +33,17 @@ Most neighbourhood shops, mechanics and clinics in India do not list prices onli
 | Saaras v4 | Hears requests in mixed Hindi and English |
 | Sarvam 105B | Plans the questions, reads each call, writes the next reply |
 | Bulbul v4 | The voice on practice and sample calls |
-| Voice Agents | Places the real calls (set up in code, not yet tested on a real phone) |
+| Voice Agents | Places the real calls (tested on the developer's own phone, two calls so far) |
 
 ## Measured
-- 20 of 21 test requests and shop replies read correctly with the live AI (`npm run eval`, 26 Dec 2026).
+@@MEASURED@@
 - 46 of 48 shops in four test searches came back with a phone number (23 Dec 2026).
 - Automated tests on the rules: `npm test`.
+
+## Roadmap
+Not built yet, and not shown as working anywhere.
+- **Bookings,** only after an explicit yes to the exact time and price.
+- **Open-ended conversations,** without a fixed list of questions.
 
 ## 60-second demo video
 | Time | Show | Say |
@@ -52,4 +62,4 @@ Use a real call to your own phone if Voice Agents is set up. If not, show a prac
 - **Is it legal to auto-call shops?** It makes one honest, user-approved call per shop, in daytime, and says it is an AI. At scale it must follow TRAI's rules for automated calls.
 - **What if the AI mishears?** The quote is shown next to the answer, unclear prices are marked Maybe, and you can correct them.
 - **How would it make money?** A small fee per request, or a plan for small businesses that phone suppliers every day.
-- **What is next?** A first tested real call, then accounts that sync.
+- **What is next?** Calls to shops that agreed to be tested, then bookings with an explicit yes, then accounts that sync.

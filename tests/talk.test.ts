@@ -34,6 +34,10 @@ describe('a plain yes or no', () => {
     const no = reply('Nahi hai')!
     expect([no.answer.stock?.value, no.more]).toEqual(['No', false])
   })
+  it('counts only when it is nothing else, and is not a question back', () => {
+    for (const t of ['Haan?', 'Ji?', 'Nahi?', 'Yes?', 'हाँ?', 'Haan ji, shayad', 'Haan, agar mil gaya to', 'Haan. Kal pakka bataunga', 'Yes, I think so', 'Nahi nahi, hai to']) expect(reply(t)?.answer.stock, t).toBeUndefined()
+    for (const [t, value] of [['Haan', 'Yes'], ['Haan ji.', 'Yes'], ['Yes sir', 'Yes'], ['Bilkul', 'Yes'], ['हाँ जी।', 'Yes'], ['Nahi', 'No'], ['No', 'No'], ['नहीं।', 'No']]) expect(reply(t!)?.answer.stock, t).toMatchObject({ value, by: 'shop' })
+  })
   it('is never guessed when two things, or something else, were asked', () => {
     const two: Line = { who: 'rova', text: 'Aur 1TB SSD stock mein hai kya aur final price kitna hoga?' }
     expect(reply('Haan ji', {}, [two])).toBeNull()

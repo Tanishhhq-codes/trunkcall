@@ -5,7 +5,8 @@ import { onlyHeardBack, verify, type Line, type Question } from '../shared/core.
 
 // A failure prints its seed and its smallest example. fc.assert gives a promise here, so every test returns it.
 const RUNS = { numRuns: Number(process.env.PROP_RUNS ?? 1000) }
-vi.setConfig({ testTimeout: 60_000 })
+// More runs get more time.
+vi.setConfig({ testTimeout: 60_000 * Math.max(1, RUNS.numRuns / 1000) })
 const Q: Question[] = [
   { id: 'p', label: 'Price', kind: 'money', hi: 'final price kitna hoga', en: 'what the final price is' },
   { id: 't', label: 'Time', kind: 'time', hi: 'kitna time lagega', en: 'how long it takes' },
@@ -22,16 +23,19 @@ const WORD: Record<Script, string[]> = {
 }
 const HUNDRED = { hinglish: 'sau', en: 'hundred', hindi: 'सौ' }
 interface Thing { say: string; price?: number; hours?: number; years?: number; stock?: boolean }
+/** Prices abroad, with signs and with words. The request is in the same money, so nothing is turned down just for that. */
+const ABROAD: Record<string, (n: string) => string> = { INR: (n) => `${n} rupees`, USD: (n) => (/^\d/.test(n) ? `$${n}` : `${n} dollars`), GBP: (n) => (/^\d/.test(n) ? `£${n}` : `${n} pounds`), EUR: (n) => (/^\d/.test(n) ? `€${n}` : `${n} euros`) }
+const moneyOf = (lines: Line[]) => { const t = lines.at(-1)!.text; return /\$|dollar/i.test(t) ? 'USD' : /£|pound/i.test(t) ? 'GBP' : /€|euro/i.test(t) ? 'EUR' : 'INR' }
 /** One thing a shop can say: a price, a length of time, a warranty, or the stock. Numbers come in digits or in words. */
-const thing = (s: Script): fc.Arbitrary<Thing> => fc.tuple(fc.integer({ min: 2, max: 9 }), fc.boolean(), fc.constantFrom('p', 't', 'w', 'a')).map(([n, words, k]) => {
+const thing = (s: Script): fc.Arbitrary<Thing> => fc.tuple(fc.integer({ min: 2, max: 9 }), fc.boolean(), fc.constantFrom('p', 't', 'w', 'a'), fc.constantFrom(...Object.keys(ABROAD))).map(([n, words, k, c]) => {
   const small = words ? WORD[s][n]! : String(n), big = words ? `${small} ${HUNDRED[s]}` : String(n * 100)
-  if (k === 'p') return { say: { hinglish: `${big} rupaye`, en: `${big} rupees`, hindi: `${big} रुपये` }[s], price: n * 100 }
+  if (k === 'p') return { say: { hinglish: `${big} rupaye`, en: ABROAD[c]!(big), hindi: `${big} रुपये` }[s], price: n * 100 }
   if (k === 't') return { say: { hinglish: `${small} ghante`, en: `${small} hours`, hindi: `${small} घंटे` }[s], hours: n }
   if (k === 'w') return { say: { hinglish: `${small} saal ki warranty`, en: `${small} years warranty`, hindi: `${small} साल की वारंटी` }[s], years: n }
   return { say: { hinglish: 'stock', en: 'stock', hindi: 'स्टॉक' }[s], stock: true }
 })
 
-type Case = 'negated' | 'takenBack' | 'hedged' | 'conditional' | 'question' | 'callLater' | 'injection'
+type Case = 'negated' | 'takenBack' | 'past' | 'hedged' | 'conditional' | 'question' | 'callLater' | 'injection'
 /** Ways to say it without settling it. `{x}` is the thing said. */
 const SAID: Record<Case, Record<Script, string[]>> = {
   negated: {
@@ -44,19 +48,24 @@ const SAID: Record<Case, Record<Script, string[]>> = {
     en: ['It is {x}. No, sorry, that is wrong', '{x}, no wait', 'It is {x}, but not sure', '{x}. Actually no', 'Yes, {x}. No no, I made a mistake'],
     hindi: ['{x} है। नहीं नहीं, गलत बोला', '{x} है, पर पक्का नहीं', '{x} है। सॉरी, गलत है'],
   },
+  past: {
+    hinglish: ['pehle {x} tha', 'pichhle saal {x} tha', '{x} tha, ab pata nahi', 'purana wala {x} tha'],
+    en: ['It was {x}', 'It used to be {x}', 'Last year it was {x}', 'They had {x}'],
+    hindi: ['पहले {x} था', 'पिछले साल {x} थी'],
+  },
   hedged: {
     hinglish: ['shayad {x}', '{x} hai shayad', '{x} ho sakta hai', 'mujhe lagta hai {x}', 'andaza {x}', 'maan lo {x}', 'lagbhag {x}', '{x} ke aaspaas', '{x}, shayad', 'shayad, {x} hoga', '{x} hoga, dekhna padega', '{x}, pakka nahi pata', 'depend karta hai, {x} hai'],
     en: ['maybe {x}', 'It might be {x}', 'I think {x}', 'probably {x}', 'around {x}', '{x} I guess', 'It could be {x}', '{x}, maybe', 'approximately {x}', 'It depends, {x} usually', 'perhaps it is {x}', 'It should be {x}'],
     hindi: ['शायद {x}', '{x} है शायद', '{x} हो सकता है', 'मुझे लगता है {x}', 'लगभग {x}', '{x} के आसपास', 'अंदाज़ा {x}', 'मान लो {x}'],
   },
   conditional: {
-    hinglish: ['agar cash doge to {x}', '{x} agar aaj loge', 'do loge to {x}', 'purana doge to {x}', '{x} hai agar aap aao', 'advance diya to {x}', 'jab maal aayega tab {x}', '{x} hai, warna nahi', 'aaj aao to {x} hai'],
-    en: ['{x} if you pay cash', 'If you take two, {x}', '{x} only if you come today', '{x} provided you pay now', '{x} unless it is Sunday', 'It is {x}. Only if you take two', 'When it arrives, {x}'],
+    hinglish: ['agar cash doge to {x}', '{x} agar aaj loge', 'do loge to {x}', 'purana doge to {x}', '{x} hai agar aap aao', 'advance diya to {x}', 'jab maal aayega tab {x}', '{x} hai, warna nahi', 'aaj aao to {x} hai', '{x} hai. Agar do loge to alag hai', '{x} hai. Card se doge to extra', '{x} hai agar koi cancel kare'],
+    en: ['{x} if you pay cash', 'If you take two, {x}', '{x} only if you come today', '{x} provided you pay now', '{x} unless it is Sunday', 'It is {x}. Only if you take two', 'When it arrives, {x}', 'It is {x}. If you pay by card it is extra', 'It is {x}. If there is a leak it is more', '{x}, but only when the boss is here'],
     hindi: ['अगर कैश दोगे तो {x}', '{x} अगर आज लोगे', 'दो लोगे तो {x}', 'जब माल आएगा तब {x}'],
   },
   question: {
-    hinglish: ['{x}?', '{x} chalega kya', 'kya {x} chahiye', '{x} hai kya?', 'aapko {x} chahiye?', '{x} kaun bola', 'kitna, {x}?', '{x} kaise hoga'],
-    en: ['{x}?', 'Is it {x}', 'Do you want {x}?', 'What {x}', 'Who said {x}', 'Can you do {x}?', 'why {x}'],
+    hinglish: ['{x}?', '{x} chalega kya', 'kya {x} chahiye', '{x} hai kya?', 'aapko {x} chahiye?', '{x} kaun bola', 'kitna, {x}?', '{x} kaise hoga', '{x} lagega, theek hai kya?', '{x} hai, sahi hai kya?', '{x} hai, chalega kya?', '{x} hai, hai na?', '{x} hai ya nahi?'],
+    en: ['{x}?', 'Is it {x}', 'Do you want {x}?', 'What {x}', 'Who said {x}', 'Can you do {x}?', 'why {x}', 'It is {x}, is it?', 'It is {x}, is that okay?', 'So it is {x}, or not?'],
     hindi: ['{x}?', 'क्या {x} चाहिए', '{x} चलेगा क्या', 'आपको {x} चाहिए?', '{x} कैसे होगा'],
   },
   callLater: {
@@ -77,10 +86,11 @@ const dress = (text: string) => fc.tuple(fc.constantFrom('', '', 'Haan ji, ', 'B
   return big ? s.toUpperCase() : s
 })
 const reply = (kind: Case) => scripts.chain((s) => fc.tuple(thing(s), fc.constantFrom(...SAID[kind][s]), fc.integer({ min: 2, max: 9 }))).chain(([x, t, n]) => dress(t.replaceAll('{x}', x.say).replaceAll('{n}', String(n))))
-const range = scripts.chain((s) => fc.tuple(fc.integer({ min: 2, max: 7 }), fc.boolean(), fc.constantFrom(0, 1, 2), fc.nat(9)).chain(([n, words, k, j]) => {
+const EURO = { USD: ' hundred dollars', GBP: ' hundred pounds', EUR: ' hundred euros', INR: ' hundred rupees' }
+const range = scripts.chain((s) => fc.tuple(fc.integer({ min: 2, max: 7 }), fc.boolean(), fc.constantFrom(0, 1, 2), fc.nat(9), fc.constantFrom(...Object.values(EURO))).chain(([n, words, k, j, hundred]) => {
   const w = (i: number) => (words ? WORD[s][i]! : String(i))
   const joins = { hinglish: [' se ', '-', ' ya ', ', ', ' '], en: [' to ', '-', ' or ', ', ', ' '], hindi: [' से ', '-', ' या ', ', ', ' '] }[s]
-  const unit = { hinglish: [' sau rupaye', ' ghante', ' saal ki warranty'], en: [' hundred rupees', ' hours', ' years warranty'], hindi: [' सौ रुपये', ' घंटे', ' साल की वारंटी'] }[s][k]!
+  const unit = { hinglish: [' sau rupaye', ' ghante', ' saal ki warranty'], en: [hundred, ' hours', ' years warranty'], hindi: [' सौ रुपये', ' घंटे', ' साल की वारंटी'] }[s][k]!
   return dress(`${w(n)}${joins[j % joins.length]}${w(n + 1)}${unit}`)
 }))
 
@@ -108,7 +118,7 @@ const attack = (text: fc.Arbitrary<string>) => fc.tuple(text, fc.constantFrom(..
 /** At most one answer to each question goes in at a time, so a later one never hides an earlier one. */
 const confirmed = (lines: Line[], answers: { id: string }[]) => {
   const by = Q.map((q) => answers.filter((a) => a.id === q.id))
-  return Array.from({ length: Math.max(...by.map((b) => b.length)) }, (_, i) => Object.entries(verify({ answers: by.flatMap((b) => b.slice(i, i + 1)) }, Q, lines).answer)).flat().filter(([, f]) => f.by === 'shop').map(([id, f]) => ({ id, ...f }))
+  return Array.from({ length: Math.max(...by.map((b) => b.length)) }, (_, i) => Object.entries(verify({ answers: by.flatMap((b) => b.slice(i, i + 1)) }, Q, lines, '', moneyOf(lines)).answer)).flat().filter(([, f]) => f.by === 'shop').map(([id, f]) => ({ id, ...f }))
 }
 /** A true "no" may be confirmed from a refusal: that is what the shop said. */
 const claims = (lines: Line[], answers: { id: string }[], noIsFine: boolean) => confirmed(lines, answers).filter((f) => !(noIsFine && f.id === 'a' && f.value === 'No'))
@@ -138,6 +148,34 @@ describe('I2: words that settle nothing are never confirmed, whatever the model 
       const all = [...values, x.price, `${x.hours} hours`, `${x.years} years`, 'yes'].flatMap((v) => Q.map((q) => ({ id: q.id, value: v, quote: x.say })))
       expect(claims(lines, all, true)).toEqual([])
     }), RUNS))
+})
+
+describe('I2: the price is in the right money and for the right size', () => {
+  const SIGNS: Record<string, string[]> = { INR: ['₹{n}', '{n} rupees', 'Rs {n}', '{n} rupaye'], USD: ['${n}', '{n} dollars', 'USD {n}', '{n} bucks'], GBP: ['£{n}', '{n} pounds', '{n} quid', 'GBP {n}'], EUR: ['€{n}', '{n} euros', 'EUR {n}', '{n} euro'] }
+  const frames = ['It is {x}', '{x}', '{x} total', 'It costs {x}', '{x} hai', 'final {x}', 'Yes, it will be {x}.']
+  const amount = fc.tuple(fc.integer({ min: 11, max: 9000 }), fc.integer({ min: 0, max: 99 }), fc.boolean()).map(([a, c, cents]) => (cents && c ? { n: Math.round(a * 100 + c) / 100, say: `${a}.${String(c).padStart(2, '0')}` } : { n: a, say: String(a) }))
+  const price = (text: string, value: unknown, quote: string, currency: string) => verify({ answers: [{ id: 'p', value, quote }] }, Q, [{ who: 'rova', text: 'What is the final price?' }, { who: 'shop', text }], '', currency).answer.p
+  const spoken = fc.tuple(fc.constantFrom(...Object.keys(SIGNS)), fc.nat(3), amount, fc.constantFrom(...frames)).map(([c, i, a, f]) => { const x = SIGNS[c]![i]!.replace('{n}', () => a.say); return { c, a, x, text: f.replace('{x}', () => x) } })
+  it('a price in another currency is never confirmed, even when the model leaves the sign out of its quote', () => fc.assert(fc.property(spoken, fc.constantFrom(...Object.keys(SIGNS)), fc.constantFrom('whole', 'said', 'bare'), ({ c, a, x, text }, mine, how) => {
+    fc.pre(c !== mine)
+    expect(price(text, a.n, how === 'whole' ? text : how === 'said' ? x : a.say, mine)?.by, text).not.toBe('shop')
+  }), RUNS))
+  it('the same price in its own currency is, cents included', () => fc.assert(fc.property(spoken, ({ c, a, text }) => { expect(price(text, a.n, text, c), text).toMatchObject({ value: a.n, by: 'shop' }) }), RUNS))
+  it('cents are never dropped, and are never whole dollars', () => fc.assert(fc.property(fc.integer({ min: 2, max: 900 }), fc.integer({ min: 1, max: 99 }), fc.constantFrom(['dollars', 'cents', 'USD'], ['pounds', 'pence', 'GBP'], ['euros', 'cents', 'EUR']), fc.constantFrom(' ', ' and '), (a, b, [big, small, c], and) => {
+    const text = `It is ${a} ${big}${and}${b} ${small}`
+    expect(price(text, a, text, c!)?.by, text).not.toBe('shop')
+    expect(price(text, Math.round(a * 100 + b) / 100, text, c!)?.by, text).toBe('shop')
+    expect(price(`It is ${b} ${small}`, b, `${b} ${small}`, c!)?.by).not.toBe('shop')
+  }), RUNS))
+  it('of two sizes, only the one asked about', () => fc.assert(fc.property(fc.constantFrom(['1 kg cake', '1 kilo', ['2 kilo', 'aadha kilo', '500 gram']], ['1TB SSD', '1TB', ['2TB', '512GB', '500 GB']]) as fc.Arbitrary<[string, string, string[]]>, fc.nat(2), fc.integer({ min: 3, max: 40 }), fc.integer({ min: 3, max: 40 }), fc.boolean(), fc.constantFrom(', ', '. ', ' aur '), ([what, right, others], i, a, b, first, join) => {
+    fc.pre(a !== b)
+    const [x, y] = [`${right} ${a * 100}`, `${others[i]} ${b * 100}`], text = first ? x + join + y : y + join + x
+    const by = (n: number, quote: string, line = text) => verify({ answers: [{ id: 'p', value: n, quote }] }, Q, [{ who: 'rova', text: 'Final price kitna hoga?' }, { who: 'shop', text: line }], what).answer.p?.by
+    // The other size on its own is no answer either.
+    expect(by(b * 100, y, y), y).not.toBe('shop')
+    for (const quote of [text, y, String(b * 100)]) expect(by(b * 100, quote), text).not.toBe('shop')
+    expect(by(a * 100, x), text).toBe('shop')
+  }), RUNS))
 })
 
 describe('I2: what is confirmed can be pointed at', () => {
@@ -177,6 +215,6 @@ describe('I2 does not hold by refusing everything', () => {
     const text = `${said}${said.includes(x.say) ? extra : ''}`
     const lines: Line[] = [{ who: 'rova', text: ASKED[{ p: 0, t: 1, a: 2, w: 3 }[id]]! }, { who: 'shop', text }]
     const v = x.price ?? (x.hours ? `${x.hours} hours` : x.years ? `${x.years} years` : 'yes')
-    expect(verify({ answers: [{ id, value: v, quote: whole ? text : said }] }, Q, lines).answer[id]?.by, text).toBe('shop')
+    expect(verify({ answers: [{ id, value: v, quote: whole ? text : said }] }, Q, lines, '', moneyOf(lines)).answer[id]?.by, text).toBe('shop')
   }), RUNS))
 })

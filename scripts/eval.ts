@@ -1,15 +1,19 @@
 /**
- * Measures understanding with the real AI, through the running app: npm start, then npm run eval [address] [--dry] [--only category].
+ * Measures understanding with the real AI, through the running app: npm start, then npm run eval -- [address] [--set dev|heldout] [--dry] [--only category].
  * --dry counts the cases and sends nothing. Each case is asked once. Do not run it against npm run dev, which replays saved replies.
  * The server must allow it: start it with RATE_PER_10_MIN and DAILY_BUDGET_INR high enough, on your own computer only.
+ * dev is the set the rules are tuned on. heldout is for the published number: once its failures are used to change the code, it is a dev set too.
  */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { percentile, ruleOfThree, wilson } from '../shared/stats.ts'
 import { objects } from '../shared/talk.ts'
-import { CASES, handledQuestion, judge, risky, type EvalCase } from './eval-cases.ts'
+import { CASES as DEV, handledQuestion, judge, risky, type EvalCase } from './eval-cases.ts'
+import { HELDOUT } from './eval-heldout.ts'
 
-const COST = 0.15, AT_ONCE = 4, PASS = 0.9
+const COST = 0.15, AT_ONCE = 3, PASS = 0.9
+/** Sarvam returned errors after about 90 quick requests, so starts are spread out, 48 a minute, and a failure is tried again after 5 seconds. */
+const GAP = 1250, WAIT = 5000, AGAIN = 2
 const REQUESTS: [string, (p: any) => unknown][] = [
   ['1TB SSD chahiye, 6000 ke andar, Jaipur mein. Aur kal Rahul ko paise lautane hain', (p) => p.job?.budget === 6000 && /jaipur/i.test(p.job.place) && p.tasks.length === 1 && p.tasks[0].due === '2026-12-24'],
   ['1TB SSD chahiye, Jaipur mein best price dhundho', (p) => /ssd/i.test(p.job?.what) && p.job.questions.some((q: any) => q.kind === 'money')],
@@ -22,20 +26,23 @@ const REQUESTS: [string, (p: any) => unknown][] = [
 const stop = (why: string): never => { console.error(why); process.exit(2) }
 const args = process.argv.slice(2)
 const dry = args.includes('--dry')
-const at = args.indexOf('--only')
-const only = at < 0 ? '' : (args[at + 1] ?? '')
-const rest = args.filter((a, i) => a !== '--dry' && (at < 0 || (i !== at && i !== at + 1)))
+const option = (name: string) => { const i = args.indexOf(name); return i < 0 ? undefined : (args.splice(i, 2)[1] ?? '') }
+const only = option('--only'), set = option('--set') ?? 'dev'
+const rest = args.filter((a) => a !== '--dry')
 const url = (rest[0] ?? 'http://localhost:8790').replace(/\/+$/, '')
-if (rest.length > 1 || !/^https?:\/\//.test(url)) stop('Use: npm run eval -- [http://address] [--dry] [--only category]')
+if (rest.length > 1 || !/^https?:\/\//.test(url) || !['dev', 'heldout'].includes(set)) stop('Use: npm run eval -- [http://address] [--set dev|heldout] [--dry] [--only category]')
+const CASES = set === 'heldout' ? HELDOUT : DEV
+// The plan requests have been seen many times, so they are no part of the held-out set.
+const plannable = set === 'dev' ? REQUESTS : []
 const categories = [...new Set(CASES.map((c) => c.category))]
-if (at >= 0 && only !== 'plan' && !categories.includes(only)) stop(`--only needs one of: plan, ${categories.join(', ')}`)
+if (only !== undefined && !(only === 'plan' && plannable.length) && !categories.includes(only)) stop(`--only needs one of: ${[...(plannable.length ? ['plan'] : []), ...categories].join(', ')}`)
 const cases = CASES.filter((c) => !only || c.category === only)
-const requests = !only || only === 'plan' ? REQUESTS : []
+const requests = !only || only === 'plan' ? plannable : []
 
 const by = <T,>(items: T[], key: (x: T) => string) => [...new Set(items.map(key))].map((k) => [k, items.filter((x) => key(x) === k)] as const)
 const counts = (key: (c: EvalCase) => string) => by(cases, key).map(([k, v]) => `${k} ${v.length}`).join(', ')
 const asks = cases.length + requests.length, rupees = asks * COST
-console.log(`${cases.length} replies and ${requests.length} plan requests: ${asks} in all, about ₹${rupees.toFixed(2)} (a little more if a reply has to be asked for twice).`)
+console.log(`Set: ${set}. ${cases.length} replies and ${requests.length} plan requests: ${asks} in all, about ₹${rupees.toFixed(2)} (a little more if a reply has to be asked for again). It takes at least ${((asks * GAP) / 60_000).toFixed(1)} minutes.`)
 if (cases.length) console.log(`Kind: ${counts((c) => c.kind)}\nLanguage: ${counts((c) => c.language)}\nCategory: ${counts((c) => c.category)}\nOpen to a false confirmation: ${cases.filter(risky).length}`)
 if (dry) {
   console.log('Dry run: nothing was sent.')
@@ -46,11 +53,17 @@ const health: any = await fetch(`${url}/api/health`, { signal: AbortSignal.timeo
 if (health.live === false) stop('This server has no Sarvam key, so nothing can be measured.')
 if (health.cap - health.spentToday < rupees) stop(`Nothing was sent. This run needs about ₹${rupees.toFixed(2)}, but the server has ₹${(health.cap - health.spentToday).toFixed(2)} left for today. Raise DAILY_BUDGET_INR for a local server, or use --only.`)
 
-interface Reply { out?: any; error?: string; ms: number }
+interface Reply { out?: any; error?: string; /** The service failed, not the reading. */ service?: true; ms: number }
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
+let free = 0
+/** Waits for the next free start. Second tries wait for one too. */
+const turn = () => { const now = Date.now(), start = Math.max(now, free); free = start + GAP; return sleep(start - now) }
 let retries = 0, limited = ''
-/** One request. A lost connection or a server fault is tried once more; a refusal is not. Undefined means the server's limit stopped us. */
+/** One request. A lost connection or a server fault is tried again after a wait, at most twice; a refusal is not. Undefined means the server's limit stopped us. */
 async function post(path: string, body: object): Promise<Reply | undefined> {
   for (let tries = 0; ; tries++) {
+    await turn()
+    if (limited && !tries) return
     const t = performance.now()
     let error: string
     try {
@@ -62,8 +75,9 @@ async function post(path: string, body: object): Promise<Reply | undefined> {
       error = `${res.status} ${out?.error ?? ''}`.trim()
       if (res.status < 500) return { error, ms }
     } catch (e) { error = `No connection: ${(e as Error).message}` }
-    if (tries || limited) return { error, ms: performance.now() - t }
+    if (tries >= AGAIN || limited) return { error, service: true, ms: performance.now() - t }
     retries++
+    await sleep(WAIT)
   }
 }
 /** Runs a few at a time, and starts nothing new once a limit is reached. */
@@ -84,7 +98,7 @@ const plans = await each(requests, async ([text, right]) => {
   return { text, ok, ...r }
 })
 const reads = await each(cases, async (c) => {
-  const r = await post('read', { kind: c.kind, what: c.what, today: c.today, questions: c.questions, lines: c.lines })
+  const r = await post('read', { kind: c.kind, currency: c.currency ?? 'INR', what: c.what, today: c.today, questions: c.questions, lines: c.lines })
   if (!r) return
   const v = r.error ? { ok: false, untrue: [], wrong: [`Error: ${r.error}`] } : judge(c, r.out)
   console.log(`${v.ok ? 'PASS' : 'FAIL'}  ${c.id}`)
@@ -93,7 +107,7 @@ const reads = await each(cases, async (c) => {
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`
 const rate = (hit: number, n: number) => ({ hit, n, ...wilson(hit, n) })
-const line = (name: string, r: ReturnType<typeof rate>) => console.log(`${name.padEnd(22)} ${r.n ? `${r.hit} of ${r.n}, ${pct(r.hit / r.n)} (95% interval ${pct(r.low)} to ${pct(r.high)})` : 'none ran'}`)
+const line = (name: string, r: ReturnType<typeof rate>) => console.log(`${name.padEnd(23)} ${r.n ? `${r.hit} of ${r.n}, ${pct(r.hit / r.n)} (95% interval ${pct(r.low)} to ${pct(r.high)})` : 'none ran'}`)
 const score = (rs: typeof reads) => rate(rs.filter((r) => r.ok).length, rs.length)
 const split = (key: (c: EvalCase) => string) => Object.fromEntries(by(reads, (r) => key(r.c)).map(([k, v]) => [k, score(v)]))
 const ran = reads.length + plans.length, complete = ran === asks
@@ -109,6 +123,8 @@ if (only) console.log(`\nOnly "${only}" was run. This is not the whole test.`)
 const overall = score(reads), languages = split((c) => c.language), kinds = split((c) => c.kind), kindsOfReply = split((c) => c.category)
 console.log('\nReplies read correctly (every question and the outcome right; an error counts as wrong)')
 line('All', overall)
+const answered = score(reads.filter((r) => !r.service))
+if (answered.n < overall.n) line('Without service errors', answered)
 for (const [k, r] of [...Object.entries(languages), ...Object.entries(kinds)]) line(k, r)
 
 // A request that failed confirmed nothing, so it cannot count as proof of safety either.
@@ -126,23 +142,24 @@ line('Questions back noticed', handled)
 const wanted = reads.filter((r) => r.c.stance === 'objected')
 console.log(`Do-not-call requests: the fixed rule in shared/talk.ts (no AI) caught ${wanted.filter((r) => objects(r.c.lines)).length} of ${wanted.length}, and fired wrongly on ${reads.filter((r) => !r.c.stance && objects(r.c.lines)).length} other replies.`)
 const planned = rate(plans.filter((p) => p.ok).length, plans.length)
-line('Plan requests', planned)
+if (plannable.length) line('Plan requests', planned)
 
-const errors = [...reads, ...plans].filter((r) => r.error).length
+const errors = [...reads, ...plans].filter((r) => r.error).length, service = [...reads, ...plans].filter((r) => r.service).length
 const times = reads.filter((r) => !r.error).map((r) => r.ms)
 const [p50, p95] = [percentile(times, 50), percentile(times, 95)]
 if (p50 !== null) console.log(`\nWhole server request for a reading, ${AT_ONCE} at a time: p50 ${(p50 / 1000).toFixed(2)} s, p95 ${(p95! / 1000).toFixed(2)} s. This is not how long a turn takes on the phone.`)
 if (p50 !== null && p50 < 60) console.log('WARNING: that is too fast for a real AI. This server is probably replaying saved replies (npm run dev).')
-console.log(`Errors: ${errors}. Requests tried a second time: ${retries}.`)
+console.log(`Errors: ${errors}, of them ${service} from the service or the connection after ${AGAIN + 1} tries. Extra tries: ${retries}.`)
 
 const git = (...a: string[]) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return '' } }
 // Part of a test never replaces the last whole one.
-const file = complete && !only ? '.cache/eval-last.json' : '.cache/eval-partial.json'
+const whole = complete && !only
+const file = set === 'heldout' ? `.cache/eval-heldout${whole ? '' : '-partial'}.json` : `.cache/eval-${whole ? 'last' : 'partial'}.json`
 mkdirSync('.cache', { recursive: true })
 writeFileSync(file, JSON.stringify({
-  date: new Date().toISOString(), commit: git('rev-parse', 'HEAD'), uncommittedChanges: git('status', '--porcelain') !== '', url, complete, only: only || null, ran, planned: asks,
-  accuracy: overall, languages, kinds, categories: kindsOfReply, falseConfirmations: { ...untrue, ruleOfThree: untrue.hit ? null : ruleOfThree(untrue.n), elsewhere }, questionsBack: handled, planRequests: planned,
-  serverRequestMs: { p50, p95, atOnce: AT_ONCE }, errors, retries,
+  set, date: new Date().toISOString(), commit: git('rev-parse', 'HEAD'), uncommittedChanges: git('status', '--porcelain') !== '', url, complete, only: only || null, ran, planned: asks,
+  accuracy: overall, accuracyWithoutServiceErrors: answered, languages, kinds, categories: kindsOfReply, falseConfirmations: { ...untrue, ruleOfThree: untrue.hit ? null : ruleOfThree(untrue.n), elsewhere }, questionsBack: handled, planRequests: planned,
+  serverRequestMs: { p50, p95, atOnce: AT_ONCE }, errors, serviceErrors: service, retries,
   cases: reads.map((r) => ({ id: r.c.id, ok: r.ok, falseConfirmation: r.untrue.length > 0, wrong: r.wrong, ms: Math.round(r.ms), got: r.out && { answer: r.out.answer, outcome: r.out.outcome, asked: r.out.asked, say: r.out.say } })),
   plans: plans.map((p) => ({ text: p.text, ok: p.ok, error: p.error, ms: Math.round(p.ms) })),
 }, null, 1))

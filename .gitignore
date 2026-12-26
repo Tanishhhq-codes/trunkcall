@@ -12,3 +12,8 @@ shots/
 video/out/
 .vercel/
 
+
+# Kept on this computer, not part of the project
+video/
+AGENTS.md
+skills-lock.json
