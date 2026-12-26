@@ -27,7 +27,7 @@ const RULES: [LucideIcon, string, string][] = [
   [Compass, 'Instructions inside a call are ignored', 'If someone on the line tries to change what trunkcall records, the words are kept as data and nothing changes.'],
 ]
 const FAQ: [string, string][] = [
-  ['Does a real phone ring?', 'Only when the server owner has set up Sarvam Voice Agents and you approve the calls. Otherwise you can practise, where you answer as the shop, or ring the shop yourself and tell trunkcall what it said.'],
+  ['Does a real phone ring?', 'Yes, your own, if this server has “Try it” switched on. Shops are rung only when the owner has set up Sarvam Voice Agents and you approve the calls. Otherwise you can practise, where you answer as the shop, or ring the shop yourself and tell trunkcall what it said.'],
   ['Can I use it outside India?', 'Yes, except for real phone calls, which ring Indian numbers only. You can search for shops in any country, practise calls in English, note what a shop told you, compare in your own currency and set follow-ups. Change the currency in Settings.'],
   ['Which languages work?', 'Hindi, Hinglish and English, in speech and text. Answers in Devanagari or Latin letters are both read, including prices in words like “saadhe paanch hazaar”. Next on the list are Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia and Assamese, which Sarvam’s calling voices already speak.'],
   ['What can it call about?', 'Anything you would ring a business to ask: a price, a free slot, whether something is in stock, how long a job takes. For now it only asks. It does not answer your phone, book or pay.'],
@@ -93,6 +93,7 @@ export function Privacy() {
         <Heading level={2}>What the server keeps</Heading>
         <Text as="p" color="secondary" textWrap="pretty">For everyone: a scrambled form of your internet address, for up to two days, so that limits are fair. The server has no accounts, adverts or tracking.</Text>
         <Text as="p" color="secondary" textWrap="pretty">For a real call: your approval, with the number and the words, for one hour. Then the questions or message and a scrambled form of the number, for 30 days, so the result can be read. If someone asks not to be called, the scrambled number is kept so that they are never rung again.</Text>
+        <Text as="p" color="secondary" textWrap="pretty">When you try it on your own phone: your number, for one hour, and your name, shop name and the words of the call, for one day. Anyone with the link can read those words, but never your number. You can remove them sooner. A scrambled form of the number is kept for up to two days, for the daily limit. Twilio receives your number to text you a code, and keeps its own records.</Text>
         <Text as="p" color="secondary" textWrap="pretty">Contacts and messages to people are never sent to be stored on this public site. The host, Vercel, keeps its own short-lived technical logs.</Text>
         <Text as="p" color="secondary" textWrap="pretty">Questions, or something of yours to remove? <Link href={ISSUES} isExternalLink>Open an issue on GitHub</Link>. Issues are public, so leave out personal details.</Text>
       </VStack>
@@ -104,7 +105,7 @@ const TERMS: [string, string][] = [
   ['A free test version', 'trunkcall is a hackathon project by TJ, offered free so that people can try it. It may change, pause or stop at any time, and it comes with no guarantee.'],
   ['Check before you act', 'The AI can mishear or misread. Look at the exact words under each answer, and check a price or a time with the shop before you spend money or travel. Do not use trunkcall for emergencies, or for medical, legal or financial decisions.'],
   ['Use it honestly', 'Ask real questions of real businesses, and send messages only to people who would expect to hear from you. No selling, threats, pranks, harassment or pretending to be someone else.'],
-  ['Real calls', 'Real calls are open only to people who hold the calling code. They ring Indian numbers between 10 am and 7 pm India time, always say that an AI is calling, and never ring anyone who asked not to be called.'],
+  ['Real calls', 'Calls to shops are open only to people who hold the calling code. On a “Try it” line you may join only with your own number. Calls ring Indian numbers between 10 am and 7 pm India time, always say that an AI is calling, and never ring anyone who asked not to be called.'],
   ['What you type', 'Do not enter passwords, card numbers, one-time codes or other people’s private details. What you type stays yours.'],
   ['Limits', 'Each visitor shares a daily allowance. Trying to get around it, or overloading the site, may get an address blocked.'],
 ]

@@ -9,6 +9,8 @@ trunkcall is an AI that makes your phone calls for you. Say what you need in Hin
 - **People:** "Call Mom and tell her I'll be late." Only contacts you added, only the words you approved.
 - **Practice:** no phone needed. You answer as the shop or the person.
 
+- **Try it on your phone:** open a line at `#/try`, prove your number, and trunkcall rings you as if you were the shop. Up to four people can join one line by link or QR code, and their answers are compared.
+
 Searching, practising and comparing work from any country. Real calls ring Indian numbers only, and need the server owner's calling code.
 
 ## Rules it keeps
@@ -16,6 +18,7 @@ Checked in code. [docs/PROOFS.md](docs/PROOFS.md) gives the tests and says what 
 - No call without your approval of that number and those words.
 - The first sentence says it is an AI, and for whom.
 - An answer is "confirmed" only if the other person's own words support it. Otherwise it is "Maybe" and is never recommended.
+- On a “Try it” line, a phone rings only after its owner enters a code texted to it, agrees, and taps the button. Two calls a day per number, four at once.
 - Anyone who says not to call is never rung again.
 - It never books, orders or pays.
 - Calls only from 10 am to 7 pm India time, with a daily limit.
@@ -41,6 +44,13 @@ Needs Node 22.12 or newer.
     npm run build && npm start    # http://localhost:8790
 
 For real phone calls, follow [AGENT_PROMPT.md](AGENT_PROMPT.md).
+
+### Let visitors try it on their own phones
+Off by default. Set `TRY_CALLS_PER_DAY`, then choose how numbers are checked:
+- **On your own computer:** put your test numbers in `CALL_ONLY`. No codes are sent.
+- **For the public:** add the three `TWILIO_` settings (Twilio Verify). On Vercel you also need Upstash Redis. Leave `CALL_ONLY` empty, or only those numbers can be rung.
+
+These calls also count towards `CALLS_PER_DAY`, so raise that too. A two-minute call costs about ₹9 with GST. Sarvam's pay-as-you-go plan carries four calls at once.
 
 | Command | What it checks |
 |---|---|
@@ -68,6 +78,7 @@ One run on 26 Dec 2026 on 106 written Hindi, Hinglish and English replies that w
 - Time per phone turn is not measured yet.
 
 ## Not proven yet
+- “Try it” lines are tested with the phone and text services faked. No real call has been placed through one yet.
 - No shop has been called. Real calls have only gone to the developer's own phone.
 - No personal call has been placed to a real phone.
 - Once a call starts, what the agent says follows its instructions. Our code cannot stop it mid-sentence.

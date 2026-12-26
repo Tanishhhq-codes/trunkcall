@@ -47,6 +47,8 @@ function listed(to: string) {
   if (only.length && !only.includes(to)) throw new UserError('This server may only call its test numbers.', 403)
 }
 const blockedKey = (phone: string) => `blocked:${hidden(phone)}`
+/** Whether this person asked never to be called. */
+export const blocked = async (phone: string) => !!(await get(blockedKey(phone)))
 const busyKey = (phone: string) => `busy:${hidden(phone)}`
 
 export interface ShopCall { phone: string; shop: string; what: string; questions: Question[]; lang: Lang; name: string }

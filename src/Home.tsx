@@ -1,3 +1,4 @@
+import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
 import { List } from '@astryxdesign/core/List'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
@@ -67,6 +68,7 @@ export function Home() {
             <h1 id="hero-title" className="tc-h1">Place one call. <em>We’ll make the rest.</em></h1>
             <Text as="p" type="large" color="secondary" textWrap="pretty">trunkcall is the AI that makes your phone calls for you. Say what you need in Hindi or English, approve the calls, and see what each place said.</Text>
             <Composer />
+            <HStack><Button size="lg" label="Try it on your own phone" onClick={() => go('try')} /></HStack>
           </VStack>
         </HearCall>
         {(due.length > 0 || open.length > 0) && (

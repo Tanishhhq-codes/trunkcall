@@ -18,12 +18,13 @@ import { MessageView, People } from './People.tsx'
 import { resumeMessages } from './messages.ts'
 import { Requests } from './Requests.tsx'
 import { Settings } from './Settings.tsx'
+import { TryLine, TryStart } from './Try.tsx'
 import { setSettings, today, useData } from './store.ts'
 import { go, useClock, usePath } from './ui.tsx'
 import { hush } from './voice.ts'
 import { InkFilter } from './Stamp.tsx'
 
-const PLACES = [['home', 'New call'], ['requests', 'Requests'], ['people', 'People'], ['followups', 'Follow-ups'], ['memory', 'Memory'], ['how', 'How it works']] as const
+const PLACES = [['home', 'New call'], ['try', 'Try it'], ['requests', 'Requests'], ['people', 'People'], ['followups', 'Follow-ups'], ['memory', 'Memory'], ['how', 'How it works']] as const
 
 /** Reminders work while trunkcall is open in a tab. */
 function useReminders() {
@@ -70,7 +71,7 @@ export default function App() {
   const due = d.tasks.filter((t) => isDue(t, today())).length
   const job = page === 'requests' && d.jobs.find((j) => j.id === rest)
   const message = page === 'people' && d.messages.find((m) => m.id === rest)
-  const title = job ? job.what : ({ requests: 'Requests', people: 'People', followups: 'Follow-ups', memory: 'Memory', settings: 'Settings', how: 'How it works', privacy: 'Privacy', terms: 'Terms of use' } as Record<string, string>)[page]
+  const title = job ? job.what : ({ try: 'Try it on your phone', requests: 'Requests', people: 'People', followups: 'Follow-ups', memory: 'Memory', settings: 'Settings', how: 'How it works', privacy: 'Privacy', terms: 'Terms of use' } as Record<string, string>)[page]
   useEffect(() => void (document.title = title ? `${title} | trunkcall` : 'trunkcall: the AI that makes your phone calls for you'), [title])
   const quiet = d.settings.voice === 'off'
   return (
@@ -92,7 +93,7 @@ export default function App() {
         />
       }
     >
-      {job ? <JobView key={job.id} j={job} /> : page === 'requests' ? (rest ? <NotFound /> : <Requests />) : page === 'people' ? (message ? <MessageView key={message.id} m={message} /> : rest ? <NotFound /> : <People />) : page === 'followups' ? <FollowUps /> : page === 'memory' ? <Memory /> : page === 'settings' ? <Settings /> : page === 'how' ? <HowItWorks /> : page === 'privacy' ? <Privacy /> : page === 'terms' ? <Terms /> : page === 'home' ? <Home /> : <NotFound />}
+      {job ? <JobView key={job.id} j={job} /> : page === 'try' ? (rest ? <TryLine key={rest} id={rest} /> : <TryStart />) : page === 'requests' ? (rest ? <NotFound /> : <Requests />) : page === 'people' ? (message ? <MessageView key={message.id} m={message} /> : rest ? <NotFound /> : <People />) : page === 'followups' ? <FollowUps /> : page === 'memory' ? <Memory /> : page === 'settings' ? <Settings /> : page === 'how' ? <HowItWorks /> : page === 'privacy' ? <Privacy /> : page === 'terms' ? <Terms /> : page === 'home' ? <Home /> : <NotFound />}
       <InkFilter />
       <CommandPalette isOpen={search} onOpenChange={setSearch} searchSource={source} label="Search trunkcall" onValueChange={(to) => (setSearch(false), go(to))} />
     </AppShell>
