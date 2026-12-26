@@ -55,15 +55,16 @@ const openNow = () => callingHours(new Date(), TRY_UNTIL)
 export function TryStart() {
   const { settings } = useData()
   const h = useHealth()
+  const off = h?.try === 'off'
   const [text, setText] = useState('')
   const { busy, error, act } = useAct()
   const start = () => act(async () => go(`try/${(await post<{ id: string }>('try/open', { host: settings.name, text, lang: settings.lang, today: today() })).id}`))
   return (
-    <Page title="Hear it on your own phone" sub="You play the shopkeeper. trunkcall rings you, asks its questions, and shows what you said. Friends can join as rival shops." width={640}>
-      {h && h.try === 'off' ? (
+    <Page title={off ? 'You be the shopkeeper' : 'Hear it on your own phone'} sub={off ? 'trunkcall asks, you answer by voice or typing, and it shows what it understood. No phone needed.' : 'You play the shopkeeper. trunkcall rings you, asks its questions, and shows what you said. Friends can join as rival shops.'} width={640}>
+      {off ? (
         <VStack gap={4}>
-          <Banner status="info" title="Phone calls are switched off on this server" description="You can still answer as the shop here in the browser, by voice or typing." />
-          <HStack><Button size="lg" variant="primary" label="Practise in the browser" onClick={() => practise(FIRST)} /></HStack>
+          <Banner status="info" title="trunkcall is a prototype" description="Calls to visitors’ phones are not open yet, so this one happens in your browser." />
+          <HStack><Button size="lg" variant="primary" label="Set up the call" onClick={() => practise(FIRST)} /></HStack>
         </VStack>
       ) : (
         <VStack gap={5}>

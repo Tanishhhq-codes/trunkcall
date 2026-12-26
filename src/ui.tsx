@@ -20,7 +20,8 @@ const toAnchor = () => {
   const a = anchor()
   if (a) return void requestAnimationFrame(() => document.getElementById(a)?.scrollIntoView({ block: 'start' }))
   scrollTo(0, 0)
-  document.querySelector('main')?.scrollTo(0, 0)
+  // The app shell scrolls one of its own boxes, not the window.
+  for (let e: Element | null = document.querySelector('h1'); e; e = e.parentElement) e.scrollTop = 0
 }
 let shown = path()
 export const usePath = () =>

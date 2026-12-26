@@ -1,5 +1,6 @@
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
+import { Link } from '@astryxdesign/core/Link'
 import { List } from '@astryxdesign/core/List'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
@@ -8,6 +9,7 @@ import { briefing, isDue, recommend, type Job } from '../shared/core.ts'
 import { coil } from './coil.ts'
 import { Composer } from './Composer.tsx'
 import { HearCall } from './HearCall.tsx'
+import { useHealth } from './health.ts'
 import { TaskRow } from './FollowUps.tsx'
 import { SiteFooter } from './Footer.tsx'
 import { JobRow } from './Requests.tsx'
@@ -53,6 +55,7 @@ const Section = ({ id, title, children }: { id: string; title: string; children:
 
 export function Home() {
   const d = useData()
+  const h = useHealth()
   const [hushed, setHushed] = useState(0)
   const job = useMemo(finished, [])
   const { best } = recommend(job)
@@ -65,10 +68,11 @@ export function Home() {
       <VStack gap={10} className="pb-10">
         <HearCall onPlay={() => setHushed((n) => n + 1)}>
           <VStack gap={5}>
+            <HStack gap={3} vAlign="center" wrap="wrap"><span className="tc-stamp is-prototype">PROTOTYPE</span><Link href="#/how#today">See what works today</Link></HStack>
             <h1 id="hero-title" className="tc-h1">Place one call. <em>We’ll make the rest.</em></h1>
             <Text as="p" type="large" color="secondary" textWrap="pretty">trunkcall is the AI that makes your phone calls for you. Say what you need in Hindi or English, approve the calls, and see what each place said.</Text>
             <Composer />
-            <HStack><Button size="lg" label="Try it on your own phone" onClick={() => go('try')} /></HStack>
+            {h?.try && h.try !== 'off' && <HStack><Button size="lg" label="Try it on your own phone" onClick={() => go('try')} /></HStack>}
           </VStack>
         </HearCall>
         {(due.length > 0 || open.length > 0) && (

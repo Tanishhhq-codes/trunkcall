@@ -71,7 +71,7 @@ export default function App() {
   const due = d.tasks.filter((t) => isDue(t, today())).length
   const job = page === 'requests' && d.jobs.find((j) => j.id === rest)
   const message = page === 'people' && d.messages.find((m) => m.id === rest)
-  const title = job ? job.what : ({ try: 'Try it on your phone', requests: 'Requests', people: 'People', followups: 'Follow-ups', memory: 'Memory', settings: 'Settings', how: 'How it works', privacy: 'Privacy', terms: 'Terms of use' } as Record<string, string>)[page]
+  const title = job ? job.what : ({ try: 'Try it', requests: 'Requests', people: 'People', followups: 'Follow-ups', memory: 'Memory', settings: 'Settings', how: 'How it works', privacy: 'Privacy', terms: 'Terms of use' } as Record<string, string>)[page]
   useEffect(() => void (document.title = title ? `${title} | trunkcall` : 'trunkcall: the AI that makes your phone calls for you'), [title])
   const quiet = d.settings.voice === 'off'
   return (

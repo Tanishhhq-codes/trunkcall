@@ -2,6 +2,8 @@
 
 trunkcall is an AI that makes your phone calls for you. Say what you need in Hindi, Hinglish or English, approve the calls, and see what each place said, in their own words.
 
+**This is a prototype.** See [what is not proven yet](#not-proven-yet).
+
 **Try it: https://trunkcall-ten.vercel.app** No sign-up.
 
 ## What it does

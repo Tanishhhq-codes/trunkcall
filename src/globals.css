@@ -113,6 +113,7 @@
 /* Rubber stamps: green for words that prove the answer, red for ones that do not. */
 .tc-stamp { flex: none; display: inline-block; font: 700 .8rem/1 var(--font-family-code); letter-spacing: .06em; padding: .38em .5em .28em; border: 2px solid; border-radius: 3px; filter: url(#tc-ink); color: var(--color-error); }
 .tc-stamp.is-pakka { color: var(--color-success); }
+.tc-stamp.is-prototype { color: var(--color-accent); rotate: -3deg; }
 .tc-stamped { display: inline-block; animation: tc-land .22s ease-out both; }
 @keyframes tc-land { from { opacity: 0; transform: translateY(-.35rem); } to { opacity: 1; transform: none; } }
 

@@ -31,11 +31,17 @@ const FAQ: [string, string][] = [
   ['Can I use it outside India?', 'Yes, except for real phone calls, which ring Indian numbers only. You can search for shops in any country, practise calls in English, note what a shop told you, compare in your own currency and set follow-ups. Change the currency in Settings.'],
   ['Which languages work?', 'Hindi, Hinglish and English, in speech and text. Answers in Devanagari or Latin letters are both read, including prices in words like “saadhe paanch hazaar”. Next on the list are Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia and Assamese, which Sarvam’s calling voices already speak.'],
   ['What can it call about?', 'Anything you would ring a business to ask: a price, a free slot, whether something is in stock, how long a job takes. For now it only asks. It does not answer your phone, book or pay.'],
-  ['What does it cost?', 'Nothing. This is a free test version with a shared daily limit on the AI. When it runs out, the sample calls still work and the limit starts again at midnight India time.'],
+  ['What does it cost?', 'Nothing. This is a free prototype with a shared daily limit on the AI. When it runs out, the sample calls still work and the limit starts again at midnight India time.'],
   ['Where is my data?', 'Your requests, answers, contacts and notes stay in this browser. See Privacy for the details.'],
   ['Is this allowed?', 'trunkcall makes one short, honest call per shop, at reasonable hours, on your request. Automated calling at scale is regulated in India, so check the current TRAI rules before running it as a service.'],
 ]
 
+/** Keep this in step with "Measured" and "Not proven yet" in README.md. */
+const TODAY: [LucideIcon, string, string][] = [
+  [BadgeCheck, 'Works now', 'Asking in Hindi, Hinglish or English, finding shops with phone numbers, practice calls by voice or typing, comparing answers, and follow-ups.'],
+  [PhoneCall, 'Tested on one phone', 'Real calls have only gone to TJ’s own phone. No shop has been called yet, so calling is not open to visitors by default.'],
+  [Scale, 'Still learning to listen', 'In a test of 106 typed replies it read 63 fully right. Most misses were shown as Maybe. It wrongly confirmed 1 answer of 79.'],
+]
 const NEXT: [LucideIcon, string, string][] = [
   [CalendarCheck, 'Bookings', 'Holding a table or an appointment, only after you say yes to the exact time and price. Today trunkcall asks and never books.'],
   [MessagesSquare, 'Open-ended conversations', 'Longer calls with no fixed list of questions, such as explaining a problem to a landlord. Today every call has set questions or one set message.'],
@@ -60,6 +66,11 @@ export function HowItWorks() {
     <Page title="How trunkcall works" sub="One sentence from you. A few honest phone calls. One answer you can check." width={1080}>
       <Steps items={FLOW} numbered />
       <HStack gap={2} wrap="wrap"><Button size="lg" variant="primary" label="Make a request" onClick={() => go('home')} /><Button size="lg" label="Hear a sample call" onClick={openSample} /></HStack>
+      <VStack gap={4} id="today" className="scroll-mt-24 pt-8">
+        <Heading level={2} type="display-3">What works today</Heading>
+        <Text as="p" color="secondary">trunkcall is a prototype. Check anything that matters with the shop itself.</Text>
+        <Steps items={TODAY} />
+      </VStack>
       <VStack gap={4} id="safety" className="scroll-mt-24 pt-8">
         <Heading level={2} type="display-3">Rules trunkcall never breaks</Heading>
         <Text as="p" color="secondary">Hours, limits, numbers, approvals and quote checks are enforced in code, not left to the AI.</Text>
@@ -102,7 +113,7 @@ export function Privacy() {
 }
 
 const TERMS: [string, string][] = [
-  ['A free test version', 'trunkcall is a hackathon project by TJ, offered free so that people can try it. It may change, pause or stop at any time, and it comes with no guarantee.'],
+  ['A free prototype', 'trunkcall is a hackathon prototype by TJ, offered free so that people can try it. It may change, pause or stop at any time, and it comes with no guarantee.'],
   ['Check before you act', 'The AI can mishear or misread. Look at the exact words under each answer, and check a price or a time with the shop before you spend money or travel. Do not use trunkcall for emergencies, or for medical, legal or financial decisions.'],
   ['Use it honestly', 'Ask real questions of real businesses, and send messages only to people who would expect to hear from you. No selling, threats, pranks, harassment or pretending to be someone else.'],
   ['Real calls', 'Calls to shops are open only to people who hold the calling code. On a “Try it” line you may join only with your own number. Calls ring Indian numbers between 10 am and 7 pm India time, or until 10 pm on a “Try it” line, always say that an AI is calling, and never ring anyone who asked not to be called.'],
