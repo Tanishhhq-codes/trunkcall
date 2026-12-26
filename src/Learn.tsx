@@ -10,9 +10,9 @@ import { go, Page } from './ui.tsx'
 import { Mascot } from './Elephant.tsx'
 
 const FLOW: [LucideIcon, string, string][] = [
-  [Mic, 'You say it once', '“1TB SSD chahiye, ₹6,000 tak, Meerut.” Typed or spoken, in Hindi, Hinglish or English. Sarvam 105B turns it into the item, the area, your budget and the questions a careful buyer would ask.'],
-  [Map, 'trunkcall finds the shops', 'Real shops near you from Google Maps, with ratings and numbers. Shops you already know come first. You can add any shop yourself.'],
-  [ShieldCheck, 'You approve', 'You see every shop, every question and the exact opening line. Nothing dials until you press approve.'],
+  [Mic, 'You say it once', '“1TB SSD chahiye, ₹6,000 tak.” Typed or spoken, in Hindi, Hinglish or English. Sarvam 105B turns it into the item, the area, your budget and the questions a careful buyer would ask.'],
+  [Map, 'trunkcall finds who to call', 'Clinics, garages, shops, tuitions and more from Google Maps, with ratings and numbers. The ones you already know come first, and you can add any number yourself.'],
+  [ShieldCheck, 'You approve', 'You see every number, every question and the exact opening line. Nothing dials until you press approve.'],
   [PhoneCall, 'trunkcall calls, one at a time', 'Sarvam Voice Agents place the call. trunkcall says it is an AI, asks only what you need, and follows the shopkeeper into Hindi or English.'],
   [Scale, 'You get one clear answer', 'Every price comes with the shop’s own words. The cheapest fully confirmed offer is picked, and you see who is faster or better rated.'],
   [Repeat, 'It remembers', '“Kal bhej dunga” becomes a reminder. Next time you ask, you see what each shop told you before.'],
@@ -27,7 +27,8 @@ const RULES: [LucideIcon, string, string][] = [
 ]
 const FAQ: [string, string][] = [
   ['Does a real phone ring?', 'Only when the server owner has set up Sarvam Voice Agents and you approve the calls. Otherwise you can practise, where you answer as the shop, or ring the shop yourself and tell trunkcall what it said.'],
-  ['Which languages work?', 'Hindi, Hinglish and English, in speech and text. Answers in Devanagari or Latin letters are both read, including prices in words like “saadhe paanch hazaar”.'],
+  ['Which languages work?', 'Hindi, Hinglish and English, in speech and text. Answers in Devanagari or Latin letters are both read, including prices in words like “saadhe paanch hazaar”. Next on the list are Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia and Assamese, which Sarvam’s calling voices already speak.'],
+  ['What can it call about?', 'Anything you would ring a business to ask: a price, a free slot, whether something is in stock, how long a job takes. For now it only asks. It does not answer your phone, book or pay.'],
   ['What does it cost?', 'Understanding a request costs a fraction of a rupee. Real calls cost about ₹4 a minute through Sarvam. There is a daily spending cap on the server.'],
   ['Where is my data?', 'Your requests, answers and notes stay in this browser. See Privacy for the details.'],
   ['Is this allowed?', 'trunkcall makes one short, honest call per shop, at reasonable hours, on your request. Automated calling at scale is regulated in India, so check the current TRAI rules before running it as a service.'],

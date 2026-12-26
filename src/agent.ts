@@ -13,5 +13,5 @@ export async function instruct(text: string): Promise<string> {
     return `requests/${j.id}`
   }
   if (tasks.length) return 'followups'
-  throw new Error('I could not find anything to ask or remember there. Try “1TB SSD under 6,000 in Meerut”.')
+  throw new Error('I could not find anything to ask or remember there. Try “1TB SSD under 6,000” or “dentist appointment tomorrow”.')
 }

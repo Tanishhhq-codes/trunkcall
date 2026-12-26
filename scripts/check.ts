@@ -34,7 +34,7 @@ if (!key) {
 await step('Sarvam 105B understands a request', async () => {
   const out = await sarvam('/v2/chat/completions', json({
     model: 'sarvam-105b', temperature: 0, max_tokens: 200, reasoning_effort: null,
-    messages: [{ role: 'user', content: 'Extract the item and budget in rupees from: "1TB SSD chahiye, 6000 ke andar, Meerut mein"' }],
+    messages: [{ role: 'user', content: 'Extract the item and budget in rupees from: "1TB SSD chahiye, 6000 ke andar, Jaipur mein"' }],
     response_format: { type: 'json_schema', json_schema: { name: 'r', strict: true, schema: { type: 'object', properties: { item: { type: 'string' }, budget: { type: 'number' } }, required: ['item', 'budget'], additionalProperties: false } } },
   }))
   const text: string = out.choices?.[0]?.message?.content ?? ''
@@ -73,7 +73,7 @@ else await step('Voice Agents key and agent ID', async () => {
 })
 
 if (env('GOOGLE_MAPS_API_KEY')) await step('Google Places finds shops', async () => {
-  const res = await fetch('https://places.googleapis.com/v1/places:searchText', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': env('GOOGLE_MAPS_API_KEY'), 'X-Goog-FieldMask': 'places.displayName,places.nationalPhoneNumber' }, body: JSON.stringify({ textQuery: 'computer shop in Meerut', pageSize: 5, regionCode: 'IN' }), signal: AbortSignal.timeout(12_000) })
+  const res = await fetch('https://places.googleapis.com/v1/places:searchText', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': env('GOOGLE_MAPS_API_KEY'), 'X-Goog-FieldMask': 'places.displayName,places.nationalPhoneNumber' }, body: JSON.stringify({ textQuery: 'computer shop in Jaipur', pageSize: 5, regionCode: 'IN' }), signal: AbortSignal.timeout(12_000) })
   if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 200)}`)
   const { places = [] } = (await res.json()) as { places?: { nationalPhoneNumber?: string }[] }
   return `${places.length} shops, ${places.filter((p) => p.nationalPhoneNumber).length} with a phone number`
@@ -83,10 +83,10 @@ else if (env('TOMTOM_API_KEY')) await step('TomTom finds shops', async () => {
   const res = await fetch(`https://api.tomtom.com/search/2/poiSearch/computer%20shop.json?${q}`, { signal: AbortSignal.timeout(12_000) })
   if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 200)}`)
   const { results = [] } = (await res.json()) as { results?: { poi?: { phone?: string } }[] }
-  return `${results.length} computer shops in Meerut, ${results.filter((r) => r.poi?.phone).length} with a phone number`
+  return `${results.length} computer shops in Jaipur, ${results.filter((r) => r.poi?.phone).length} with a phone number`
 })
 else await step('OpenStreetMap finds shops', async () => {
-  const res = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&q=Meerut&limit=1', { headers: { 'User-Agent': 'trunkcall-app/1.0' }, signal: AbortSignal.timeout(12_000) })
+  const res = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&q=Jaipur&limit=1', { headers: { 'User-Agent': 'trunkcall-app/1.0' }, signal: AbortSignal.timeout(12_000) })
   if (!res.ok) throw new Error(String(res.status))
   return (await res.json()).length ? 'map search answers (few phone numbers in India; add a Google key for more)' : 'no result'
 })

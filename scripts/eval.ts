@@ -29,9 +29,9 @@ const REPLIES:[string,string,(f:any)=>boolean][]=[
 ['deva','जी, 5400 रुपये, स्टॉक में है, तीन साल की वारंटी।',(f) => f.answer.p?.value===5400&&f.answer.s?.value==='Yes'&&!!f.answer.w],
 ]
 const REQUESTS: [string, (p: any) => unknown][] = [
-  ['1TB SSD chahiye, 6000 ke andar, Meerut mein. Aur kal Rahul ko paise lautane hain', (p) => p.job?.budget === 6000 && /meerut/i.test(p.job.place) && p.tasks.length === 1 && p.tasks[0].due === '2026-12-24'],
-  ['1TB SSD chahiye, Meerut mein best price dhundho', (p) => /ssd/i.test(p.job?.what) && p.job.questions.some((q: any) => q.kind === 'money')],
-  ['Bike servicing ka rate pata karo, Shastri Nagar Meerut', (p) => /servic/i.test(p.job?.what) && /shastri/i.test(p.job.place)],
+  ['1TB SSD chahiye, 6000 ke andar, Jaipur mein. Aur kal Rahul ko paise lautane hain', (p) => p.job?.budget === 6000 && /jaipur/i.test(p.job.place) && p.tasks.length === 1 && p.tasks[0].due === '2026-12-24'],
+  ['1TB SSD chahiye, Jaipur mein best price dhundho', (p) => /ssd/i.test(p.job?.what) && p.job.questions.some((q: any) => q.kind === 'money')],
+  ['Bike servicing ka rate pata karo, Shastri Nagar Jaipur', (p) => /servic/i.test(p.job?.what) && /shastri/i.test(p.job.place)],
   ['Find a dentist in Jaipur who can see me tomorrow', (p) => /dentist/i.test(p.search) && /jaipur/i.test(p.job?.place)],
   ['Sharma Sweets 9876543210 se poocho 2 kilo kaju katli kitne ki hai', (p) => /9876543210/.test(p.job?.business?.phone)],
   ['Remind me to pay rent on Friday', (p) => !p.job && p.tasks[0]?.due === '2026-12-25'],

@@ -111,9 +111,9 @@ function Find({ job, act }: { job: Job; act: (sid: string, as: 'practice' | 'you
   return (
     <VStack gap={4}>
       <HStack gap={3} vAlign="end" wrap="wrap">
-        <StackItem size="fill" className="min-w-40"><TextInput label="Kind of shop" value={what} onChange={setWhat} onEnter={() => void search()} /></StackItem>
-        <StackItem size="fill" className="min-w-40"><TextInput label="Area or city" value={near} onChange={setNear} onEnter={() => void search()} placeholder={settings.place || 'Meerut'} /></StackItem>
-        <Button label={job.shops.length ? 'Search again' : 'Find shops'} variant={job.shops.length ? 'secondary' : 'primary'} isLoading={busy} isDisabled={!what.trim() || !near.trim()} onClick={() => void search()} />
+        <StackItem size="fill" className="min-w-40"><TextInput label="Who to look for" value={what} onChange={setWhat} onEnter={() => void search()} /></StackItem>
+        <StackItem size="fill" className="min-w-40"><TextInput label="Area or city" value={near} onChange={setNear} onEnter={() => void search()} placeholder={settings.place || 'Your city'} /></StackItem>
+        <Button label={job.shops.length ? 'Search again' : 'Find numbers'} variant={job.shops.length ? 'secondary' : 'primary'} isLoading={busy} isDisabled={!what.trim() || !near.trim()} onClick={() => void search()} />
         <Button label="Use my location" variant="ghost" isDisabled={busy} onClick={locate} />
       </HStack>
       {error && <Banner status="warning" title={error} />}
@@ -145,13 +145,13 @@ function Find({ job, act }: { job: Job; act: (sid: string, as: 'practice' | 'you
       {job.source && <Text type="supporting">{job.source === 'google' ? 'Shop details from Google Maps.' : job.source === 'tomtom' ? 'Shop details © TomTom. Missing a number? Find it on Google Maps and add it below.' : <>Shop details © <Link href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors</Link>. Many shops have no number there. Find them on Google Maps and add them below.</>}</Text>}
       {adding ? (
         <HStack gap={3} vAlign="end" wrap="wrap">
-          <StackItem size="fill" className="min-w-40"><TextInput label="Shop name" value={name} onChange={setName} onEnter={add} /></StackItem>
+          <StackItem size="fill" className="min-w-40"><TextInput label="Name" value={name} onChange={setName} onEnter={add} /></StackItem>
           <StackItem size="fill" className="min-w-40"><TextInput label="Phone" type="tel" value={phone} onChange={setPhone} onEnter={add} /></StackItem>
-          <Button label="Add shop" isDisabled={!name.trim()} onClick={add} />
+          <Button label="Add" isDisabled={!name.trim()} onClick={add} />
         </HStack>
       ) : (
         <HStack gap={2} wrap="wrap">
-          <Button size="sm" variant="ghost" label="Add a shop I know" onClick={() => setAdding(true)} />
+          <Button size="sm" variant="ghost" label="Add a number I know" onClick={() => setAdding(true)} />
           {/* Free map data lists few Indian shop numbers. Google Maps nearly always has them, so send people there to copy one in. */}
           {job.source !== 'google' && (near.trim() || job.place) && <Button size="sm" variant="ghost" label="Find numbers on Google Maps" onClick={() => (setAdding(true), void open(`https://www.google.com/maps/search/${encodeURIComponent(`${what.trim() || job.what} near ${near.trim() || job.place}`)}`, '_blank', 'noopener'))} />}
         </HStack>

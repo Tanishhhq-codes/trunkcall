@@ -20,7 +20,7 @@ const bye = rova(['Dhanyavaad, main unhe bata dunga. Abhi kuch book nahi hua hai
 
 export const SCENARIOS: Scenario[] = [
   {
-    id: 'ssd', label: 'SSD', what: '1TB SSD', place: 'Meerut', shop: 'Sample Computers', voice: 'amit_hi_conversational',
+    id: 'ssd', label: 'SSD', what: '1TB SSD', place: '', shop: 'Sample Computers', voice: 'amit_hi_conversational',
     questions: [q('stock', 'In stock', 'yesno', '1TB SSD stock mein hai kya', 'whether a 1TB SSD is in stock'), q('price', 'Price', 'money', 'final price kitna hoga', 'what the final price is'), q('warranty', 'Warranty', 'time', 'warranty kitni milegi', 'how long the warranty is')],
     turns: [
       hello('1TB SSD', '1TB SSD', ['Stock mein hai kya?', 'Stock में है क्या?']),
@@ -34,7 +34,7 @@ export const SCENARIOS: Scenario[] = [
     answers: [{ id: 'stock', value: 'Yes', quote: 'stock mein hai' }, { id: 'price', value: '₹5,800', quote: 'Paanch hazaar aath sau final' }, { id: 'warranty', value: '5 years', quote: 'Paanch saal ki warranty hai' }],
   },
   {
-    id: 'bike', label: 'Bike service', what: 'Bike servicing', place: 'Meerut', shop: 'Sample Motors', voice: 'tarun_hi_conversational',
+    id: 'bike', label: 'Bike service', what: 'Bike servicing', place: '', shop: 'Sample Motors', voice: 'tarun_hi_conversational',
     questions: [q('price', 'Price', 'money', 'servicing ka total kitna lagega', 'what the servicing costs in total'), q('time', 'Time', 'time', 'kitna time lagega', 'how long it takes'), q('pickup', 'Pickup', 'yesno', 'pickup service hai kya', 'whether you pick the bike up')],
     turns: [
       hello('Bike servicing', 'Bike servicing', ['Servicing ka total kitna lagega?', 'Servicing का total कितना लगेगा?']),
@@ -46,7 +46,7 @@ export const SCENARIOS: Scenario[] = [
     answers: [{ id: 'price', value: '₹1,200', quote: 'barah sau rupaye' }, { id: 'time', value: '3 hours', quote: 'Teen ghante mein ho jayega' }, { id: 'pickup', value: 'Yes', quote: 'Haan, pickup kar lenge' }],
   },
   {
-    id: 'dentist', label: 'Dentist', what: 'Dentist appointment', place: 'Jaipur', shop: 'Sample Dental Clinic', voice: 'tarun_hi_conversational',
+    id: 'dentist', label: 'Dentist', what: 'Dentist appointment', place: '', shop: 'Sample Dental Clinic', voice: 'tarun_hi_conversational',
     questions: [q('fee', 'Fee', 'money', 'consultation fee kitni hai', 'what the consultation fee is'), q('slot', 'Time', 'time', 'kal kis time appointment mil sakta hai', 'what time is free tomorrow'), q('walkin', 'Walk-in', 'yesno', 'bina appointment ke aa sakte hain kya', 'whether someone can walk in')],
     turns: [
       hello('Dentist appointment', 'Dentist appointment', ['Consultation fee kitni hai?', 'Consultation fee कितनी है?']),

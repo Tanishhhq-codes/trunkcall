@@ -1,14 +1,14 @@
 # trunkcall: place one call, we’ll make the rest
 
-Say what you need. trunkcall ("Trunk Call" when spoken) calls local shops in your language and brings back what each one said.
+Say what you need. trunkcall ("Trunk Call" when spoken) is the AI that makes your phone calls for you, anywhere in India, and brings back what each place said.
 
-Built for how Indian shops actually talk, and every answer shows the shopkeeper's own words.
+Built for how people in India actually talk on the phone, and every answer shows their own words.
 
-In India, prices, repairs and appointments are often a phone call away and nowhere online. trunkcall makes those calls, compares what each shop said and remembers it.
+In India, prices, repairs and appointments are often a phone call away and nowhere online. trunkcall makes those calls, compares what each place said and remembers it. Today it asks: prices, times, stock, appointments. It does not answer your phone, book or pay.
 
 ## How a request works
-1. **Understand.** "1TB SSD chahiye, ₹6,000 ke andar, Meerut mein" becomes an item, a place, a budget and the questions to ask.
-2. **Find.** Nearby shops, with the ones you already know first.
+1. **Understand.** "1TB SSD chahiye, ₹6,000 ke andar" becomes an item, a budget and the questions to ask.
+2. **Find.** Who to call: clinics, garages, shops, tuitions and more, with the ones you already know first.
 3. **Approve.** You see who will be called, what will be asked and the opening line. Nothing dials before you agree.
 4. **Call.** One shop at a time. trunkcall says it is an AI and whom it is calling for.
 5. **Compare.** The best confirmed offer, who is faster or better rated, and the shop's own words under every answer.
@@ -73,7 +73,7 @@ Real phone calls through Voice Agents still need the dashboard setup in AGENT_PR
 
 ## Limits
 - Requests and answers are kept in one browser. They do not sync.
-- OpenStreetMap lists few phone numbers in many Indian cities (in testing it found 1 computer shop in Meerut, with no number). A Google Places key fixes this; without one, "Find numbers on Google Maps" opens a search so you can copy numbers in. Google limits how long its shop details may be stored, so check its terms before a public launch.
+- OpenStreetMap lists few phone numbers in many Indian cities (in testing it found 1 computer shop in a whole city, with no number). A Google Places key fixes this; without one, "Find numbers on Google Maps" opens a search so you can copy numbers in. Google limits how long its shop details may be stored, so check its terms before a public launch.
 - Automated calls to businesses are regulated in India. Check the current TRAI rules before calling at scale.
 
 Shop data © OpenStreetMap contributors, or Google Maps when a Google key is set.

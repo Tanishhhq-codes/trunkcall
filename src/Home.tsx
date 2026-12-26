@@ -30,7 +30,7 @@ const finished = (): Job => {
 
 const RULES = [
   ['It says it is an AI.', 'In the first sentence of every call, along with whom it is calling for.'],
-  ['It calls only after you approve.', 'You see the shops, the questions and the opening line first.'],
+  ['It calls only after you approve.', 'You see who it will call, the questions and the opening line first.'],
   ['It never buys or pays.', 'It asks. Every decision stays with you.'],
 ]
 const SARVAM = [
@@ -65,7 +65,7 @@ export function Home() {
         <HearCall onPlay={() => setHushed((n) => n + 1)}>
           <VStack gap={5}>
             <h1 id="hero-title" className="tc-h1">Place one call. <em>We’ll make the rest.</em></h1>
-            <Text as="p" type="large" color="secondary" textWrap="pretty">Say what you need, in Hindi or English. trunkcall phones nearby shops once you approve, and brings back what each one said.</Text>
+            <Text as="p" type="large" color="secondary" textWrap="pretty">trunkcall is the AI that makes your phone calls for you. Say what you need in Hindi or English, approve the calls, and see what each place said.</Text>
             <Composer />
           </VStack>
         </HearCall>
@@ -76,9 +76,9 @@ export function Home() {
             {open.length > 0 && <Group title="Open requests"><List hasDividers>{open.map((j) => <JobRow key={j.id} j={j} />)}</List></Group>}
           </VStack>
         )}
-        <Section id="switchboard" title="One request, three shops, one operator."><SampleBoard hushed={hushed} best={best?.name} /></Section>
+        <Section id="switchboard" title="One request, three calls, one operator."><SampleBoard hushed={hushed} best={best?.name} /></Section>
         <Section id="result" title="Tap a price. Hear who said it.">
-          <Text type="supporting" color="secondary">{`From the sample: ${job.what.toLowerCase()} in ${job.place}. Made-up shops.`}</Text>
+          <Text type="supporting" color="secondary">{`From the sample: ${job.what.toLowerCase()}. Made-up businesses.`}</Text>
           <div className="grid items-start gap-4 md:grid-cols-3">
             {job.shops.map((s) => (
               <Slip key={s.id} shop={s} questions={job.questions} best={s === best} quotes={false} onHear={() => setHushed((n) => n + 1)}

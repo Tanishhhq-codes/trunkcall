@@ -9,7 +9,7 @@ let failures = 0
 
 const fact = (value: string | number, quote: string, by = 'shop') => ({ value, quote, by })
 const QS = [{ label: 'Price', kind: 'money', hi: 'final price kitna hoga', en: 'what the price is' }, { label: 'Available', kind: 'yesno', hi: 'stock mein hai kya', en: 'whether it is in stock' }, { label: 'Warranty', kind: 'text', hi: 'warranty kitni hai', en: 'what the warranty is' }]
-const PLACES = [['Verma Infotech', '98100 00001', 1.1, 4.4, 320], ['ABC Computers', '98100 00002', 0.6, 4.1, 95], ['No Number Store', '', 0.3, 4.9, 12], ['Gupta Digital', '98100 00003', 2.2, 4.7, 540]].map(([name, phone, km, rating, ratings], i) => ({ id: `${i}`, name, phone, km, rating, ratings, address: 'Meerut', map: 'https://maps.google.com' }))
+const PLACES = [['Verma Infotech', '98100 00001', 1.1, 4.4, 320], ['ABC Computers', '98100 00002', 0.6, 4.1, 95], ['No Number Store', '', 0.3, 4.9, 12], ['Gupta Digital', '98100 00003', 2.2, 4.7, 540]].map(([name, phone, km, rating, ratings], i) => ({ id: `${i}`, name, phone, km, rating, ratings, address: 'Jaipur', map: 'https://maps.google.com' }))
 
 async function setup(page: Page, calls: boolean) {
   const sent: { path: string; body: any }[] = []
@@ -19,8 +19,8 @@ async function setup(page: Page, calls: boolean) {
     sent.push({ path, body })
     const json = (j: unknown, status = 200) => r.fulfill({ status, json: j })
     if (path === 'health') return json({ live: true, spentToday: 0.4, cap: 8, calls, callsToday: 1, callCap: 6, places: 'google' })
-    if (path === 'plan') return /reminder/.test(body.text) ? json({ job: null, tasks: [{ title: 'Pay the rent', who: 'me', due: body.today }], search: '' }) : /broken/.test(body.text) ? json({ error: "Today's credit limit is used up." }, 429) : json({ job: { what: '1TB SSD', place: 'Meerut', budget: 6000, count: 3, questions: QS, business: null }, tasks: [], search: 'computer shop' })
-    if (path === 'places') return json({ places: PLACES, around: 'Meerut', source: 'google' })
+    if (path === 'plan') return /reminder/.test(body.text) ? json({ job: null, tasks: [{ title: 'Pay the rent', who: 'me', due: body.today }], search: '' }) : /broken/.test(body.text) ? json({ error: "Today's credit limit is used up." }, 429) : json({ job: { what: '1TB SSD', place: 'Jaipur', budget: 6000, count: 3, questions: QS, business: null }, tasks: [], search: 'computer shop' })
+    if (path === 'places') return json({ places: PLACES, around: 'Jaipur', source: 'google' })
     if (path === 'call') return json({ id: `call-${body.phone}` })
     if (path === 'call/status') return json(body.id.endsWith('1') ? { state: 'no_answer' } : { state: 'ended', seconds: 48, lines: [{ who: 'rova', text: 'Namaste, main Trunk Call app se ek AI assistant bol raha hoon.' }, { who: 'shop', text: body.id.endsWith('2') ? '5,500 final, stock hai, 5 saal warranty' : '5200 lagega. Warranty kal batata hoon.' }] })
     if (path === 'read') {
@@ -95,7 +95,7 @@ async function run(name: string, width: number, height: number, light = false) {
     await page.evaluate(() => (location.hash = '/home'))
     await has('Place one call')
     await composer().click()
-    await page.keyboard.type('1TB SSD chahiye, 6000 ke andar, Meerut mein')
+    await page.keyboard.type('1TB SSD chahiye, 6000 ke andar, Jaipur mein')
     await page.keyboard.press('Enter')
     check('three shops with numbers are picked', await has(/^Call these 3 shops\?$/) && await has('Gupta Digital, Verma Infotech and ABC Computers'))
     check('nothing was dialled yet', !sent.some((s) => s.path === 'call'))

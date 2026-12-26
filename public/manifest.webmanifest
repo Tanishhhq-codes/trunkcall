@@ -1,7 +1,7 @@
 {
   "name": "trunkcall",
   "short_name": "trunkcall",
-  "description": "Tell trunkcall what you need in Hindi, Hinglish or English. It phones nearby shops, asks the price, and brings back answers backed by each shop's own words.",
+  "description": "trunkcall is the AI that makes your phone calls for you, anywhere in India. Say what you need in Hindi, Hinglish or English. Once you approve, it calls, asks about prices, times and availability, and brings back what each place said in their own words.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0f0e0b",

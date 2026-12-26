@@ -29,7 +29,7 @@ writeFileSync('public/favicon.svg', icon)
 await page.evaluate(() => {
   const card = document.createElement('div')
   card.id = 'share'
-  card.innerHTML = '<div><h1 class="tc-h1">Place one call. <em>We’ll make the rest.</em></h1><p>trunkcall phones India’s local shops, in Hindi and English</p></div>'
+  card.innerHTML = '<div><h1 class="tc-h1">Place one call. <em>We’ll make the rest.</em></h1><p>trunkcall is the AI that makes your phone calls for you</p></div>'
   const art = document.querySelector('.tc-hero .tc-elephant')!
   art.closest('.tc-hero')!.append(card)
   card.append(art)

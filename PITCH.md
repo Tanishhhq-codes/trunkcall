@@ -2,7 +2,7 @@
 
 **Place one call. We'll make the rest.**
 
-Built for how Indian shops actually talk, and every answer shows the shopkeeper's own words.
+trunkcall is the AI that makes your phone calls for you, anywhere in India. Built for how people actually talk on the phone, and every answer shows their own words.
 
 Track: Stop Procrastinating ("an agent that gets everyday tasks done for you").
 
@@ -10,8 +10,8 @@ Track: Stop Procrastinating ("an agent that gets everyday tasks done for you").
 Most neighbourhood shops, mechanics and clinics in India do not list prices online. The only way to compare is to phone them one by one, ask the same questions, and remember who said what. So people put it off, or take the first price.
 
 ## What trunkcall does
-1. You say one sentence: "1TB SSD chahiye, Meerut mein best price dhundho."
-2. It finds nearby shops with ratings, distance and numbers.
+1. You say one sentence: "1TB SSD chahiye, best price dhundho."
+2. It finds who to call, with ratings, distance and numbers.
 3. You approve who gets called and see the exact first line.
 4. It asks each shop in Hindi, Hinglish or English, and says it is an AI.
 5. You get a call slip for each shop and one recommendation, with the shop's own words behind every answer.
@@ -38,7 +38,7 @@ Most neighbourhood shops, mechanics and clinics in India do not list prices onli
 ## 60-second demo video
 | Time | Show | Say |
 |---|---|---|
-| 0-8 s | A phone, a list of shops | "Want the best price on an SSD in Meerut? Start calling." |
+| 0-8 s | A phone, a list of shops | "Want the best price on an SSD? Start calling." |
 | 8-18 s | Speak the request into trunkcall | "Or place one call." |
 | 18-28 s | Shops appear, approval card | "It finds the shops. Nothing dials until I approve." |
 | 28-45 s | The switchboard, audio on, captions filling in | Let the conversation play. |

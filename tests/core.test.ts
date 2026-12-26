@@ -9,7 +9,7 @@ const Q: Question[] = [
 const heard = (text: string): Line[] => [{ who: 'rova', text: 'Price 999 hai kya?' }, { who: 'shop', text }]
 const fact = (value: string | number, by: Fact['by'] = 'shop'): Fact => ({ value, quote: 'x', by })
 const shop = (name: string, answer: Record<string, Fact>, more: Partial<Shop> = {}): Shop => ({ id: name, name, phone: '', picked: true, status: 'answered', lines: [], answer, at: '2026-12-01T10:00:00Z', ...more })
-const job = (shops: Shop[], more: Partial<Job> = {}): Job => ({ id: 'j', what: 'Bike servicing', search: '', place: 'Meerut', budget: null, count: 3, questions: Q, shops, createdAt: '2026-12-01T10:00:00Z', ...more })
+const job = (shops: Shop[], more: Partial<Job> = {}): Job => ({ id: 'j', what: 'Bike servicing', search: '', place: 'Jaipur', budget: null, count: 3, questions: Q, shops, createdAt: '2026-12-01T10:00:00Z', ...more })
 const read = (answers: object[], text: string, more = {}) => verify({ answers, ...more }, Q, heard(text))
 
 describe('plans', () => {
