@@ -4,8 +4,8 @@
   "description": "Tell trunkcall what you need in Hindi, Hinglish or English. It phones nearby shops, asks the price, and brings back answers backed by each shop's own words.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0c0c0b",
-  "theme_color": "#0c0c0b",
+  "background_color": "#0f0e0b",
+  "theme_color": "#0f0e0b",
   "lang": "en-IN",
   "icons": [
     {
