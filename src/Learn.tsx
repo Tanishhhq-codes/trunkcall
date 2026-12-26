@@ -29,7 +29,7 @@ const RULES: [LucideIcon, string, string][] = [
 const FAQ: [string, string][] = [
   ['Does a real phone ring?', 'Yes, your own, if this server has “Try it” switched on. Shops are rung only when the owner has set up Sarvam Voice Agents and you approve the calls. Otherwise you can practise, where you answer as the shop, or ring the shop yourself and tell trunkcall what it said.'],
   ['Can I use it outside India?', 'Yes, except for real phone calls, which ring Indian numbers only. You can search for shops in any country, practise calls in English, note what a shop told you, compare in your own currency and set follow-ups. Change the currency in Settings.'],
-  ['Which languages work?', 'Hindi, Hinglish and English, in speech and text. Answers in Devanagari or Latin letters are both read, including prices in words like “saadhe paanch hazaar”. Next on the list are Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia and Assamese, which Sarvam’s calling voices already speak.'],
+  ['Which languages work?', 'Practice calls work in Hindi, Hinglish, English, Tamil, Bengali, Marathi, Telugu, Gujarati, Kannada, Malayalam, Punjabi and Odia. You see what was said in that language, with the English under it. Real calls start in Hindi or English for now. The other nine languages are new, and native speakers have not checked them yet.'],
   ['What can it call about?', 'Anything you would ring a business to ask: a price, a free slot, whether something is in stock, how long a job takes. For now it only asks. It does not answer your phone, book or pay.'],
   ['What does it cost?', 'Nothing. This is a free prototype with a shared daily limit on the AI. When it runs out, the sample calls still work and the limit starts again at midnight India time.'],
   ['Where is my data?', 'Your requests, answers, contacts and notes stay in this browser. See Privacy for the details.'],
@@ -38,9 +38,9 @@ const FAQ: [string, string][] = [
 
 /** Keep this in step with "Measured" and "Not proven yet" in README.md. */
 const TODAY: [LucideIcon, string, string][] = [
-  [BadgeCheck, 'Works now', 'Asking in Hindi, Hinglish or English, finding shops with phone numbers, practice calls by voice or typing, comparing answers, and follow-ups.'],
-  [PhoneCall, 'Tested on one phone', 'Real calls have only gone to TJ’s own phone. No shop has been called yet, so calling is not open to visitors by default.'],
-  [Scale, 'Still learning to listen', 'In a test of 106 typed replies it read 63 fully right. Most misses were shown as Maybe. It wrongly confirmed 1 answer of 79.'],
+  [BadgeCheck, 'Works now', 'Asking in Hindi, Hinglish or English, finding shops with phone numbers, practice calls by voice or typing in ten Indian languages and English, comparing answers, and follow-ups.'],
+  [PhoneCall, 'Tested on two phones', 'Real calls have only gone to TJ’s own phone and one friend who agreed. No shop has been called yet, so calling is not open to visitors by default.'],
+  [Scale, 'Still learning to listen', 'In a test of 106 typed replies it read 72 fully right. Most misses were shown as Maybe. It wrongly confirmed none of 79.'],
 ]
 const NEXT: [LucideIcon, string, string][] = [
   [CalendarCheck, 'Bookings', 'Holding a table or an appointment, only after you say yes to the exact time and price. Today trunkcall asks and never books.'],
@@ -92,7 +92,7 @@ export function HowItWorks() {
 const ISSUES = 'https://github.com/Tanishhhq-codes/trunkcall/issues'
 const KEPT: [LucideIcon, string, string][] = [
   [Database, 'Kept in this browser', 'Your requests, answers, contacts, messages, follow-ups and notes are saved in this browser. They do not sync. Anyone who can use this browser can see them.'],
-  [PhoneCall, 'Sent to the AI', 'What you type or say goes to Sarvam, an Indian AI company, to be understood, and so do practice replies. For a real call, the number, the name you gave and the questions or message go to Sarvam Voice Agents, which also keeps the transcript.'],
+  [PhoneCall, 'Sent to the AI', 'What you type or say goes to Sarvam, an Indian AI company, to be understood, translated and checked, and so do practice replies. For a real call, the number, the name you gave and the questions or message go to Sarvam Voice Agents, which also keeps the transcript.'],
   [Map, 'Sent to find shops', 'The kind of shop and the area (or your location, if you allow it) go to the map service to find shops.'],
   [Trash2, 'Yours to delete', 'In Memory you can download everything or forget it all at once. Turn off “Keep transcripts” in Settings to keep only the answers.'],
 ]

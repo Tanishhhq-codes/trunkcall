@@ -23,21 +23,23 @@ Anyone can try it without signing up, from any country: https://trunkcall-ten.ve
 
 ## What matters about it
 - **It handles the way shops talk.** Shopkeepers say "saadhe paanch hazaar", not "5,500", and ask "kitne piece?" halfway through.
-- **It shows its proof.** The model reads the call, but code decides what counts. No matching quote, no confirmed answer.
+- **It shows its proof.** The model reads the call, code checks the quote was really said, and Prism judges how firm it was. No matching quote, no answer.
 - **It never buys or pays,** and it calls only after you approve. The server refuses to dial without a saved approval.
 - **Its rules are tested, not promised.** A test visits every state of the call flow (201,698 of them with two calls at once). [docs/PROOFS.md](docs/PROOFS.md) also says what is not proven.
 
 ## Sarvam products
 | Product | Job |
 |---|---|
-| Saaras v4 | Hears requests in mixed Hindi and English |
+| Saaras v4 | Hears requests in mixed Hindi and English, and nine more languages on practice calls |
+| Prism | Second opinion on whether an answer was firm or vague |
+| Mayura | Carries practice calls into nine more languages and back |
 | Sarvam 105B | Plans the questions, reads each call, writes the next reply |
 | Bulbul v4 | The voice on practice and sample calls |
-| Voice Agents | Places the real calls (tested on the developer's own phone, two calls so far) |
+| Voice Agents | Places the real calls (tested on the developer's own phone and with one friend who agreed) |
 
 ## Measured
-- Reading 106 Hindi, Hinglish and English replies not used for tuning (26 Dec 2026, typed text): 63 fully correct, 59.4% (95% interval 49.9% to 68.3%).
-- False confirmations: 1 of 79, 1.3% (0.2% to 6.8%). Most misses were correct answers left as "Maybe".
+- Reading 106 Hindi, Hinglish and English replies not used for tuning (27 Dec 2026, typed text): 72 fully correct, 67.9% (95% interval 58.5% to 76.0%). It was 63 the day before.
+- False confirmations: 0 of 79, so probably under about 3.8%. It was 1 the day before. Most misses were correct answers left as "Maybe".
 - 46 of 48 shops in four test searches came back with a phone number (23 Dec 2026).
 - Automated tests on the rules: `npm test`.
 
