@@ -18,7 +18,7 @@ export function SiteFooter() {
       <div className="tc-footer-top">
         <div className="tc-footer-about">
           <Logo />
-          <p>A prototype, made in India by TJ for the Sarvam Year-End Hackathon 2026.</p>
+          <p>An AI that phones shops and people for you, and brings back what they really said. A prototype.</p>
           <button type="button" className="tc-pill tc-glass" onClick={() => (ring(), setCall((n) => n + 1))}>Ring the herd</button>
         </div>
         {LINKS.map(([title, links]) => (

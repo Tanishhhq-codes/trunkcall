@@ -1,35 +1,25 @@
 /** A phone with trunkcall inside. You tell it what to ask, it rings you as if you were the shop, and you talk. Voice first; the keyboard turns the same call into a chat. */
-import { Keyboard, Mic, MicOff, Phone as PhoneIcon, PhoneOff, Send, Square, Volume2 } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { show, type Job, type Plan } from '../shared/core.ts'
+import { Keyboard, Mic, MicOff, Phone as PhoneIcon, PhoneOff, Square, Volume2 } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { show, type Job } from '../shared/core.ts'
+import { Ask, Typing } from './Ask.tsx'
 import { SCENARIOS } from './hear.ts'
 import { Paper } from './Paper.tsx'
 import { Ascii } from './scenes/Ascii.tsx'
 import { SlipRow } from './Slip.tsx'
 import { ring } from './sounds.ts'
-import { addJob, ask, current, newJob, newShop, removeJob, setSettings, today, useData } from './store.ts'
+import { addJob, current, newJob, newShop, removeJob, setSettings, useData } from './store.ts'
 import { go } from './ui.tsx'
 import { useConversation } from './useConversation.ts'
-import { hush, post, useRecorder } from './voice.ts'
+import { hush, useRecorder } from './voice.ts'
 
-type Screen = 'home' | 'plan' | 'ringing' | 'call'
+type Screen = 'home' | 'ask' | 'plan' | 'ringing' | 'call'
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 const TRIP = { hinglish: ['Robot ho kya?', 'Ek minute, dekhta hoon', 'Kitne piece chahiye?'], en: ['Are you a robot?', 'One minute, let me check', 'How many do you need?'] }
 
 function useTime() {
   const [, tick] = useState(0)
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t) }, [])
-}
-function Typing({ label, placeholder, busy, onSend }: { label: string; placeholder: string; busy: boolean; onSend: (t: string) => Promise<boolean> }) {
-  const [text, setText] = useState('')
-  const send = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!text.trim() || busy) return
-    const was = text
-    setText('')
-    if (!(await onSend(was))) setText(was)
-  }
-  return <form className="tc-type" onSubmit={send}><input aria-label={label} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} /><button aria-label="Send" disabled={busy || !text.trim()}><Send size={17} /></button></form>
 }
 
 /** The call itself. */
@@ -100,7 +90,7 @@ export function Phone() {
   const { settings } = useData()
   const [screen, setScreen] = useState<Screen>('home')
   const [job, setJob] = useState<Job>()
-  const [busy, setBusy] = useState(false)
+  const [first, setFirst] = useState('')
   const [typing, setTyping] = useState(false)
   const [error, setError] = useState('')
   const kept = useRef<string>(undefined)
@@ -116,23 +106,8 @@ export function Phone() {
     return () => (clearInterval(t), hush())
   }, [screen])
   const plan = (j: { what: string; questions: Job['questions']; currency?: string }) => (setJob(newJob({ currency: 'INR', ...j, shops: [newShop({ name: 'Sharma Store (you)' })] })), setScreen('plan'))
-  const need = async (text: string) => {
-    if (busy) return false
-    setBusy(true)
-    setError('')
-    try {
-      const p = await post<Plan & { currency?: string; message?: unknown }>('plan', { text: text.slice(0, 600), currency: current().settings.currency, today: today(), notes: [] })
-      if (p.job) plan({ what: p.job.what, questions: ask(p.job.questions), ...(p.currency && { currency: p.currency }) })
-      else throw new Error(p.message ? 'That is a message for a person. This phone plays shops; send messages from New call.' : 'What should I ask a shop? Try “1TB SSD under 6,000”.')
-      setBusy(false)
-      return true
-    } catch (e) {
-      setError((e as Error).message)
-      setBusy(false)
-      return false
-    }
-  }
-  const rec = useRecorder((t) => void need(t), (m) => (setError(m), /microphone/.test(m) && setTyping(true)), true)
+  const need = (text: string) => (setError(''), setFirst(text), setScreen('ask'), true)
+  const rec = useRecorder((t) => void (t.trim() && need(t)), (m) => (setError(m), /microphone/.test(m) && setTyping(true)), true)
   const on = rec.state === 'recording'
   const pickUp = () => { addJob(job!); kept.current = job!.id; setScreen('call') }
   const home = () => { tidy(); setError(''); setScreen('home') }
@@ -149,17 +124,21 @@ export function Phone() {
     home: (
       <div className="tc-app is-home">
         <Ascii shape="ball" live={on} className="tc-ball" />
-        <h2>{busy ? 'Working out what to ask…' : on ? 'Listening…' : rec.state === 'writing' ? 'Writing that down…' : 'What should I ask a shop?'}</h2>
+        <h2>{on ? 'Listening…' : rec.state === 'writing' ? 'Writing that down…' : 'Who should I call?'}</h2>
         {error && <p className="tc-oops" role="alert">{error}</p>}
-        <div className="tc-ideas">{SCENARIOS.map((s) => <button key={s.id} type="button" disabled={busy} onClick={() => (rec.cancel(), setError(''), plan(s))}>{s.what}</button>)}</div>
-        {typing && <Typing label="What should trunkcall ask about?" placeholder="Phone screen repair, how much?" busy={busy} onSend={need} />}
+        <div className="tc-ideas">
+          {['Bike servicing near me', 'Call a friend or family'].map((t) => <button key={t} type="button" onClick={() => (rec.cancel(), need(t))}>{t}</button>)}
+          <button type="button" onClick={() => (rec.cancel(), setError(''), plan(SCENARIOS[0]!))}>Practise a call</button>
+        </div>
+        {typing && <Typing label="What should trunkcall ask about?" placeholder="Phone repair near me" busy={false} onSend={need} />}
         <div className="tc-keys">
           <button type="button" className="tc-key" aria-pressed={typing} aria-label={typing ? 'Hide the keyboard' : 'Type instead'} onClick={() => (rec.cancel(), setTyping(!typing))}><Keyboard /></button>
-          <button type="button" className={`tc-key is-mic ${on ? 'is-on' : ''}`} disabled={busy || rec.state === 'writing'} aria-label={on ? 'Done talking' : 'Say what to ask'} onClick={() => (setError(''), void rec.toggle())}>{on ? <Square /> : <Mic />}</button>
+          <button type="button" className={`tc-key is-mic ${on ? 'is-on' : ''}`} disabled={rec.state === 'writing'} aria-label={on ? 'Done talking' : 'Say what to ask'} onClick={() => (setError(''), void rec.toggle())}>{on ? <Square /> : <Mic />}</button>
           <button type="button" className="tc-key is-lang" aria-label={`Speaks ${settings.lang === 'en' ? 'English' : 'Hinglish'}. Change language`} onClick={() => setSettings({ lang: settings.lang === 'en' ? 'hinglish' : 'en' })}>{settings.lang === 'en' ? 'EN' : 'हि'}</button>
         </div>
       </div>
     ),
+    ask: <Ask first={first} onHome={home} onPractise={(what, questions) => plan({ what, questions })} />,
     plan: job && (
       <div className="tc-app is-plan">
         <p>I’ll call you as if you sell this:</p>

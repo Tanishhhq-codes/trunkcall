@@ -1,12 +1,13 @@
 import compression from 'compression'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { existsSync, readFileSync } from 'node:fs'
-import { cleanPlan, onlyHeardBack, type Line } from '../shared/core.ts'
+import { cleanPlan, dialable, onlyHeardBack, type Line } from '../shared/core.ts'
 import { isCurrency } from '../shared/money.ts'
 import { personResult } from '../shared/person.ts'
 import { approve, approvePerson, callCap, callsReady, checkCall, guard, NEED, personReady, placeCall, placedToday } from './calls.ts'
 import { contacts, removeContact, saveContact } from './contacts.ts'
 import { join, leave, look, open, ring, sendCode, tryMode } from './party.ts'
+import { publicState, ringNow, sendCallerCode, setOpen, ticket, watch } from './open.ts'
 import { findPlaces } from './places.ts'
 import { asked, currencyOf, plan, readTalk } from './read.ts'
 import { cap, prime, speak, spent, transcribe, UserError, visitor } from './sarvam.ts'
@@ -32,14 +33,14 @@ app.use('/api', express.json({ limit: '4mb' }), (req, _res, next) => ((req.body 
 /** Requests one address may make in ten minutes. Raise it only on your own computer, for the evaluation. */
 const RATE = () => (process.env.VERCEL ? 60 : Number(process.env.RATE_PER_10_MIN || 60))
 app.use('/api', async (req, res, next) => {
-  if (req.method !== 'POST' || req.path === '/call/status' || req.path === '/try/look') return next()
+  if (req.method !== 'POST' || req.path === '/call/status' || req.path === '/try/look' || req.path === '/public/watch') return next()
   const who = hidden(req.ip ?? '')
   if (!(await addWithin(`rate:${Math.floor(Date.now() / 600_000)}:${who}`, 1, RATE(), 700))) return void res.status(429).json({ error: 'That is a lot of requests. Wait ten minutes and try again.' })
   visitor.run(who, next)
 })
 
 app.get('/api/health', async (_req, res) => {
-  res.json({ ok: true, live: !!process.env.SARVAM_API_KEY, spentToday: await spent(), cap: cap(), calls: callsReady(), callsMissing: NEED.filter((k) => !process.env[k]?.trim()).length, callsToday: await placedToday(), callCap: callCap(), lasting: lasting(), personal: personReady(), try: tryMode(), places: process.env.GOOGLE_MAPS_API_KEY ? 'google' : process.env.TOMTOM_API_KEY ? 'tomtom' : 'osm' })
+  res.json({ ok: true, live: !!process.env.SARVAM_API_KEY, spentToday: await spent(), cap: cap(), calls: callsReady(), callsMissing: NEED.filter((k) => !process.env[k]?.trim()).length, callsToday: await placedToday(), callCap: callCap(), lasting: lasting(), personal: personReady(), public: await publicState(), try: tryMode(), places: process.env.GOOGLE_MAPS_API_KEY ? 'google' : process.env.TOMTOM_API_KEY ? 'tomtom' : 'osm' })
 })
 
 app.post('/api/plan', async (req, res) => {
@@ -124,13 +125,21 @@ app.post('/api/try/join', async (req, res) => void res.json(await join(req.body)
 app.post('/api/try/ring', async (req, res) => { await ring(req.body); res.json({ ringing: true }) })
 app.post('/api/try/leave', async (req, res) => { await leave(req.body); res.json({ left: true }) })
 
+/** Public calling, and the owner's switch for it. */
+app.post('/api/public/switch', async (req, res) => void res.json(await setOpen(req.body.code, req.body.open)))
+app.post('/api/public/code', async (req, res) => { await sendCallerCode(req.body); res.json({ sent: true }) })
+app.post('/api/public/ring', async (req, res) => void res.json(await ringNow(req.body, req.ip ?? '')))
+app.post('/api/public/watch', async (req, res) => void res.json(await watch(req.body)))
+
 app.post('/api/places', async (req, res) => {
   const what = String(req.body.what ?? '').trim().slice(0, 80)
   const { near, at } = req.body
   const here = Array.isArray(at) && at.length === 2 && at.every((n) => Number.isFinite(n)) ? (at as [number, number]) : undefined
   if (!what) throw new UserError('What kind of place are you looking for?')
   if (!here && !String(near ?? '').trim()) throw new UserError('Name an area or city, or use your location.')
-  res.json(await findPlaces(what, here ?? String(near).trim().slice(0, 80), Math.min(25, Math.max(1, Number(req.body.km) || 5))))
+  const found = await findPlaces(what, here ?? String(near).trim().slice(0, 80), Math.min(25, Math.max(1, Number(req.body.km) || 5)))
+  // The ticket proves to open.ts that this number came from a search, not from a visitor's keyboard.
+  res.json(callsReady() ? { ...found, places: found.places.map((p) => { const n = dialable(p.phone); return n ? { ...p, ticket: ticket(n) } : p }) } : found)
 })
 
 app.post('/api/transcribe', async (req, res) => {

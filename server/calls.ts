@@ -14,7 +14,9 @@ const env = (k: (typeof NEED)[number]) => process.env[k]?.trim() ?? ''
 export const callsReady = () => NEED.every((k) => env(k))
 /** Personal calls use an agent of their own, with no shop questions in it. */
 const PERSON = () => ({ id: process.env.SARVAM_PERSON_APP_ID?.trim() ?? '', version: Number(process.env.SARVAM_PERSON_APP_VERSION) })
-export const personReady = () => callsReady() && !process.env.VERCEL && !!PERSON().id && PERSON().version > 0
+export const personAgent = () => callsReady() && !!PERSON().id && PERSON().version > 0
+/** Saved contacts live on the owner's own computer only. */
+export const personReady = () => personAgent() && !process.env.VERCEL
 export const callCap = () => Number(process.env.CALLS_PER_DAY ?? 6)
 export const placedToday = async () => (await get<number>(`calls:${day()}`)) ?? 0
 
@@ -53,7 +55,7 @@ const busyKey = (phone: string) => `busy:${hidden(phone)}`
 
 export interface ShopCall { phone: string; shop: string; what: string; questions: Question[]; lang: Lang; name: string }
 export interface PersonCall { contact: string; kind: Message['kind']; text: string; lang: Lang; name: string; /** How a question is answered. */ answer: 'yesno' | 'text' }
-type Details = { draft: Draft; what: string; questions: Question[]; person?: Contact }
+type Details = { draft: Draft; what: string; questions: Question[]; person?: Contact; /** A number typed for this one call, not a saved contact. */ typed?: true }
 type Saved = Approval & Details
 /** The number and every word, as the state machine in flow.ts sees them, plus what the shop is told the call is about. */
 const words = (o: Details) => ({ ...askOf(o.draft), text: `${o.what}\n${askOf(o.draft).text}` })
@@ -80,12 +82,23 @@ export async function approvePerson(o: PersonCall): Promise<{ id: string; openin
   if (!personReady()) throw new UserError('Personal calls are not set up on this server. See AGENT_PROMPT.md.', 503)
   const person = (await contacts()).find((c) => c.id === o.contact)
   if (!person) return refuse('not_a_contact')
+  return savePerson(person, o)
+}
+/** A personal call to a number typed in for this one call. open.ts decides who may ask for it. */
+export async function approveTyped(o: Omit<PersonCall, 'contact'> & { phone: string; to: string }) {
+  if (!personAgent()) throw new UserError('Calling people is not set up on this server yet. See AGENT_PROMPT.md.', 503)
+  const phone = dialable(o.phone)
+  if (!phone || !spokenName(o.to)) throw new UserError('Give their name and a full Indian number.')
+  const person = { id: `typed-${randomUUID()}`, name: o.to, phone } as Contact
+  return savePerson(person, { ...o, contact: person.id }, true)
+}
+async function savePerson(person: Contact, o: PersonCall, typed?: true) {
   if (!o.name) throw new UserError('Add your name. The call has to say who it is from.')
   if (!o.text.trim()) throw new UserError('Write the message first.')
   const message = messageLine(o.name, o.kind, o.text, o.lang)
   const draft: PersonDraft = { kind: 'person', phone: person.phone, contact: person.id, name: o.name, lang: o.lang, message }
   const questions: Question[] = o.kind === 'ask' ? [{ id: 'reply', label: 'Reply', kind: o.answer, hi: o.text, en: o.text }] : []
-  return { id: await save({ draft, what: 'a personal message', questions, person }), opening: script(draft)[0]!, message }
+  return { id: await save({ draft, what: 'a personal message', questions, person, ...(typed && { typed }) }), opening: script(draft)[0]!, message }
 }
 
 async function api(base: string, path: string, init: RequestInit = {}) {
@@ -107,7 +120,7 @@ export async function placeCall(approval: string, until?: number): Promise<strin
   await settle(phone)
   const opening = script(draft)[0]!
   const why = mayDial({ ...a, used: !!(await get(`used:${a.id}`)) }, words(a), {
-    contacts: draft.kind === 'person' ? await contacts() : [], blocked: (await get(blockedKey(phone))) ? [phone] : [], busy: (await get(busyKey(phone))) ? [phone] : [], today: await placedToday(), cap: callCap(), now: new Date(), until,
+    contacts: draft.kind !== 'person' ? [] : a.typed ? [a.person!] : await contacts(), blocked: (await get(blockedKey(phone))) ? [phone] : [], busy: (await get(busyKey(phone))) ? [phone] : [], today: await placedToday(), cap: callCap(), now: new Date(), until,
   })
   if (why) return refuse(why)
   // Only our own fixed Hindi wording may replace it, never the AI's: the opening must say it is an AI, and for whom.

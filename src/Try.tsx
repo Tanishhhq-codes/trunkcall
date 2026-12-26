@@ -12,6 +12,7 @@ import { encode } from 'uqr'
 import { callingHours, openingLine, recommend, TRY_UNTIL, type Lang } from '../shared/core.ts'
 import { asJob, SEATS, type Party, type Seat, type SeatStatus } from '../shared/party.ts'
 import { useHealth } from './health.ts'
+import { OpenBadge } from './OpenBadge.tsx'
 import { Phone } from './Phone.tsx'
 import { SiteFooter } from './Footer.tsx'
 import { Field } from './scenes/Field.tsx'
@@ -84,10 +85,11 @@ export function TryStart() {
         <div className="tc-veil is-deep" aria-hidden />
         <div className="tc-wrap tc-try-in">
           <div className="tc-try-say">
+            <OpenBadge />
             <h1 id="try-t" className="tc-h1">It calls.<br />You’re the shop.</h1>
             <p>Tell the phone what to ask about. It rings, you pick up, and you just talk. It hears when you stop.</p>
             <p>Say a price, then change it. Ask if it’s a robot. Tell it to hold on.</p>
-            <p className="tc-fine">A practice call in your browser. No phone rings. Allow the microphone, or tap the keyboard to chat.</p>
+            <p className="tc-fine">Or ask it for a shop near you, or someone you know. Nothing rings until you say yes.</p>
           </div>
           <Phone />
         </div>

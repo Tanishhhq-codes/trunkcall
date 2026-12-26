@@ -5,6 +5,8 @@ import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
+import { useState } from 'react'
+import { post } from './voice.ts'
 import type { Lang, Settings as S } from '../shared/core.ts'
 import { CURRENCIES, currencyName } from '../shared/money.ts'
 import { useHealth } from './health.ts'
@@ -17,6 +19,7 @@ export function Settings() {
   const { settings: s } = useData()
   const h = useHealth()
   const toast = useToast()
+  const [isOpen, setIsOpen] = useState<boolean>()
   const notify = async (on: boolean) => {
     if (on && (!('Notification' in window) || (await Notification.requestPermission()) !== 'granted')) return toast({ body: 'The browser is blocking notifications. Allow them in its site settings.', type: 'error' })
     setSettings({ notify: on })
@@ -40,6 +43,7 @@ export function Settings() {
             <State ok>{h.places === 'google' ? 'Shop search uses Google Places.' : h.places === 'tomtom' ? 'Shop search uses TomTom.' : 'Shop search uses OpenStreetMap. Add a TomTom key (free) or a Google key for more phone numbers.'}</State>
             <State ok={h.calls}>{h.calls ? `Real calls are on. ${h.callsToday} of ${h.callCap} used today.` : `Real calls are off. ${h.callsMissing ? `${h.callsMissing} Voice Agents setting${h.callsMissing === 1 ? ' is' : 's are'} missing; see AGENT_PROMPT.md.` : 'They need a rented Sarvam number.'} Practice calls still work.`}</State>
             {h.calls && <TextInput label="Calling code" type="password" value={s.code} onChange={(v) => setSettings({ code: v })} description="Set by whoever runs this server, so nobody else can place calls." />}
+            {h.calls && <Switch label="Public calling" description="On: any visitor can place a few calls a day. Off: only you, with the code." value={isOpen ?? !!h.public?.open} onChange={(v) => void post<{ open: boolean }>('public/switch', { code: s.code, open: v }).then((x) => setIsOpen(x.open), (e) => toast({ body: (e as Error).message, type: 'error' }))} />}
           </VStack>
         ) : <Text color="secondary">Checking…</Text>}
       </Group>

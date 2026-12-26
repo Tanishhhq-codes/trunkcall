@@ -9,6 +9,7 @@ import { Composer } from './Composer.tsx'
 import { TaskRow } from './FollowUps.tsx'
 import { SiteFooter } from './Footer.tsx'
 import { Listen } from './Listen.tsx'
+import { Relay } from './Relay.tsx'
 import { JobRow } from './Requests.tsx'
 import { sampleJob, SCRIPTS } from './sample.ts'
 import { Field } from './scenes/Field.tsx'
@@ -33,19 +34,6 @@ const RULES = [
   ['You approve every call.', 'You see who it will ring, the questions and the opening line first.'],
   ['It never buys or pays.', 'It asks. Every decision stays with you.'],
 ]
-const SARVAM = [
-  ['Saaras', 'turns your speech into text.'],
-  ['Sarvam 105B', 'works out what to ask, then reads each call.'],
-  ['Voice Agents', 'place the real calls.'],
-  ['Bulbul', 'is the voice on practice and sample calls.'],
-]
-const WIRES = String.raw`
-        .--.            .--------.            .-------------.            .--------------.            .------.
-  you  ( )) )  ~~~~~~>  | Saaras |  ~~~~~~>  | Sarvam 105B |  ~~~~~~>  | Voice Agents |  ~~~~~~>  | shop |
-        '--'            '--------'            '------+------'            '--------------'            '---+--'
-                                                     ^                                                   |
-         the answer, in their own words  <~~~~~~~~~~~+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'`.slice(1)
-
 export function Home() {
   const d = useData()
   const job = useMemo(finished, [])
@@ -91,11 +79,7 @@ export function Home() {
       <section id="rules" aria-label="Rules it keeps" className="tc-wrap tc-rules">
         {RULES.map(([rule, more]) => <div key={rule}><h2>{rule}</h2><p>{more}</p></div>)}
       </section>
-      <section id="sarvam" aria-labelledby="sarvam-t" className="tc-wrap tc-sarvam">
-        <h2 id="sarvam-t" className="tc-h2">The voice and the thinking are Sarvam.</h2>
-        <pre aria-hidden>{WIRES}</pre>
-        <ul>{SARVAM.map(([name, what]) => <li key={name}><strong>{name}</strong> {what}</li>)}</ul>
-      </section>
+      <Relay />
       <SiteFooter />
     </>
   )

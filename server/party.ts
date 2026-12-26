@@ -18,6 +18,7 @@ export function tryMode(): TryMode {
   if (['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_VERIFY_SID'].every(env)) return 'code'
   return env('CALL_ONLY') && !process.env.VERCEL ? 'listed' : 'off'
 }
+export const verifying = () => ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_VERIFY_SID'].every(env)
 const PER_NUMBER = 2, CODES_PER_NUMBER = 3
 const need = () => { const m = tryMode(); if (m === 'off') throw new UserError('Trying it on a real phone is not switched on here.', 503); return m }
 
@@ -58,7 +59,7 @@ export async function open(o: { host: unknown; text: unknown; lang: unknown; tod
 }
 
 /** Twilio Verify makes, sends and checks the code, so the code never passes through our records. */
-async function twilio(path: string, form: Record<string, string>): Promise<any> {
+export async function twilio(path: string, form: Record<string, string>): Promise<any> {
   const res = await fetch(`https://verify.twilio.com/v2/Services/${env('TWILIO_VERIFY_SID')}/${path}`, {
     method: 'POST', body: new URLSearchParams(form), signal: AbortSignal.timeout(15_000),
     headers: { Authorization: `Basic ${Buffer.from(`${env('TWILIO_ACCOUNT_SID')}:${env('TWILIO_AUTH_TOKEN')}`).toString('base64')}` },
