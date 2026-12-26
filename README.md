@@ -21,7 +21,7 @@ Checked in code. [docs/PROOFS.md](docs/PROOFS.md) gives the tests and says what 
 - On a “Try it” line, a phone rings only after its owner enters a code texted to it, agrees, and taps the button. Two calls a day per number, four at once.
 - Anyone who says not to call is never rung again.
 - It never books, orders or pays.
-- Calls only from 10 am to 7 pm India time, with a daily limit.
+- Calls only from 10 am to 7 pm India time, with a daily limit. “Try it” calls, which people place to their own phone, run until 10 pm.
 
 The best pick is `0.6 × cheapest/price + 0.25 × rating/5 + 0.15 × nearness`, from confirmed answers only.
 

@@ -21,7 +21,7 @@ const FLOW: [LucideIcon, string, string][] = [
 const RULES: [LucideIcon, string, string][] = [
   [Bot, 'Always says it is an AI', 'The first sentence of every call says so, and whom it is calling for. It never claims to be human or to be you.'],
   [ShieldCheck, 'Never buys, books or pays', 'It only asks. Any decision stays with you.'],
-  [Clock, 'Polite hours and limits', 'Calls only between 10 am and 7 pm India time, stops at a daily limit, and never rings anyone who asked not to be called.'],
+  [Clock, 'Polite hours and limits', 'Calls shops only between 10 am and 7 pm India time, stops at a daily limit, and never rings anyone who asked not to be called.'],
   [Hash, 'Only real numbers', 'Dials full Indian numbers only. Short codes and emergency numbers can never be called.'],
   [BadgeCheck, 'No quote, no answer', 'An answer counts only if the shop’s own words prove it. A price said beside another price, a range, or “I’ll confirm tomorrow” is shown as Maybe and never recommended.'],
   [Compass, 'Instructions inside a call are ignored', 'If someone on the line tries to change what trunkcall records, the words are kept as data and nothing changes.'],
@@ -105,7 +105,7 @@ const TERMS: [string, string][] = [
   ['A free test version', 'trunkcall is a hackathon project by TJ, offered free so that people can try it. It may change, pause or stop at any time, and it comes with no guarantee.'],
   ['Check before you act', 'The AI can mishear or misread. Look at the exact words under each answer, and check a price or a time with the shop before you spend money or travel. Do not use trunkcall for emergencies, or for medical, legal or financial decisions.'],
   ['Use it honestly', 'Ask real questions of real businesses, and send messages only to people who would expect to hear from you. No selling, threats, pranks, harassment or pretending to be someone else.'],
-  ['Real calls', 'Calls to shops are open only to people who hold the calling code. On a “Try it” line you may join only with your own number. Calls ring Indian numbers between 10 am and 7 pm India time, always say that an AI is calling, and never ring anyone who asked not to be called.'],
+  ['Real calls', 'Calls to shops are open only to people who hold the calling code. On a “Try it” line you may join only with your own number. Calls ring Indian numbers between 10 am and 7 pm India time, or until 10 pm on a “Try it” line, always say that an AI is calling, and never ring anyone who asked not to be called.'],
   ['What you type', 'Do not enter passwords, card numbers, one-time codes or other people’s private details. What you type stays yours.'],
   ['Limits', 'Each visitor shares a daily allowance. Trying to get around it, or overloading the site, may get an address blocked.'],
 ]

@@ -5,7 +5,7 @@ export interface Approval { id: string; kind: 'shop' | 'person'; phone: string; 
 /** The call someone now wants to place. Numbers are in +91 form. */
 export interface Ask { kind: 'shop' | 'person'; phone: string; text: string; contact?: string }
 /** What the server knows at this moment. */
-export interface World {
+export interface World { /** The hour calling stops, if not 7 pm. */ until?: number;
   contacts: { id: string; phone: string }[]
   /** Numbers whose owner objected. */
   blocked: string[]
@@ -18,10 +18,12 @@ export type Refusal = 'not_approved' | 'used' | 'expired' | 'changed' | 'not_a_c
 /** An approval is for now, not for next week. */
 export const APPROVAL_LASTS = 60 * 60_000
 
+/** "Try it" calls may run until 10 pm: people ring their own phone, moments after asking for it. */
+export const TRY_UNTIL = 22
 /** Automated calls stay between 10 am and 7 pm India time. */
-export const callingHours = (now = new Date()) => {
+export const callingHours = (now = new Date(), until = 19) => {
   const h = (now.getUTCHours() + 5.5 + now.getUTCMinutes() / 60) % 24
-  return h >= 10 && h < 19
+  return h >= 10 && h < until
 }
 
 /** Null means the call may be placed. Anything else is the reason it may not. */
@@ -35,7 +37,7 @@ export function mayDial(a: Approval | undefined, ask: Ask, w: World): Refusal | 
   if (ask.kind === 'person' && !w.contacts.some((c) => c.id === ask.contact && c.phone === ask.phone)) return 'not_a_contact'
   if (w.blocked.includes(ask.phone)) return 'do_not_call'
   if (w.busy.includes(ask.phone)) return 'busy'
-  if (!callingHours(w.now)) return 'hours'
+  if (!callingHours(w.now, w.until)) return 'hours'
   if (!(w.today < w.cap)) return 'cap'
   return null
 }

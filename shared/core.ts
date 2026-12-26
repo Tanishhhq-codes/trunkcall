@@ -2,7 +2,7 @@
 import type { Contact, Message } from './person.ts'
 import { money, namesMoney, otherMoney } from './money.ts'
 import { rank } from './rank.ts'
-export { callingHours } from './rules.ts'
+export { callingHours, TRY_UNTIL } from './rules.ts'
 export type Kind = 'money' | 'time' | 'yesno' | 'text'
 export type Lang = 'hinglish' | 'en'
 /** One thing to find out. `hi` and `en` are how trunkcall says it out loud. */

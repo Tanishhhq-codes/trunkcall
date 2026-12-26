@@ -8,7 +8,8 @@ vi.mock('node:fs', () => ({
 }))
 vi.mock('node:fs/promises', () => ({ appendFile: async () => {}, mkdir: async () => {}, writeFile: async () => {}, readFile: async () => { throw new Error('none') } }))
 const { join, leave, look, open, ring, sendCode, tryMode } = await import('../server/party.ts')
-const { asJob, personName, shopName } = await import('../shared/party.ts')
+const { approve, placeCall } = await import('../server/calls.ts')
+const { asJob, FIRST, personName, shopName } = await import('../shared/party.ts')
 const { recommend } = await import('../shared/core.ts')
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
@@ -120,6 +121,18 @@ describe('ringing', () => {
     for (let i = 0; i < 4; i++) await expect(ring(s)).rejects.toThrow(/10 am/)
     vi.setSystemTime(new Date('2026-12-23T06:00:00Z'))
     await ring(s)
+    expect(dialled).toHaveLength(1)
+  })
+  it('rings until 10 pm, while shop calls still stop at 7', async () => {
+    vi.setSystemTime(new Date('2026-12-23T16:20:00Z'))
+    const s = await sit(await line())
+    vi.setSystemTime(new Date('2026-12-23T16:30:00Z')) // 10 pm in India
+    await expect(ring(s)).rejects.toThrow(/10 pm/)
+    vi.setSystemTime(new Date('2026-12-23T16:29:00Z'))
+    const { id } = await approve({ phone: NUM(3), shop: 'Gupta Digital', what: 'SSD', questions: FIRST.questions, lang: 'en', name: 'TJ' })
+    await expect(placeCall(id)).rejects.toThrow(/7 pm/)
+    expect(dialled).toHaveLength(0)
+    await sit(s.room, 1).then(ring)
     expect(dialled).toHaveLength(1)
   })
   it('rings one number twice a day at most, on any line', async () => {

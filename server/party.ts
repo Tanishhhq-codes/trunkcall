@@ -3,7 +3,7 @@
  * What stands in for the code: each person proves the number is theirs, agrees to one call, and strict limits apply on top of every rule in calls.ts.
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { cleanPlan, dialable, onlyHeardBack, type Lang } from '../shared/core.ts'
+import { callingHours, cleanPlan, dialable, onlyHeardBack, TRY_UNTIL, type Lang } from '../shared/core.ts'
 import { FIRST, PARTY_LASTS, personName, SEATS, shopName, type Party, type Seat, type TryMode } from '../shared/party.ts'
 import { approve, blocked, callsReady, checkCall, placeCall } from './calls.ts'
 import { UserError } from './error.ts'
@@ -119,6 +119,7 @@ export async function ring(o: { room: unknown; seat: unknown; key: unknown }) {
   if (!['new', 'no_answer', 'failed'].includes(s.status)) throw new UserError('This call was already made.', 409)
   const phone = await get<string>(phoneKey(r.id, s.id))
   if (!phone) throw new UserError('You joined over an hour ago. Remove yourself and join again.', 403)
+  if (!callingHours(new Date(), TRY_UNTIL)) throw new UserError('trunkcall rings phones between 10 am and 10 pm India time.', 403)
   let line = -1
   for (let i = 0; i < SEATS && line < 0; i++) if (await claim(lineKey(i), mine, 1200)) line = i
   if (line < 0) throw new UserError('Every line is in use. Try again in a minute.', 429)
@@ -130,7 +131,7 @@ export async function ring(o: { room: unknown; seat: unknown; key: unknown }) {
     if (!(await addWithin(today, 1, tryCap()))) throw new UserError('Today’s free calls are used up. You can still practise in the browser.', 429)
     spent.push(today)
     const { id } = await approve({ phone, shop: s.shop, what: r.what, questions: r.questions, lang: r.lang, name: r.host })
-    const call = await placeCall(id)
+    const call = await placeCall(id, TRY_UNTIL)
     await set(seatKey(r.id, s.id), { ...s, status: 'calling', call, line, at: new Date().toISOString(), note: undefined, lines: [], answer: {} } satisfies Kept, PARTY_LASTS)
   } catch (e) {
     // After a silence from the phone service the call may still have gone out, so it stays counted.

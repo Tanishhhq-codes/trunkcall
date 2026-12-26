@@ -99,7 +99,7 @@ async function api(base: string, path: string, init: RequestInit = {}) {
 }
 
 /** Places the approved call. What is said comes from the saved approval, so nothing sent along with this request can change it. */
-export async function placeCall(approval: string): Promise<string> {
+export async function placeCall(approval: string, until?: number): Promise<string> {
   const a = /^[\w-]{36}$/.test(approval) ? await get<Saved>(`approval:${approval}`) : undefined
   if (!a) return refuse('not_approved')
   const { draft, phone } = a
@@ -107,7 +107,7 @@ export async function placeCall(approval: string): Promise<string> {
   await settle(phone)
   const opening = script(draft)[0]!
   const why = mayDial({ ...a, used: !!(await get(`used:${a.id}`)) }, words(a), {
-    contacts: draft.kind === 'person' ? await contacts() : [], blocked: (await get(blockedKey(phone))) ? [phone] : [], busy: (await get(busyKey(phone))) ? [phone] : [], today: await placedToday(), cap: callCap(), now: new Date(),
+    contacts: draft.kind === 'person' ? await contacts() : [], blocked: (await get(blockedKey(phone))) ? [phone] : [], busy: (await get(busyKey(phone))) ? [phone] : [], today: await placedToday(), cap: callCap(), now: new Date(), until,
   })
   if (why) return refuse(why)
   // Only our own fixed Hindi wording may replace it, never the AI's: the opening must say it is an AI, and for whom.

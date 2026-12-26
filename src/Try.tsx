@@ -9,7 +9,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useMemo, useEffect, useState } from 'react'
 import { encode } from 'uqr'
-import { callingHours, openingLine, recommend, type Lang } from '../shared/core.ts'
+import { callingHours, openingLine, recommend, TRY_UNTIL, type Lang } from '../shared/core.ts'
 import { asJob, FIRST, SEATS, type Party, type Seat, type SeatStatus } from '../shared/party.ts'
 import { useHealth } from './health.ts'
 import { Slip } from './Slip.tsx'
@@ -49,7 +49,8 @@ function useAct() {
   return { busy, error, act }
 }
 const Wrong = ({ text }: { text: string }) => (text ? <Banner role="alert" status="error" title={text} /> : null)
-const HOURS = 'trunkcall rings phones between 10 am and 7 pm India time.'
+const HOURS = 'trunkcall rings phones between 10 am and 10 pm India time.'
+const openNow = () => callingHours(new Date(), TRY_UNTIL)
 
 export function TryStart() {
   const { settings } = useData()
@@ -76,7 +77,7 @@ export function TryStart() {
             <Button size="lg" variant="primary" label="Open a line" isLoading={busy} isDisabled={!settings.name.trim()} onClick={start} />
             <Button size="lg" variant="ghost" label="Practise in the browser" onClick={() => practise(FIRST)} />
           </HStack>
-          {!callingHours() && <Text color="secondary">{`${HOURS} You can open a line now and ring later today or tomorrow.`}</Text>}
+          {!openNow() && <Text color="secondary">{`${HOURS} You can open a line now, then join and ring once calling starts.`}</Text>}
         </VStack>
       )}
     </Page>
@@ -119,7 +120,7 @@ function Join({ p, codes, joined }: { p: Party; codes: boolean; joined: (m: Mine
 function MyCall({ p, me, mine, refresh, left }: { p: Party; me: Seat; mine: Mine; refresh: () => void; left: () => void }) {
   const { busy, error, act } = useAct()
   const again = me.status === 'no_answer' || me.status === 'failed'
-  const open = callingHours()
+  const open = openNow()
   const TEXT: Partial<Record<SeatStatus, [string, string]>> = {
     new: ['Keep your phone in your hand', `Answer as ${me.shop}. Say a price, haggle, change your mind. Try to confuse it.`],
     calling: ['Your phone is ringing', 'Pick up and play the shopkeeper. What you said appears here about a minute after you hang up.'],
