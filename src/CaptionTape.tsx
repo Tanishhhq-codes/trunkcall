@@ -1,4 +1,6 @@
 /** Live captions on a strip of paper that feeds past as the words are said, like the tape from a telegraph. With reduced motion the line is simply shown. */
+import { VStack } from '@astryxdesign/core/Stack'
+import { Text } from '@astryxdesign/core/Text'
 import { animate, motion, useMotionValue, useReducedMotion } from 'motion/react'
 import { useLayoutEffect, useRef } from 'react'
 import { CUES } from './hear-cues.ts'
@@ -23,7 +25,9 @@ export function CaptionTape({ s, at, note }: { s: Scenario; at: number; note?: s
     return () => run.stop()
   }, [now, heard, s, note, still])
   const turn = all.filter((p) => p.turn === all[now]!.turn).map((p) => p.caption).join(' ')
+  const english = all.filter((p) => p.turn === all[now]!.turn).map((p) => p.english).join(' ')
   return (
+    <>
     <div className={`tc-tape ${still ? 'is-still' : ''}`} ref={root}>
       {note !== undefined ? <p className="tc-tape-note">{note}</p> : (
         <>
@@ -45,5 +49,7 @@ export function CaptionTape({ s, at, note }: { s: Scenario; at: number; note?: s
         </>
       )}
     </div>
+    {note === undefined && <VStack className="mx-auto w-full max-w-7xl px-5 pt-4 sm:px-8"><Text as="p" color="secondary">{`In English: ${english}`}</Text></VStack>}
+    </>
   )
 }

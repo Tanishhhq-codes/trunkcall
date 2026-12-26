@@ -1,8 +1,8 @@
 /** The recorded sample calls at the top of the home page. Shops, prices and answers are all made up. */
 import type { Kind, Question } from '../shared/core.ts'
 
-/** A phrase: what the caption shows, and how Bulbul is told to say it. Each is recorded on its own, so its start and end are exact. */
-export type Part = [caption: string, spoken: string]
+/** A phrase: what the caption shows, how Bulbul is told to say it, and what it means in English. Each is recorded on its own, so its start and end are exact. */
+export type Part = [caption: string, spoken: string, english: string]
 export interface Turn { who: 'rova' | 'shop'; parts: Part[] }
 /** `quote` must end a shop's phrase: that is the moment the answer is stamped. */
 export interface Answer { id: string; value: string; quote: string }
@@ -12,23 +12,23 @@ const q = (id: string, label: string, kind: Kind, hi: string, en: string): Quest
 const rova = (...parts: Part[]): Turn => ({ who: 'rova', parts })
 const shop = (...parts: Part[]): Turn => ({ who: 'shop', parts })
 const hello = (about: string, spokenAbout: string, ask: Part): Turn => rova(
-  ['Namaste, main Trunk Call app se ek AI assistant bol raha hoon, ek customer ki taraf se.', 'नमस्ते, मैं Trunk Call app से एक AI assistant बोल रहा हूँ, एक customer की तरफ़ से।'],
-  [`${about} ke baare mein poochna tha.`, `${spokenAbout} के बारे में पूछना था।`],
+  ['Namaste, main Trunk Call app se ek AI assistant bol raha hoon, ek customer ki taraf se.', 'नमस्ते, मैं Trunk Call app से एक AI assistant बोल रहा हूँ, एक customer की तरफ़ से।', "Hello, I am an AI assistant from the Trunk Call app, calling for a customer."],
+  [`${about} ke baare mein poochna tha.`, `${spokenAbout} के बारे में पूछना था।`, `I wanted to ask about ${about}.`],
   ask,
 )
-const bye = rova(['Dhanyavaad, main unhe bata dunga. Abhi kuch book nahi hua hai.', 'धन्यवाद, मैं उन्हें बता दूँगा। अभी कुछ book नहीं हुआ है।'])
+const bye = rova(['Dhanyavaad, main unhe bata dunga. Abhi kuch book nahi hua hai.', 'धन्यवाद, मैं उन्हें बता दूँगा। अभी कुछ book नहीं हुआ है।', "Thank you, I will let them know. Nothing is booked yet."])
 
 export const SCENARIOS: Scenario[] = [
   {
     id: 'ssd', label: 'SSD', what: '1TB SSD', place: '', shop: 'Sample Computers', voice: 'amit_hi_conversational',
     questions: [q('stock', 'In stock', 'yesno', '1TB SSD stock mein hai kya', 'whether a 1TB SSD is in stock'), q('price', 'Price', 'money', 'final price kitna hoga', 'what the final price is'), q('warranty', 'Warranty', 'time', 'warranty kitni milegi', 'how long the warranty is')],
     turns: [
-      hello('1TB SSD', '1TB SSD', ['Stock mein hai kya?', 'Stock में है क्या?']),
-      shop(['Haan ji, stock mein hai.', 'हाँ जी, stock में है।']),
-      rova(['Achha ji. Final price kitna hoga?', 'अच्छा जी। Final price कितना होगा?']),
-      shop(['Paanch hazaar aath sau final.', 'पाँच हज़ार आठ सौ final।'], ['GST mila ke.', 'GST मिला के।']),
-      rova(['Theek hai. Aur warranty kitni milegi?', 'ठीक है। और warranty कितनी मिलेगी?']),
-      shop(['Paanch saal ki warranty hai.', 'पाँच साल की warranty है।']),
+      hello('1TB SSD', '1TB SSD', ['Stock mein hai kya?', 'Stock में है क्या?', "Is it in stock?"]),
+      shop(['Haan ji, stock mein hai.', 'हाँ जी, stock में है।', "Yes, it is in stock."]),
+      rova(['Achha ji. Final price kitna hoga?', 'अच्छा जी। Final price कितना होगा?', "I see. What would the final price be?"]),
+      shop(['Paanch hazaar aath sau final.', 'पाँच हज़ार आठ सौ final।', "Five thousand eight hundred, final."], ['GST mila ke.', 'GST मिला के।', "Tax included."]),
+      rova(['Theek hai. Aur warranty kitni milegi?', 'ठीक है। और warranty कितनी मिलेगी?', "All right. And how long is the warranty?"]),
+      shop(['Paanch saal ki warranty hai.', 'पाँच साल की warranty है।', "It has a five-year warranty."]),
       bye,
     ],
     answers: [{ id: 'stock', value: 'Yes', quote: 'stock mein hai' }, { id: 'price', value: '₹5,800', quote: 'Paanch hazaar aath sau final' }, { id: 'warranty', value: '5 years', quote: 'Paanch saal ki warranty hai' }],
@@ -37,10 +37,10 @@ export const SCENARIOS: Scenario[] = [
     id: 'bike', label: 'Bike service', what: 'Bike servicing', place: '', shop: 'Sample Motors', voice: 'tarun_hi_conversational',
     questions: [q('price', 'Price', 'money', 'servicing ka total kitna lagega', 'what the servicing costs in total'), q('time', 'Time', 'time', 'kitna time lagega', 'how long it takes'), q('pickup', 'Pickup', 'yesno', 'pickup service hai kya', 'whether you pick the bike up')],
     turns: [
-      hello('Bike servicing', 'Bike servicing', ['Servicing ka total kitna lagega?', 'Servicing का total कितना लगेगा?']),
-      shop(['Haan ji, full servicing barah sau rupaye.', 'हाँ जी, full servicing बारह सौ रुपये।'], ['Oil alag nahi lagega.', 'Oil अलग नहीं लगेगा।']),
-      rova(['Theek hai. Isme kitna time lagega, aur pickup service hai kya?', 'ठीक है। इसमें कितना time लगेगा, और pickup service है क्या?']),
-      shop(['Teen ghante mein ho jayega.', 'तीन घंटे में हो जाएगा।'], ['Haan, pickup kar lenge.', 'हाँ, pickup कर लेंगे।']),
+      hello('Bike servicing', 'Bike servicing', ['Servicing ka total kitna lagega?', 'Servicing का total कितना लगेगा?', "What does the servicing cost in total?"]),
+      shop(['Haan ji, full servicing barah sau rupaye.', 'हाँ जी, full servicing बारह सौ रुपये।', "Yes, full servicing is twelve hundred rupees."], ['Oil alag nahi lagega.', 'Oil अलग नहीं लगेगा।', "Oil is not extra."]),
+      rova(['Theek hai. Isme kitna time lagega, aur pickup service hai kya?', 'ठीक है। इसमें कितना time लगेगा, और pickup service है क्या?', "All right. How long will it take, and do you pick the bike up?"]),
+      shop(['Teen ghante mein ho jayega.', 'तीन घंटे में हो जाएगा।', "It will be done in three hours."], ['Haan, pickup kar lenge.', 'हाँ, pickup कर लेंगे।', "Yes, we will pick it up."]),
       bye,
     ],
     answers: [{ id: 'price', value: '₹1,200', quote: 'barah sau rupaye' }, { id: 'time', value: '3 hours', quote: 'Teen ghante mein ho jayega' }, { id: 'pickup', value: 'Yes', quote: 'Haan, pickup kar lenge' }],
@@ -49,12 +49,12 @@ export const SCENARIOS: Scenario[] = [
     id: 'dentist', label: 'Dentist', what: 'Dentist appointment', place: '', shop: 'Sample Dental Clinic', voice: 'tarun_hi_conversational',
     questions: [q('fee', 'Fee', 'money', 'consultation fee kitni hai', 'what the consultation fee is'), q('slot', 'Time', 'time', 'kal kis time appointment mil sakta hai', 'what time is free tomorrow'), q('walkin', 'Walk-in', 'yesno', 'bina appointment ke aa sakte hain kya', 'whether someone can walk in')],
     turns: [
-      hello('Dentist appointment', 'Dentist appointment', ['Consultation fee kitni hai?', 'Consultation fee कितनी है?']),
-      shop(['Consultation fee paanch sau rupaye hai.', 'Consultation fee पाँच सौ रुपये है।']),
-      rova(['Ji. Kal kis time appointment mil sakta hai?', 'जी। कल किस time appointment मिल सकता है?']),
-      shop(['Kal shaam ko paanch baje aa jaiye.', 'कल शाम को पाँच बजे आ जाइए।']),
-      rova(['Achha. Bina appointment ke aa sakte hain kya?', 'अच्छा। बिना appointment के आ सकते हैं क्या?']),
-      shop(['Nahi, appointment lena padega.', 'नहीं, appointment लेना पड़ेगा।']),
+      hello('Dentist appointment', 'Dentist appointment', ['Consultation fee kitni hai?', 'Consultation fee कितनी है?', "How much is the consultation fee?"]),
+      shop(['Consultation fee paanch sau rupaye hai.', 'Consultation fee पाँच सौ रुपये है।', "The consultation fee is five hundred rupees."]),
+      rova(['Ji. Kal kis time appointment mil sakta hai?', 'जी। कल किस time appointment मिल सकता है?', "All right. What time is free tomorrow?"]),
+      shop(['Kal shaam ko paanch baje aa jaiye.', 'कल शाम को पाँच बजे आ जाइए।', "Come tomorrow at five in the evening."]),
+      rova(['Achha. Bina appointment ke aa sakte hain kya?', 'अच्छा। बिना appointment के आ सकते हैं क्या?', "I see. Can someone come without an appointment?"]),
+      shop(['Nahi, appointment lena padega.', 'नहीं, appointment लेना पड़ेगा।', "No, an appointment is needed."]),
       bye,
     ],
     answers: [{ id: 'fee', value: '₹500', quote: 'paanch sau rupaye hai' }, { id: 'slot', value: 'Tomorrow, 5 pm', quote: 'Kal shaam ko paanch baje' }, { id: 'walkin', value: 'No', quote: 'Nahi, appointment lena padega' }],
@@ -62,7 +62,7 @@ export const SCENARIOS: Scenario[] = [
 ]
 
 /** Every phrase of a call in order, with the turn it belongs to. */
-export const phrases = (s: Scenario) => s.turns.flatMap((t, turn) => t.parts.map((p) => ({ turn, who: t.who, caption: p[0], spoken: p[1] })))
+export const phrases = (s: Scenario) => s.turns.flatMap((t, turn) => t.parts.map((p) => ({ turn, who: t.who, caption: p[0], spoken: p[1], english: p[2] })))
 /** The shop's phrase that holds an answer's words. */
 export const proof = (s: Scenario, a: Answer) => phrases(s).findIndex((p) => p.who === 'shop' && p.caption.toLowerCase().includes(a.quote.toLowerCase()))
 

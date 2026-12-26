@@ -47,14 +47,20 @@ async function timed(path: string, ms: number) {
   if (process.env.VERCEL) return console.log(`timing ${line}`)
   await mkdir('.cache', { recursive: true }).then(() => appendFile('.cache/timings.jsonl', `${line}\n`)).catch(() => {})
 }
-async function call(path: string, init: RequestInit): Promise<any> {
+async function call(path: string, init: RequestInit, tries = 0): Promise<any> {
   const key = process.env.SARVAM_API_KEY
   if (!key) throw new UserError('No Sarvam key is set. Type the details in, or try the sample.', 503)
   const began = performance.now()
   const res = await fetch('https://api.sarvam.ai' + path, { ...init, headers: { 'api-subscription-key': key, ...init.headers }, signal: AbortSignal.timeout(60_000) })
+  // Sarvam limits requests a minute. Wait a little and ask again, rather than fail someone in the middle of a call.
+  if (res.status === 429 && tries < 2) {
+    await new Promise((r) => setTimeout(r, [1500, 4000][tries]))
+    return call(path, init, tries + 1)
+  }
   if (!res.ok) {
     console.error(`Sarvam ${path} -> ${res.status}: ${(await res.text()).slice(0, 300)}`)
     if (res.status === 402) throw new UserError('The Sarvam credit has run out.', 503)
+    if (res.status === 429) throw new UserError('Many people are using the AI right now. Wait a minute and try again.', 503)
     throw new UserError('The AI service could not finish that. Please try again.', 502)
   }
   const out = await res.json()

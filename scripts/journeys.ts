@@ -66,7 +66,7 @@ const abroad = async (w: number, h: number, name: string) => {
     ok('dollars are sent and shown', await has(/up to \$120/) && sent.find((x) => x.path === 'plan')?.body.currency === 'USD')
     ok('distances are in miles', await has(/1 mi/))
     ok('the opening is in English and asks which business it is', await has(/calling for Asha\. Am I speaking with Fix It Brooklyn\?/))
-    ok('no foreign number can be approved', await p.getByRole('button', { name: /^Approve/ }).isDisabled())
+    ok('no foreign number can be approved', !(await p.getByRole('button', { name: /^Approve/ }).count()))
     await fit('1-approve')
     await p.getByRole('button', { name: /^Practise with/ }).click()
     const said = p.getByLabel('What the shop said')

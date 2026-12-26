@@ -41,8 +41,8 @@ const NEXT: [LucideIcon, string, string][] = [
   [MessagesSquare, 'Open-ended conversations', 'Longer calls with no fixed list of questions, such as explaining a problem to a landlord. Today every call has set questions or one set message.'],
 ]
 
-const Steps = ({ items, numbered }: { items: [LucideIcon, string, string][]; numbered?: boolean }) => (
-  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+const Steps = ({ items, numbered, pairs }: { items: [LucideIcon, string, string][]; numbered?: boolean; pairs?: boolean }) => (
+  <div className={`grid gap-4 sm:grid-cols-2 ${pairs ? '' : 'lg:grid-cols-3'}`}>
     {items.map(([icon, title, body], i) => (
       <VStack key={title} gap={3} className="rounded-3xl border border-[var(--color-border)] p-6">
         <HStack gap={3} vAlign="center"><Icon icon={icon} color="accent" />{numbered && <Text color="secondary" hasTabularNumbers>0{i + 1}</Text>}</HStack>
@@ -68,7 +68,7 @@ export function HowItWorks() {
       <VStack gap={4} id="roadmap" className="scroll-mt-24 pt-8">
         <Heading level={2} type="display-3">Roadmap</Heading>
         <Text as="p" color="secondary">Not built yet. Nothing on this site pretends to do these.</Text>
-        <Steps items={NEXT} />
+        <Steps items={NEXT} pairs />
       </VStack>
       <VStack gap={4} id="faq" className="scroll-mt-24 pt-8">
         <Heading level={2} type="display-3">Questions</Heading>
@@ -88,7 +88,7 @@ const KEPT: [LucideIcon, string, string][] = [
 export function Privacy() {
   return (
     <Page title="Privacy" sub="What trunkcall keeps, what it sends, and how to delete it." width={880}>
-      <Steps items={KEPT} />
+      <Steps items={KEPT} pairs />
       <VStack gap={3}>
         <Heading level={2}>What the server keeps</Heading>
         <Text as="p" color="secondary" textWrap="pretty">For everyone: a scrambled form of your internet address, for up to two days, so that limits are fair. The server has no accounts, adverts or tracking.</Text>
