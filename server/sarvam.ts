@@ -12,7 +12,9 @@ export class UserError extends Error {
   }
 }
 
-const LEDGER = '.cache/spend.json'
+/** Vercel's disk is read-only apart from /tmp, which each running copy keeps for itself, so there the daily limits are per copy. */
+export const STORE = process.env.VERCEL ? '/tmp/trunkcall' : '.cache'
+const LEDGER = `${STORE}/spend.json`
 export const cap = () => Number(process.env.DAILY_BUDGET_INR ?? 8)
 
 export async function spent(): Promise<{ day: string; today: number; total: number }> {
@@ -27,7 +29,7 @@ function charge(inr: number) {
   const next = queue.then(async () => {
     const s = await spent()
     if (s.today + inr > cap()) throw new UserError("Today's credit limit is used up. Type the details in, or try the sample.", 429)
-    await mkdir('.cache', { recursive: true })
+    await mkdir(STORE, { recursive: true })
     await writeFile(LEDGER, JSON.stringify({ day: s.day, today: s.today + inr, total: s.total + inr }))
   })
   queue = next.catch(() => {})

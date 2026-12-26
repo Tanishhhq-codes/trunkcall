@@ -127,7 +127,8 @@ app.post('/api/speak', async (req, res) => {
 })
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }))
-if (prod) {
+// On Vercel the pages are plain files, prepared by scripts/vercel.ts.
+if (prod && !process.env.VERCEL) {
   // Links for search engines and share previews need the full address. PUBLIC_URL wins; otherwise the address you came in on.
   const site = (req: Request) => (process.env.PUBLIC_URL?.trim() || `${req.get('x-forwarded-proto')?.split(',')[0] === 'https' ? 'https' : req.protocol}://${/^[\w.:-]+$/.test(req.get('host') ?? '') ? req.get('host') : 'localhost'}`).replace(/\/+$/, '')
   const page = readFileSync('dist/index.html', 'utf8')
@@ -144,5 +145,6 @@ app.use((err: Error & { status?: number; type?: string }, _req: Request, res: Re
   res.status(err.status ?? 500).json({ error: err.status ? err.message : 'Something went wrong. Please try again.' })
 })
 
+export default app
 const port = Number(process.env.PORT ?? 8790)
-app.listen(port, () => console.log(`trunkcall ${prod ? 'live' : 'API'} on http://localhost:${port}`))
+if (!process.env.VERCEL) app.listen(port, () => console.log(`trunkcall ${prod ? 'live' : 'API'} on http://localhost:${port}`))

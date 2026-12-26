@@ -81,8 +81,16 @@ async function tomtom(what: string, near: string | [number, number], km: number)
   }
 }
 
+/** Google charges past its free searches. After GOOGLE_PER_DAY of them the free maps take over until tomorrow. */
+const used = { day: '', n: 0 }
+function mayGoogle() {
+  const day = new Date().toISOString().slice(0, 10)
+  if (used.day !== day) Object.assign(used, { day, n: 0 })
+  return used.n++ < Number(process.env.GOOGLE_PER_DAY ?? 200)
+}
+
 export async function findPlaces(what: string, near: string | [number, number], km: number): Promise<Places> {
-  if (process.env.GOOGLE_MAPS_API_KEY) return google(what, near, km)
+  if (process.env.GOOGLE_MAPS_API_KEY && mayGoogle()) return google(what, near, km)
   if (process.env.TOMTOM_API_KEY) return tomtom(what, near, km)
   let centre: [number, number], around = 'your location'
   if (typeof near === 'string') {

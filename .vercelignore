@@ -1,0 +1,9 @@
+.env
+.env.*
+.cache
+.claude
+node_modules
+dist
+video
+shots
+tests

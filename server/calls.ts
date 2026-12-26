@@ -2,7 +2,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { callingHours, dialable, openingLine, type Lang, type Line, type Question } from '../shared/core.ts'
-import { spoken, UserError } from './sarvam.ts'
+import { spoken, STORE, UserError } from './sarvam.ts'
 
 export const NEED = ['SARVAM_AGENT_KEY', 'SARVAM_ORG_ID', 'SARVAM_WORKSPACE_ID', 'SARVAM_APP_ID', 'SARVAM_APP_VERSION', 'SARVAM_CONNECTION_ID', 'SARVAM_AGENT_PHONE', 'CALL_CODE'] as const
 const env = (k: (typeof NEED)[number]) => process.env[k]?.trim() ?? ''
@@ -16,7 +16,7 @@ export function guard(code: unknown) {
   if (a.length !== b.length || !timingSafeEqual(a, b)) throw new UserError('Enter the correct calling code in Settings.', 403)
 }
 
-const FILE = '.cache/calls.json'
+const FILE = `${STORE}/calls.json`
 const day = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10)
 export function placedToday(): number {
   try {
@@ -51,7 +51,7 @@ export async function placeCall(o: { phone: string; what: string; questions: Que
   const count = placedToday()
   if (count >= callCap()) throw new UserError(`Today's limit of ${callCap()} calls is used up.`, 429)
   // Counted before dialling, so a crash can never allow extra calls.
-  mkdirSync('.cache', { recursive: true })
+  mkdirSync(STORE, { recursive: true })
   writeFileSync(FILE, JSON.stringify({ day: day(), count: count + 1 }))
   const { attempt_id } = await api('outbounds', `v1/orgs/${env('SARVAM_ORG_ID')}/workspaces/${env('SARVAM_WORKSPACE_ID')}/outbounds`, {
     method: 'POST',
