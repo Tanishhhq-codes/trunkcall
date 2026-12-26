@@ -52,7 +52,20 @@ For real phone calls, follow [AGENT_PROMPT.md](AGENT_PROMPT.md).
 To host it: `npx vercel deploy --prod`. Vercel runs several copies of the server, so add an Upstash Redis database for limits that hold across them, and do not turn on real calls there without it.
 
 ## Measured
-@@MEASURED@@
+One run on 26 Dec 2026 on 106 written Hindi, Hinglish and English replies that were not used to tune the rules (they were written separately, not blind). These are typed text, so speech recognition is not included.
+
+| | Read correctly | 95% interval |
+|---|---|---|
+| All replies | 63 of 106 (59.4%) | 49.9% to 68.3% |
+| Shop replies | 50 of 78 (64.1%) | 53.0% to 73.9% |
+| Personal message replies | 13 of 28 (46.4%) | 29.5% to 64.2% |
+| Hinglish | 24 of 40 (60.0%) | 44.6% to 73.7% |
+| Hindi | 21 of 33 (63.6%) | 46.6% to 77.8% |
+| English | 18 of 33 (54.5%) | 38.0% to 70.2% |
+
+- **False confirmations: 1 of 79 (1.3%, interval 0.2% to 6.8%).** A Hindi "I cannot promise delivery" was marked as a confirmed no.
+- Most misses are a correct value shown as "Maybe": the rules prefer doubt to a wrong confirmation.
+- Time per phone turn is not measured yet.
 
 ## Not proven yet
 - No shop has been called. Real calls have only gone to the developer's own phone.

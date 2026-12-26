@@ -36,7 +36,8 @@ Anyone can try it without signing up, from any country: https://trunkcall-ten.ve
 | Voice Agents | Places the real calls (tested on the developer's own phone, two calls so far) |
 
 ## Measured
-@@MEASURED@@
+- Reading 106 Hindi, Hinglish and English replies not used for tuning (26 Dec 2026, typed text): 63 fully correct, 59.4% (95% interval 49.9% to 68.3%).
+- False confirmations: 1 of 79, 1.3% (0.2% to 6.8%). Most misses were correct answers left as "Maybe".
 - 46 of 48 shops in four test searches came back with a phone number (23 Dec 2026).
 - Automated tests on the rules: `npm test`.
 
