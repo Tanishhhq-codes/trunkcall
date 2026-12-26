@@ -11,7 +11,7 @@ export const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''
 const home = currencyFor(zone)
 const EMPTY: Data = {
   jobs: [], tasks: [], memories: [], log: [], contacts: [], messages: [],
-  settings: { mode: 'dark', name: '', lang: home === 'INR' ? 'hinglish' : 'en', currency: home, voice: 'sarvam', speaker: 'kabir', place: '', keepTranscripts: true, notify: false, code: '' },
+  settings: { mode: 'dark', name: '', lang: home === 'INR' ? 'hinglish' : 'en', currency: home, voice: 'sarvam', speaker: 'simran', place: '', keepTranscripts: true, notify: false, code: '' },
 }
 export const id = () => Math.random().toString(36).slice(2, 10)
 export const ask = (qs: Omit<Question, 'id'>[]): Question[] => qs.map((q) => ({ ...q, id: id() }))
@@ -40,6 +40,9 @@ function load(): Data {
     // The robot-sounding device voice used to be the default. Move people to Bulbul once; a later choice is kept.
     if (d.settings?.voice === 'device' && !localStorage.getItem('trunkcall.voice4')) d.settings.voice = 'sarvam'
     localStorage.setItem('trunkcall.voice4', '1')
+    // Simran became the usual voice. Kabir was only ever the default, so move people once; a later choice is kept.
+    if (d.settings?.speaker === 'kabir' && !localStorage.getItem('trunkcall.simran')) d.settings.speaker = 'simran'
+    localStorage.setItem('trunkcall.simran', '1')
     return { ...EMPTY, ...d, settings: { ...EMPTY.settings, ...d.settings } }
   } catch {
     return EMPTY
