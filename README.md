@@ -1,6 +1,6 @@
 # trunkcall: place one call, we’ll make the rest
 
-Say what you need. trunkcall ("Trunk Call" when spoken) is the AI that makes your phone calls for you, anywhere in India, and brings back what each place said.
+Say what you need. trunkcall ("Trunk Call" when spoken) is the AI that makes your phone calls for you, and brings back what each place said.
 
 Built for how people in India actually talk on the phone, and every answer shows their own words.
 
@@ -23,7 +23,7 @@ The switchboard further down plays a second sample call with made-up shops, with
 - If a shop asks something you never said ("kitne piece?"), trunkcall says it will check with you. In practice calls fixed code writes that reply, not the AI. The same goes for small talk ("robot ho kya?", "ek minute", "order kar doon?"), which is instant and uses no AI credit. In real calls the Sarvam agent is instructed to do the same.
 - A phone line can turn "paanch sau" into 1300, and the transcript cannot show it. So on real calls the agent says every price and time back ("paanch sau rupaye, sahi hai?"), and code marks it Maybe unless the other person agreed.
 - trunkcall never buys, books or pays.
-- Real calls need the owner's code, stay between 9 am and 8 pm, dial only full Indian numbers and stop at a daily limit. A call is never repeated on its own.
+- Real calls need the owner's code, stay between 10 am and 7 pm India time, dial only full Indian numbers and stop at a daily limit. A call is never repeated on its own.
 
 ## Sarvam products used
 - **Sarvam 105B** understands the request and reads each conversation.

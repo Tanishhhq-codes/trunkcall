@@ -12,7 +12,7 @@ interface Intent { id: string; hear: RegExp; then: Then; hi: Say[]; en: string[]
 const I = (id: string, then: Then, hear: RegExp, hi: Say[], en: string[]): Intent => ({ id, then, hear, hi, en })
 /** Most pressing first: a shop that wants no calls is never asked another question. */
 export const INTENTS: Intent[] = [
-  I('stop', 'end', / (call|phone|fon) (mat|na|nahi) (kar\p{L}*|lag\p{L}*)|(mat|na) (call|phone) kar|(do ?n t|do not|never) (call|phone)|stop calling|not interested|phone rakh|rakho phone|time (waste|kharab|barbad)|pareshan mat|tang mat|nahi batana|kuch nahi bata|bakwa+s|faltu|pagal|police|complaint|कॉल मत|फ़?ोन मत|फोन मत|फोन रख|फ़ोन रख|परेशान मत|नहीं बताना|बकवास|फालतू|फ़ालतू|टाइम (वेस्ट|खराब) /u,
+  I('stop', 'end', / (call|phone|fon) (mat|na|nahi) (kar\p{L}*|lag\p{L}*)|(mat|na) (call|phone) kar|(do ?n t|do not|never) (call|phone)|stop calling|not interested|(take|remove) (me|my number|this number) (off|from)|(call|phone|fon) (kar(na|wana|vana)|lagana)( \p{L}+)? band kar\p{L}*|(call|phone|fon|कॉल|फ़ोन|फोन) (करना|करवाना|लगाना) (बंद|मत)|phone rakh|rakho phone|time (waste|kharab|barbad)|pareshan mat|tang mat|nahi batana|kuch nahi bata|bakwa+s|faltu|pagal|police|complaint|कॉल मत|फ़?ोन मत|फोन मत|फोन रख|फ़ोन रख|परेशान मत|नहीं बताना|बकवास|फालतू|फ़ालतू|टाइम (वेस्ट|खराब) /u,
     [['Maaf kijiye ji, aapko pareshaan kiya. Main phone rakhta hoon.', 'माफ़ कीजिए जी, आपको परेशान किया। मैं phone रखता हूँ।']], ['I am sorry to have bothered you. I will hang up now.']),
   I('wrong', 'wrong', / (galat|wrong|rong) (number|nambar)|गलत नंबर|ग़लत नंबर|रॉन्ग नंबर /u, [], []),
   I('later', 'later', / (baad me(in)?|thodi der|phir se|dobara|kal|shaam|subah|ghant[ae]|minute|later|tomorrow|evening|बाद में|थोड़ी देर|कल|शाम|सुबह|घंटे|मिनट) (.* )?(call|phone|fon|baat|कॉल|फोन|फ़ोन|बात) (kar|lag|kij|kar\p{L}*|kij\p{L}*|lag\p{L}*|kare\p{L}*|कर\p{L}*|\p{L}+)|(call|phone) (me )?(back|later)|(abhi|main|bahut|thoda|i am|i m) (busy|bizi|byast)|abhi time nahi|gaadi chala|driving |अभी (बिज़ी|बिजी|व्यस्त|टाइम नहीं) /u, [], []),
@@ -53,6 +53,9 @@ const BACK: Say[] = [['Toh {q}?', 'तो {q}?'], ['Bas ye bata dijiye, {q}?', '
 const BACK_EN = ['Could you tell me {q}?', 'So, could you say {q}?', 'I just need to know {q}.']
 
 const norm = (s: string) => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
+/** Did they ask not to be called, or tell us to stop? Then the number is never dialled again. It leans towards yes: one call too few harms nobody. */
+export const objects = (lines: Line[]) => lines.some((l) => l.who === 'shop' && STOP.test(` ${norm(l.text)} `))
+const STOP = INTENTS.find((i) => i.id === 'stop')!.hear
 /** Words that can carry an answer. A line with one is the model's to read. */
 const HOLDS_ANSWER = / (stock|available|avail|warranty|guarantee|gst|rupaye|rupay|rupees|rs|price|rate|fees?|lagega|lagenge|padega|padenge|mil ?jayeg[ai]|mileg[ai]|ho ?jayeg[ai]|hota|khatam|free|pickup|delivery|baje|din|saal|mahin\p{L}*|months?|years?|days?|hours?|स्टॉक|वारंटी|रुपये|रुपए|लगेगा|पड़ेगा|मिलेगा|मिल जाएगा|हो जाएगा|खत्म|ख़त्म|बजे|दिन|साल|महीने) /u
 const FILLER = /^(haan|han|ha|ji|haan ji|ji haan|achha|accha|arre|are|bhai|bhaiya|sir|madam|ok|okay|theek hai|thik hai|yes|no problem|hmm|हाँ|हां|जी|अच्छा|भाई|अरे|ठीक है|हाँ जी|हां जी)$/u
@@ -61,6 +64,10 @@ const fill = (t: string, v: Record<string, string>) => t.replace(/\{(\w+)\}/g, (
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 /** The first wording not yet used on this call; when all are used, they come round again. */
 const fresh = <T,>(options: T[], used: (o: T) => boolean, turn: number) => options.find((o) => !used(o)) ?? options[turn % options.length]!
+
+const OPENING = /(^| )(Kya meri baat .+ se ho rahi hai|Am I speaking with .+)\?$/
+const THIS_IS = /^(haan|han|ha|ji|haan ji|ji haan|haan haan|yes|yeah|yep|yes it is|yes you are|yes speaking|speaking|this is|bilkul|sahi|haan sahi hai|(haan |ji |yes |haan ji )?(boliye|bolo|bataiye|batao|kahiye|go ahead|tell me|how can i help( you)?)|हाँ|हां|जी|हाँ जी|हां जी|जी हाँ|जी हां|बिल्कुल|(हाँ |हां |जी |हाँ जी |हां जी )?(बोलिए|बोलो|बताइए|बताओ|कहिए))$/u
+const NOT_THIS = /^(nahi|nahin|no|nope|no it is not|no you are not|नहीं|नहीं जी)$/u
 
 export interface Reply { line: string; more: boolean; lang: Lang; outcome: Found['outcome']; answer: Record<string, Fact>; intent: string }
 interface Call { what: string; questions: Question[]; name: string; answer: Record<string, Fact>; lang: Lang }
@@ -80,6 +87,14 @@ export function talk(j: Call, lines: Line[]): Reply | null {
   const unknown = INTENTS.find((i) => i.id === 'unknown')!.hear
   const given = lines.flatMap((l, i) => (l.who === 'shop' && unknown.test(` ${norm(l.text)} `) ? [lines.slice(0, i).findLast((x) => x.who === 'rova')?.text ?? ''] : []))
   const left = (qs: Question[]) => qs.find((q) => !given.some((g) => has(g, q)) && said.filter((s) => has(s, q)).length < 3)
+
+  // The opening asks only whether this is the right place. Yes brings the first question; no is a wrong number.
+  if (OPENING.test(last)) {
+    const all = norm(text).replace(/( (sir|madam|bhai|bhaiya|ji|जी|भाई))+$/u, '')
+    const first = left(open)
+    if (THIS_IS.test(all) && first) return { line: `${known === 'en' ? `Thank you. I am asking about ${j.what}.` : `Dhanyavaad. ${j.what} ke baare mein poochna tha.`} ${ask(first, known, said)}`, more: true, lang: known, outcome: 'answered', answer: j.answer, intent: 'right place' }
+    if (NOT_THIS.test(all)) return { line: closingLine(known, 'wrong_number'), more: false, lang: known, outcome: 'wrong_number', answer: j.answer, intent: 'wrong' }
+  }
 
   // "Haan ji" right after one yes/no question is the answer to it.
   const asked = open.filter((q) => has(last, q))
@@ -142,6 +157,8 @@ const split = (s: string) => s.split(/(?<=[.?!।])\s+/)
 const plain: Say[] = [...INTENTS.flatMap((i) => i.hi), ...NOD, ...SHAME, ALL_DONE,
   ['Namaste, main Trunk Call app se ek AI assistant bol raha hoon, {for} ki taraf se.', 'नमस्ते, मैं Trunk Call app से एक AI assistant बोल रहा हूँ, {for} की तरफ़ से।'],
   ['Kya meri baat {what} se ho rahi hai?', 'क्या मेरी बात {what} से हो रही है?'],
+  ['Namaste, main ek AI assistant hoon, {for} ki taraf se call kar raha hoon.', 'नमस्ते, मैं एक AI assistant हूँ, {for} की तरफ़ से call कर रहा हूँ।'],
+  ['Kya main unka ek message de sakta hoon?', 'क्या मैं उनका एक message दे सकता हूँ?'],
   ['{what} ke baare mein poochna tha.', '{what} के बारे में पूछना था।'],
   ['Ye main customer se pooch kar bataunga.', 'ये मैं customer से पूछ कर बताऊँगा।'],
   ['Ye bhi customer se hi poochna padega ji.', 'ये भी customer से ही पूछना पड़ेगा जी।'],

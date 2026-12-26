@@ -14,7 +14,7 @@ const shown = (j: Job): Shop[] => {
 
 /** The same answers as words, for apps that will not take a picture. */
 export function asText(j: Job) {
-  const lines = shown(j).map((s) => `${s.name}: ${j.questions.map((q) => { const f = s.answer[q.id]; return `${q.label} ${f ? `${f.by === 'unsure' ? 'maybe ' : ''}${show(f, q.kind)}` : 'not confirmed'}` }).join(', ')}`)
+  const lines = shown(j).map((s) => `${s.name}: ${j.questions.map((q) => { const f = s.answer[q.id]; return `${q.label} ${f ? `${f.by === 'unsure' ? 'maybe ' : ''}${show(f, q.kind, j.currency)}` : 'not confirmed'}` }).join(', ')}`)
   return [`${j.what}${j.place ? `, ${j.place}` : ''}${j.sample ? ' (sample, made-up shops)' : ''}`, ...lines, 'Asked by trunkcall, an AI assistant. Nothing is booked.'].join('\n')
 }
 
@@ -52,7 +52,7 @@ export async function drawSlip(j: Job): Promise<Blob> {
     let y = 300
     if (draw) write(j.what, left, y, `700 54px ${slip}`, INK)
     y += 48
-    if (draw) write([j.place, new Date(j.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }), j.sample && 'SAMPLE, made-up shops'].filter(Boolean).join('  '), left, y, `400 28px ${slip}`, FAINT)
+    if (draw) write([j.place, new Date(j.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), j.sample && 'SAMPLE, made-up shops'].filter(Boolean).join('  '), left, y, `400 28px ${slip}`, FAINT)
     y += 30
     shown(j).forEach((s, i) => {
       if (draw) rule(y)
@@ -66,7 +66,7 @@ export async function drawSlip(j: Job): Promise<Blob> {
         if (draw) {
           write(q.label, left, y, `400 32px ${slip}`, INK, 'left', 300)
           const edge = f && f.by !== 'you' ? right - 130 : right
-          write(f ? show(f, q.kind) : 'Not confirmed', edge, y, `700 34px ${slip}`, f ? INK : FAINT, 'right', edge - left - 320)
+          write(f ? show(f, q.kind, j.currency) : 'Not confirmed', edge, y, `700 34px ${slip}`, f ? INK : FAINT, 'right', edge - left - 320)
           if (f && f.by !== 'you') {
             const sure = f.by === 'shop'
             g.save()

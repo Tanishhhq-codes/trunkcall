@@ -11,8 +11,10 @@ const fact = (value: string | number, quote: string, by = 'shop') => ({ value, q
 const QS = [{ label: 'Price', kind: 'money', hi: 'final price kitna hoga', en: 'what the price is' }, { label: 'Available', kind: 'yesno', hi: 'stock mein hai kya', en: 'whether it is in stock' }, { label: 'Warranty', kind: 'text', hi: 'warranty kitni hai', en: 'what the warranty is' }]
 const PLACES = [['Verma Infotech', '98100 00001', 1.1, 4.4, 320], ['ABC Computers', '98100 00002', 0.6, 4.1, 95], ['No Number Store', '', 0.3, 4.9, 12], ['Gupta Digital', '98100 00003', 2.2, 4.7, 540]].map(([name, phone, km, rating, ratings], i) => ({ id: `${i}`, name, phone, km, rating, ratings, address: 'Jaipur', map: 'https://maps.google.com' }))
 
+const said = (id: string) => [{ who: 'rova', text: 'Namaste, main Trunk Call app se ek AI assistant bol raha hoon.' }, { who: 'shop', text: id.endsWith('2') ? '5,500 final, stock hai, 5 saal warranty' : '5200 lagega. Warranty kal batata hoon.' }]
 async function setup(page: Page, calls: boolean) {
-  const sent: { path: string; body: any }[] = []
+  const sent: { path: string; body: any }[] = [], yes = new Set<string>()
+  let qs: any[] = [], n = 0
   await page.route('**/api/**', async (r) => {
     const path = new URL(r.request().url()).pathname.replace('/api/', '')
     const body = r.request().postDataJSON?.() ?? {}
@@ -21,11 +23,13 @@ async function setup(page: Page, calls: boolean) {
     if (path === 'health') return json({ live: true, spentToday: 0.4, cap: 8, calls, callsToday: 1, callCap: 6, places: 'google' })
     if (path === 'plan') return /reminder/.test(body.text) ? json({ job: null, tasks: [{ title: 'Pay the rent', who: 'me', due: body.today }], search: '' }) : /broken/.test(body.text) ? json({ error: "Today's credit limit is used up." }, 429) : json({ job: { what: '1TB SSD', place: 'Jaipur', budget: 6000, count: 3, questions: QS, business: null }, tasks: [], search: 'computer shop' })
     if (path === 'places') return json({ places: PLACES, around: 'Jaipur', source: 'google' })
-    if (path === 'call') return json({ id: `call-${body.phone}` })
-    if (path === 'call/status') return json(body.id.endsWith('1') ? { state: 'no_answer' } : { state: 'ended', seconds: 48, lines: [{ who: 'rova', text: 'Namaste, main Trunk Call app se ek AI assistant bol raha hoon.' }, { who: 'shop', text: body.id.endsWith('2') ? '5,500 final, stock hai, 5 saal warranty' : '5200 lagega. Warranty kal batata hoon.' }] })
+    // Like the real server: nothing is dialled without a saved yes, and each yes works once.
+    if (path === 'approve') return (qs = body.questions, json({ approvals: body.shops.map((s: any) => (yes.add(`yes-${s.phone}-${++n}`), { id: `yes-${s.phone}-${n}` })) }))
+    if (path === 'call') return yes.delete(body.approval) ? json({ id: `call-${body.approval.split('-')[1]}` }) : json({ error: 'This call was not approved.' }, 403)
+    if (path === 'call/status') return json(body.id.endsWith('1') ? { state: 'no_answer' } : { state: 'ended', seconds: 48, lines: said(body.id) })
     if (path === 'read') {
-      const [p, a, w] = body.questions.map((q: any) => q.id)
-      const all = body.lines.map((l: any) => l.text).join(' ')
+      const [p, a, w] = (body.call ? qs : body.questions).map((q: any) => q.id)
+      const all = (body.call ? said(body.call) : body.lines).map((l: any) => l.text).join(' ')
       const base = { outcome: 'answered', promise: null, say: '', lang: 'hinglish' }
       if (/quota/.test(all)) return json({ error: "Today's credit limit is used up." }, 429)
       if (/ghante baad/.test(all)) return json({ ...base, outcome: 'call_later', answer: {} })
@@ -107,7 +111,7 @@ async function run(name: string, width: number, height: number, light = false) {
     check('recommends the proven price, not the lower one', await has(/ABC Computers has the lowest fully confirmed price, ₹5,500/))
     check('explains the lower one', await has(/Gupta Digital said ₹5,200, but did not confirm availability and warranty/))
     const dialled = sent.filter((s) => s.path === 'call')
-    check('each shop was dialled once, never the one without a number', dialled.length === 3 && new Set(dialled.map((d) => d.body.phone)).size === 3 && dialled.every((d) => d.body.code === 'secret'))
+    check('each shop was dialled once, never the one without a number', dialled.length === 3 && new Set(dialled.map((d) => d.body.approval)).size === 3 && dialled.every((d) => !d.body.phone) && dialled.every((d) => d.body.code === 'secret'))
     await shot('7-compared')
     await page.reload({ waitUntil: 'networkidle' })
     check('a reload keeps the answers', await has(/has the lowest fully confirmed price, ₹5,500/))

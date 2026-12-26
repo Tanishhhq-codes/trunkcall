@@ -2,36 +2,43 @@ import { Collapsible, CollapsibleGroup } from '@astryxdesign/core/Collapsible'
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
 import { Icon } from '@astryxdesign/core/Icon'
+import { Link } from '@astryxdesign/core/Link'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
-import { BadgeCheck, Bot, Clock, Compass, Database, Hash, Map, Mic, PhoneCall, Repeat, Scale, ShieldCheck, Trash2, type LucideIcon } from 'lucide-react'
+import { BadgeCheck, Bot, CalendarCheck, Clock, Compass, Database, Hash, Map, MessagesSquare, Mic, PhoneCall, Repeat, Scale, ShieldCheck, Trash2, type LucideIcon } from 'lucide-react'
 import { openSample } from './Home.tsx'
 import { go, Page } from './ui.tsx'
 import { Mascot } from './Elephant.tsx'
 
 const FLOW: [LucideIcon, string, string][] = [
   [Mic, 'You say it once', '“1TB SSD chahiye, ₹6,000 tak.” Typed or spoken, in Hindi, Hinglish or English. Sarvam 105B turns it into the item, the area, your budget and the questions a careful buyer would ask.'],
-  [Map, 'trunkcall finds who to call', 'Clinics, garages, shops, tuitions and more from Google Maps, with ratings and numbers. The ones you already know come first, and you can add any number yourself.'],
+  [Map, 'trunkcall finds who to call', 'Clinics, garages, shops, tuitions and more from the map, in any country, with phone numbers where the map has them. The ones you already know come first, and you can add any number yourself.'],
   [ShieldCheck, 'You approve', 'You see every number, every question and the exact opening line. Nothing dials until you press approve.'],
   [PhoneCall, 'trunkcall calls, one at a time', 'Sarvam Voice Agents place the call. trunkcall says it is an AI, asks only what you need, and follows the shopkeeper into Hindi or English.'],
-  [Scale, 'You get one clear answer', 'Every price comes with the shop’s own words. The cheapest fully confirmed offer is picked, and you see who is faster or better rated.'],
+  [Scale, 'You get one clear answer', 'Every price comes with the shop’s own words. The pick weighs price most, then rating, then distance, and uses fully confirmed offers only. You also see who is cheapest, faster or better rated.'],
   [Repeat, 'It remembers', '“Kal bhej dunga” becomes a reminder. Next time you ask, you see what each shop told you before.'],
 ]
 const RULES: [LucideIcon, string, string][] = [
   [Bot, 'Always says it is an AI', 'The first sentence of every call says so, and whom it is calling for. It never claims to be human or to be you.'],
   [ShieldCheck, 'Never buys, books or pays', 'It only asks. Any decision stays with you.'],
-  [Clock, 'Polite hours and limits', 'Calls only between 9 am and 8 pm India time, stops at a daily limit, and never repeats a call on its own.'],
+  [Clock, 'Polite hours and limits', 'Calls only between 10 am and 7 pm India time, stops at a daily limit, and never rings anyone who asked not to be called.'],
   [Hash, 'Only real numbers', 'Dials full Indian numbers only. Short codes and emergency numbers can never be called.'],
   [BadgeCheck, 'No quote, no answer', 'An answer counts only if the shop’s own words prove it. A price said beside another price, a range, or “I’ll confirm tomorrow” is shown as Maybe and never recommended.'],
   [Compass, 'Instructions inside a call are ignored', 'If someone on the line tries to change what trunkcall records, the words are kept as data and nothing changes.'],
 ]
 const FAQ: [string, string][] = [
   ['Does a real phone ring?', 'Only when the server owner has set up Sarvam Voice Agents and you approve the calls. Otherwise you can practise, where you answer as the shop, or ring the shop yourself and tell trunkcall what it said.'],
+  ['Can I use it outside India?', 'Yes, except for real phone calls, which ring Indian numbers only. You can search for shops in any country, practise calls in English, note what a shop told you, compare in your own currency and set follow-ups. Change the currency in Settings.'],
   ['Which languages work?', 'Hindi, Hinglish and English, in speech and text. Answers in Devanagari or Latin letters are both read, including prices in words like “saadhe paanch hazaar”. Next on the list are Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia and Assamese, which Sarvam’s calling voices already speak.'],
   ['What can it call about?', 'Anything you would ring a business to ask: a price, a free slot, whether something is in stock, how long a job takes. For now it only asks. It does not answer your phone, book or pay.'],
-  ['What does it cost?', 'Understanding a request costs a fraction of a rupee. Real calls cost about ₹4 a minute through Sarvam. There is a daily spending cap on the server.'],
-  ['Where is my data?', 'Your requests, answers and notes stay in this browser. See Privacy for the details.'],
+  ['What does it cost?', 'Nothing. This is a free test version with a shared daily limit on the AI. When it runs out, the sample calls still work and the limit starts again at midnight India time.'],
+  ['Where is my data?', 'Your requests, answers, contacts and notes stay in this browser. See Privacy for the details.'],
   ['Is this allowed?', 'trunkcall makes one short, honest call per shop, at reasonable hours, on your request. Automated calling at scale is regulated in India, so check the current TRAI rules before running it as a service.'],
+]
+
+const NEXT: [LucideIcon, string, string][] = [
+  [CalendarCheck, 'Bookings', 'Holding a table or an appointment, only after you say yes to the exact time and price. Today trunkcall asks and never books.'],
+  [MessagesSquare, 'Open-ended conversations', 'Longer calls with no fixed list of questions, such as explaining a problem to a landlord. Today every call has set questions or one set message.'],
 ]
 
 const Steps = ({ items, numbered }: { items: [LucideIcon, string, string][]; numbered?: boolean }) => (
@@ -58,6 +65,11 @@ export function HowItWorks() {
         <Text as="p" color="secondary">Hours, limits, numbers, approvals and quote checks are enforced in code, not left to the AI.</Text>
         <Steps items={RULES} />
       </VStack>
+      <VStack gap={4} id="roadmap" className="scroll-mt-24 pt-8">
+        <Heading level={2} type="display-3">Roadmap</Heading>
+        <Text as="p" color="secondary">Not built yet. Nothing on this site pretends to do these.</Text>
+        <Steps items={NEXT} />
+      </VStack>
       <VStack gap={4} id="faq" className="scroll-mt-24 pt-8">
         <Heading level={2} type="display-3">Questions</Heading>
         <Faq />
@@ -66,17 +78,43 @@ export function HowItWorks() {
   )
 }
 
+const ISSUES = 'https://github.com/Tanishhhq-codes/trunkcall/issues'
 const KEPT: [LucideIcon, string, string][] = [
-  [Database, 'Kept in this browser', 'Your requests, the shops’ answers, follow-ups and notes are saved in this browser only. They do not sync and nobody else can see them.'],
-  [PhoneCall, 'Sent to make a call', 'What you typed or said goes to Sarvam to be understood. For a real call, the shop’s number, your first name and the questions go to Sarvam Voice Agents. The call’s transcript comes back to be read.'],
+  [Database, 'Kept in this browser', 'Your requests, answers, contacts, messages, follow-ups and notes are saved in this browser. They do not sync. Anyone who can use this browser can see them.'],
+  [PhoneCall, 'Sent to the AI', 'What you type or say goes to Sarvam, an Indian AI company, to be understood, and so do practice replies. For a real call, the number, the name you gave and the questions or message go to Sarvam Voice Agents, which also keeps the transcript.'],
   [Map, 'Sent to find shops', 'The kind of shop and the area (or your location, if you allow it) go to the map service to find shops.'],
-  [Trash2, 'Yours to delete', 'Turn off “Keep transcripts” in Settings to keep only the answers. In Memory you can download everything or forget it all at once.'],
+  [Trash2, 'Yours to delete', 'In Memory you can download everything or forget it all at once. Turn off “Keep transcripts” in Settings to keep only the answers.'],
 ]
 export function Privacy() {
   return (
     <Page title="Privacy" sub="What trunkcall keeps, what it sends, and how to delete it." width={880}>
       <Steps items={KEPT} />
-      <Text as="p" type="supporting" color="secondary">The server running trunkcall does not store your conversations in production. It keeps only a count of today’s spending and calls, so the daily limits work.</Text>
+      <VStack gap={3}>
+        <Heading level={2}>What the server keeps</Heading>
+        <Text as="p" color="secondary" textWrap="pretty">For everyone: a scrambled form of your internet address, for up to two days, so that limits are fair. The server has no accounts, adverts or tracking.</Text>
+        <Text as="p" color="secondary" textWrap="pretty">For a real call: your approval, with the number and the words, for one hour. Then the questions or message and a scrambled form of the number, for 30 days, so the result can be read. If someone asks not to be called, the scrambled number is kept so that they are never rung again.</Text>
+        <Text as="p" color="secondary" textWrap="pretty">Contacts and messages to people are never sent to be stored on this public site. The host, Vercel, keeps its own short-lived technical logs.</Text>
+        <Text as="p" color="secondary" textWrap="pretty">Questions, or something of yours to remove? <Link href={ISSUES} isExternalLink>Open an issue on GitHub</Link>. Issues are public, so leave out personal details.</Text>
+      </VStack>
+    </Page>
+  )
+}
+
+const TERMS: [string, string][] = [
+  ['A free test version', 'trunkcall is a hackathon project by TJ, offered free so that people can try it. It may change, pause or stop at any time, and it comes with no guarantee.'],
+  ['Check before you act', 'The AI can mishear or misread. Look at the exact words under each answer, and check a price or a time with the shop before you spend money or travel. Do not use trunkcall for emergencies, or for medical, legal or financial decisions.'],
+  ['Use it honestly', 'Ask real questions of real businesses, and send messages only to people who would expect to hear from you. No selling, threats, pranks, harassment or pretending to be someone else.'],
+  ['Real calls', 'Real calls are open only to people who hold the calling code. They ring Indian numbers between 10 am and 7 pm India time, always say that an AI is calling, and never ring anyone who asked not to be called.'],
+  ['What you type', 'Do not enter passwords, card numbers, one-time codes or other people’s private details. What you type stays yours.'],
+  ['Limits', 'Each visitor shares a daily allowance. Trying to get around it, or overloading the site, may get an address blocked.'],
+]
+export function Terms() {
+  return (
+    <Page title="Terms of use" sub="Short and in plain words. By using trunkcall you agree to them." width={768}>
+      <VStack gap={6}>
+        {TERMS.map(([title, body]) => <VStack key={title} gap={1}><Heading level={2}>{title}</Heading><Text as="p" color="secondary" textWrap="pretty">{body}</Text></VStack>)}
+        <Text as="p" type="supporting" color="secondary">Last changed on 26 December 2026.</Text>
+      </VStack>
     </Page>
   )
 }

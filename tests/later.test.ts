@@ -39,9 +39,9 @@ describe('when to call back', () => {
     ['एक घंटे बाद फोन करो', '2026-12-23T12:30'],
     ['Maal kal aayega, shaam ko call karna', '2026-12-23T17:00'],
   ])('%s', (text, want) => expect(callBackAt(said(text), NOW)).toBe(`${want}:00+05:30`))
-  it('moves a time outside calling hours to 9 am', () => {
-    expect(callBackAt(said('raat 9 baje call karna'), NOW)).toBe('2026-12-24T09:00:00+05:30')
-    expect(callBackAt(said('do ghante baad'), new Date('2026-12-23T13:30:00Z'))).toBe('2026-12-24T09:00:00+05:30')
+  it('moves a time outside calling hours to 10 am', () => {
+    expect(callBackAt(said('raat 9 baje call karna'), NOW)).toBe('2026-12-24T10:00:00+05:30')
+    expect(callBackAt(said('do ghante baad'), new Date('2026-12-23T13:30:00Z'))).toBe('2026-12-24T10:00:00+05:30')
   })
   it('does not make a time up', () => {
     for (const text of ['Abhi busy hoon, baad mein call karna', '5800 lagega, call karna']) expect(callBackAt(said(text), NOW), text).toBeNull()

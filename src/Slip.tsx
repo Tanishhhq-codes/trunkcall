@@ -40,16 +40,16 @@ export function SlipRow({ label, value, words, sure, fresh, onTap, tapWord, expa
 }
 
 /** A typed call slip: the shop, what it said for each question, and on a tap, the words that prove it. */
-export function Slip({ shop, questions, header, best, quotes = true, onHear }: { shop: Shop; questions: Question[]; header: ReactNode; best?: boolean; quotes?: boolean; onHear?: () => void }) {
+export function Slip({ shop, questions, header, best, quotes = true, currency, onHear }: { shop: Shop; questions: Question[]; header: ReactNode; best?: boolean; quotes?: boolean; currency?: string; onHear?: () => void }) {
   const [open, setOpen] = useState('')
-  const at = shop.at ? new Date(shop.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : ''
+  const at = shop.at ? new Date(shop.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''
   return (
     <Paper best={best}>
       {header}
       {questions.map((q) => {
         const f = shop.answer[q.id]
         if (!f) return shop.status === 'answered' ? <SlipRow key={q.id} label={q.label} value="Not confirmed" /> : null
-        const value = f.by === 'unsure' ? `Maybe ${show(f, q.kind)}` : show(f, q.kind)
+        const value = f.by === 'unsure' ? `Maybe ${show(f, q.kind, currency)}` : show(f, q.kind, currency)
         const line = shop.lines.find((l) => l.who === 'shop' && l.text.toLowerCase().includes(f.quote.toLowerCase()))
         const audio = shop.mode === 'sample' && line ? recording(line) : undefined
         if (f.by === 'you' || !f.quote) return <SlipRow key={q.id} label={q.label} value={value} words={f.by === 'you' ? 'Entered by you' : undefined} />

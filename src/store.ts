@@ -1,12 +1,17 @@
 import { useSyncExternalStore } from 'react'
 import { migrate, OLD_KEYS } from './migrate.ts'
+import type { Contact, Message } from '../shared/person.ts'
+import { currencyFor } from '../shared/money.ts'
 import { BASICS, isDate, type Data, type Job, type Question, type Settings, type Shop, type Task } from '../shared/core.ts'
 
 /** Everything trunkcall remembers lives in this browser. */
 const KEY = 'trunkcall.v2'
+/** Where the clock says you are. It only sets first guesses: your currency, and the language calls start in. */
+export const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''
+const home = currencyFor(zone)
 const EMPTY: Data = {
-  jobs: [], tasks: [], memories: [], log: [],
-  settings: { mode: 'dark', name: '', lang: 'hinglish', voice: 'sarvam', place: '', keepTranscripts: true, notify: false, code: '' },
+  jobs: [], tasks: [], memories: [], log: [], contacts: [], messages: [],
+  settings: { mode: 'dark', name: '', lang: home === 'INR' ? 'hinglish' : 'en', currency: home, voice: 'sarvam', place: '', keepTranscripts: true, notify: false, code: '' },
 }
 export const id = () => Math.random().toString(36).slice(2, 10)
 export const ask = (qs: Omit<Question, 'id'>[]): Question[] => qs.map((q) => ({ ...q, id: id() }))
@@ -59,11 +64,17 @@ const now = () => new Date().toISOString()
 export const today = () => new Date().toLocaleDateString('en-CA')
 
 export const newShop = (s: Partial<Shop> & { name: string }): Shop => ({ id: id(), phone: '', picked: true, status: 'new', lines: [], answer: {}, ...s })
-export const newJob = (j: Partial<Job> & { what: string }): Job => ({ id: id(), search: '', place: '', budget: null, count: 3, questions: ask(BASICS), shops: [], createdAt: now(), ...j })
+export const newJob = (j: Partial<Job> & { what: string }): Job => ({ id: id(), search: '', place: '', budget: null, count: 3, questions: ask(BASICS), shops: [], createdAt: now(), currency: data.settings.currency, ...j })
 export const addJob = (j: Job) => update((d) => ({ ...d, jobs: [j, ...d.jobs] }))
 export const editJob = (jid: string, change: Partial<Job> | ((j: Job) => Partial<Job>)) => update((d) => ({ ...d, jobs: d.jobs.map((j) => (j.id === jid ? { ...j, ...(typeof change === 'function' ? change(j) : change) } : j)) }))
 export const editShop = (jid: string, sid: string, change: Partial<Shop>) => editJob(jid, (j) => ({ shops: j.shops.map((s) => (s.id === sid ? { ...s, ...change } : s)) }))
 export const removeJob = (jid: string) => update((d) => ({ ...d, jobs: d.jobs.filter((j) => j.id !== jid), tasks: d.tasks.filter((t) => t.from !== jid) }))
+
+export const addMessage = (m: Message) => update((d) => ({ ...d, messages: [m, ...d.messages] }))
+export const editMessage = (mid: string, m: Partial<Message>) => update((d) => ({ ...d, messages: d.messages.map((x) => (x.id === mid ? { ...x, ...m } : x)) }))
+export const removeMessage = (mid: string) => update((d) => ({ ...d, messages: d.messages.filter((m) => m.id !== mid) }))
+export const saveContact = (c: Contact) => update((d) => ({ ...d, contacts: [...d.contacts.filter((x) => x.id !== c.id), c].sort((a, b) => a.name.localeCompare(b.name)) }))
+export const removeContact = (cid: string) => update((d) => ({ ...d, contacts: d.contacts.filter((c) => c.id !== cid) }))
 
 export const addTask = (t: Omit<Task, 'id' | 'done'>) => update((d) => (d.tasks.some((x) => !x.done && x.from && x.from === t.from && x.title === t.title) ? d : { ...d, tasks: [{ ...t, id: id(), done: false }, ...d.tasks] }))
 /** One open call-back per shop: a new time replaces the old one, and a finished call clears it. */
@@ -79,6 +90,6 @@ export const note = (text: string) => update((d) => ({ ...d, log: [{ at: now(), 
 export const setSettings = (s: Partial<Settings>) => update((d) => ({ ...d, settings: { ...d.settings, ...s } }))
 export const clear = (key: Exclude<keyof Data, 'settings'>) => update((d) => ({ ...d, [key]: [] }))
 export const forgetAll = () => {
-  for (const k of ['trunkcall.v1', ...OLD_KEYS]) localStorage.removeItem(k)
-  update((d) => ({ ...EMPTY, settings: d.settings }))
+  for (const k of ['trunkcall.v1', 'trunkcall.reminded', ...OLD_KEYS]) localStorage.removeItem(k)
+  update(() => EMPTY)
 }

@@ -6,6 +6,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
 import type { Lang, Settings as S } from '../shared/core.ts'
+import { CURRENCIES, currencyName } from '../shared/money.ts'
 import { useHealth } from './health.ts'
 import { setSettings, useData } from './store.ts'
 import { Group, Page } from './ui.tsx'
@@ -26,6 +27,7 @@ export function Settings() {
         <VStack gap={4}>
           <TextInput label="Calling on behalf of" value={s.name} onChange={(v) => setSettings({ name: v.slice(0, 40) })} placeholder="Your name" />
           <Selector label="Language to start in" value={s.lang} onChange={(v) => setSettings({ lang: v as Lang })} options={[{ value: 'hinglish', label: 'Hinglish' }, { value: 'en', label: 'English' }]} />
+          <Selector label="Currency" value={s.currency} onChange={(v) => setSettings({ currency: v })} options={CURRENCIES.map((c) => ({ value: c, label: `${currencyName(c)} (${c})` }))} />
           <Selector label="Voice in practice calls" value={s.voice} onChange={(v) => setSettings({ voice: v as S['voice'] })} options={[{ value: 'sarvam', label: 'Natural (Sarvam Bulbul)' }, { value: 'device', label: 'This device (robotic, free)' }, { value: 'off', label: 'Text only' }]} />
           <Switch label="Keep transcripts" description="When off, only the answers and the words that prove them are kept." value={s.keepTranscripts} onChange={(v) => setSettings({ keepTranscripts: v })} />
           <Switch label="Remind me of follow-ups" description="Works while trunkcall is open in a tab." value={s.notify} onChange={(v) => void notify(v)} />

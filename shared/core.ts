@@ -1,4 +1,8 @@
 /** trunkcall's rules. The model reads the conversation; this code decides what is believed and what happens next. */
+import type { Contact, Message } from './person.ts'
+import { money, namesMoney, otherMoney } from './money.ts'
+import { rank } from './rank.ts'
+export { callingHours } from './rules.ts'
 export type Kind = 'money' | 'time' | 'yesno' | 'text'
 export type Lang = 'hinglish' | 'en'
 /** One thing to find out. `hi` and `en` are how trunkcall says it out loud. */
@@ -6,19 +10,19 @@ export interface Question { id: string; label: string; kind: Kind; hi: string; e
 export interface Line { who: 'rova' | 'shop'; text: string }
 /** "unsure" means the model heard it, but the shop's words do not prove it. */
 export interface Fact { value: string | number; quote: string; by: 'shop' | 'you' | 'unsure' }
-export type Status = 'new' | 'queued' | 'calling' | 'answered' | 'no_answer' | 'call_later' | 'wrong_number' | 'failed'
+export type Status = 'new' | 'queued' | 'calling' | 'answered' | 'no_answer' | 'call_later' | 'wrong_number' | 'refused' | 'failed'
 export interface Shop {
   id: string; name: string; phone: string; picked: boolean; status: Status; lines: Line[]; answer: Record<string, Fact>
   km?: number; rating?: number; ratings?: number; address?: string; map?: string
-  at?: string; seconds?: number; mode?: 'live' | 'practice' | 'you' | 'sample'; callId?: string; note?: string
+  at?: string; seconds?: number; mode?: 'live' | 'practice' | 'you' | 'sample'; callId?: string; /** Your yes to this one call, as saved by the server. */ approval?: string; note?: string
 }
-export interface Job { id: string; what: string; search: string; place: string; budget: number | null; count: number; questions: Question[]; shops: Shop[]; createdAt: string; source?: 'google' | 'tomtom' | 'osm'; chosen?: string; sample?: boolean }
+export interface Job { id: string; what: string; search: string; place: string; budget: number | null; count: number; questions: Question[]; shops: Shop[]; createdAt: string; source?: 'google' | 'tomtom' | 'osm'; chosen?: string; sample?: boolean; /** Three letters, such as USD. Older requests have none and are in rupees. */ currency?: string }
 export interface Task { id: string; title: string; who: string; due: string | null; done: boolean; from?: string; shop?: string
   /** A call the shop asked for later. `at` is India time, such as 2026-12-24T17:00:00+05:30, when they named one. */
   again?: boolean; at?: string }
 export interface Memory { id: string; text: string; at: string }
-export interface Settings { mode: 'dark' | 'light'; name: string; lang: Lang; voice: 'device' | 'sarvam' | 'off'; place: string; keepTranscripts: boolean; notify: boolean; code: string }
-export interface Data { jobs: Job[]; tasks: Task[]; memories: Memory[]; log: { at: string; text: string }[]; settings: Settings }
+export interface Settings { mode: 'dark' | 'light'; name: string; lang: Lang; voice: 'device' | 'sarvam' | 'off'; place: string; currency: string; keepTranscripts: boolean; notify: boolean; code: string }
+export interface Data { jobs: Job[]; tasks: Task[]; memories: Memory[]; log: { at: string; text: string }[]; contacts: Contact[]; messages: Message[]; settings: Settings }
 export interface Plan {
   job: { what: string; place: string; budget: number | null; count: number; questions: Omit<Question, 'id'>[]; business: { name: string; phone: string } | null } | null
   tasks: { title: string; who: string; due: string | null }[]
@@ -114,40 +118,59 @@ const TIMES = new Map([['sau', 100], ['hundred', 100], ['सौ', 100], ['hazaar
 const HALF: Record<string, (n: number) => number> = { saadhe: (n) => n + 0.5, sadhe: (n) => n + 0.5, साढ़े: (n) => n + 0.5, sava: (n) => n + 0.25, सवा: (n) => n + 0.25, paune: (n) => n - 0.25, पौने: (n) => n - 0.25 }
 const FIXED: Record<string, number> = { dedh: 1.5, डेढ़: 1.5, dhai: 2.5, ढाई: 2.5 }
 
-/** Every amount a person could mean: 5,500 · 5.5k · paanch hazaar paanch sau · saadhe paanch hazaar. */
-export function numbersIn(text: string): number[] {
-  const tokens = text.toLowerCase().normalize('NFC').replace(/(\d),(?=\d)/g, '$1').replace(/(\d)([a-z])/g, '$1 $2').match(/\d+(?:\.\d+)?|[\p{L}\p{M}]+/gu) ?? []
-  const found: number[] = []
-  let total = 0, part: number | null = null, shift: ((n: number) => number) | undefined, open = false
-  const flush = () => {
-    if (open && total + (part ?? 0) > 0) found.push(Math.round(total + (part ?? 0)))
-    total = 0; part = null; shift = undefined; open = false
+const DEVA = (s: string) => s.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x966))
+/** "twelve fifty" is 1250 in English. "ten fifteen" and "fifty sixty" are ranges and stay apart. */
+const EN = new Set('one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety'.split(' '))
+interface Amount { n: number; from: number; to: number }
+/** Every number in a text, unrounded, with the words it covers. `pairs` reads "twelve fifty" as one amount; never for times. */
+function scan(text: string, pairs = true): { tokens: string[]; found: Amount[] } {
+  const tokens = DEVA(text.toLowerCase().normalize('NFC')).replace(/(\d),(?=(?:\d{2,3},)*\d{3}(?!\d))/g, '$1').replace(/%/g, ' percent ').replace(/(\d)([a-z])/g, '$1 $2').match(/\d+(?:\.\d+)?|[\p{L}\p{M}]+/gu) ?? []
+  const found: Amount[] = []
+  // `unit` is the last "sau" or "hazaar": they only ever get smaller inside one number, so "sau do sau" is two.
+  let total = 0, part: number | null = null, shift: ((n: number) => number) | undefined, open = false, unit = 0, from = 0, paired = false
+  const flush = (end: number) => {
+    if (open && total + (part ?? 0) > 0) found.push({ n: total + (part ?? 0), from, to: end })
+    total = 0; part = null; shift = undefined; open = false; unit = 0; paired = false
   }
-  for (const raw of tokens) {
+  tokens.forEach((raw, i) => {
     const w = raw.normalize('NFC')
     const digits = /^\d/.test(w) ? Number(w) : undefined
-    const n = digits ?? VALUE.get(w) ?? FIXED[w]
+    // "GST ke saath" is "with GST", not sixty.
+    const n = digits ?? (w === 'saath' && /^(ke|k)$/.test(tokens[i - 1] ?? '') ? undefined : VALUE.get(w) ?? FIXED[w])
     const times = TIMES.get(w)
     if (HALF[w]) {
-      if (part !== null) flush()
-      shift = HALF[w]
+      if (part !== null || open) flush(i - 1)
+      shift = HALF[w]; from = i
     } else if (n !== undefined) {
+      if (part === null && unit && n >= unit) flush(i - 1)
       // "twenty five" adds up; "5500 6000" are two amounts.
-      if (part !== null && digits === undefined && part >= 20 && part < 100 && part % 10 === 0 && n < 10) part += n
+      if (part !== null && digits === undefined && ((part >= 20 && part < 100) || paired) && part % 100 >= 20 && part % 10 === 0 && n < 10) part += n
+      else if (pairs && part !== null && !total && !paired && EN.has(w) && EN.has(tokens[i - 1]!) && part < 100 && n >= 20 && (n / part >= 4 || (n >= 50 && part < 30))) { part = part * 100 + n; paired = true }
       else {
-        if (part !== null) flush()
+        if (part !== null) flush(i - 1)
+        if (!open && !shift) from = i
         part = shift ? shift(n) : n
         shift = undefined
       }
       open = true
     } else if (times) {
+      if (unit && times >= unit) {
+        if (part === null) { total *= times; unit = times; return }
+        // The number just before this word belongs to it, not to what came earlier.
+        const [mine, at] = [part, i - 1]
+        part = null; flush(at - 1); part = mine; from = at
+      }
+      if (!open && !shift) from = i
       total += (part ?? (shift ? shift(1) : 1)) * times
-      part = null; shift = undefined; open = true
-    } else flush()
-  }
-  flush()
-  return found
+      part = null; shift = undefined; open = true; unit = times
+    } else if (w === 'and' && unit && part === null && (/^\d/.test(tokens[i + 1] ?? '') || VALUE.has(tokens[i + 1] ?? ''))) { /* "two hundred and fifty" */ }
+    else flush(i - 1)
+  })
+  flush(tokens.length - 1)
+  return { tokens, found }
 }
+/** Every amount a person could mean: 5,500 · 5.5k · paanch hazaar paanch sau · saadhe paanch hazaar. */
+export const numbersIn = (text: string): number[] => scan(text).found.map((a) => Math.round(a.n)).filter((n) => n > 0)
 
 /** "3 hours", "next day" and "2-3 days" as hours, so they can be ranked. The slower end of a range counts. */
 export function hoursIn(text: string): number | null {
@@ -161,7 +184,6 @@ export function hoursIn(text: string): number | null {
   return /immediate|right away|\bnow\b/.test(t) ? 0 : null
 }
 
-const IST = 5.5 * 3600_000
 const CALL = / (call|phone|fon|ring|baat|कॉल|फोन|फ़ोन|बात) /
 const DAYS: [RegExp, number][] = [[/ (sunday|itvaar|itwar|ravivar|रविवार|इतवार) /, 0], [/ (monday|somvar|somwar|सोमवार) /, 1], [/ (tuesday|mangalvar|mangalwar|मंगलवार) /, 2], [/ (wednesday|budhvar|budhwar|बुधवार) /, 3], [/ (thursday|guruvar|guruwar|गुरुवार|गुरूवार) /, 4], [/ (friday|shukravar|shukrawar|शुक्रवार) /, 5], [/ (saturday|shanivar|shaniwar|शनिवार) /, 6]]
 const PARTS: [RegExp, number][] = [[/ (subah|savere|morning|सुबह|सवेरे) /, 10], [/ (dopahar|dopeher|afternoon|noon|दोपहर) /, 14], [/ (shaam|sham|evening|शाम) /, 17], [/ (raat|night|tonight|रात) /, 19]]
@@ -173,7 +195,7 @@ function countBefore(text: string, unit: string): number | null {
   if (n === undefined) return null
   return HALF[m[1] ?? ''] ? HALF[m[1]!]!(n) : n
 }
-function timeIn(clause: string, base: number): number | null {
+function timeIn(clause: string, base: number, IST: number): number | null {
   const t = ` ${clause.toLowerCase().normalize('NFC').replace(/(\d)[:.](?=\d\d(?!\d))/g, '$1:').replace(/([ap])\.m\b\.?/g, '$1m').replace(/(\d)(?=[a-z])/g, '$1 ').replace(/[^\p{L}\p{M}\p{N}:]+/gu, ' ').trim()} `
   const HOUR = 'ghante|ghanta|ghanton|hours?|hrs?|घंटे|घंटा|घण्टे|घण्टा', MIN = 'minutes?|mins?|minat|मिनट'
   if (/ (aadhe|aadha|adhe|adha|आधे|आधा) (ghante|ghanta|घंटे|घंटा|घण्टे|घण्टा) | half an hour /.test(t)) return base + 30 * 60_000
@@ -183,7 +205,7 @@ function timeIn(clause: string, base: number): number | null {
   if (mins !== null) return base + mins * 60_000
   if (/ (thodi der|thori der|a little while|थोड़ी देर|थोड़ी देर) /.test(t)) return base + 30 * 60_000
 
-  // From here on, "local" pretends India time is UTC, so its hours read as the clock on the shop's wall.
+  // From here on, "local" pretends the shop's time is UTC, so its hours read as the clock on the shop's wall.
   const local = new Date(base + IST)
   const midnight = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate())
   const inDays = countBefore(t, 'din|days?|दिन')
@@ -196,8 +218,9 @@ function timeIn(clause: string, base: number): number | null {
     : / (aaj|today|tonight|आज) /.test(t) ? 0 : null
   const part = PARTS.find(([r]) => r.test(t))?.[1]
   const clock = t.match(/ (\d{1,2}):(\d\d) /)
-  const bare = t.match(/ (?:at|after|around|by) (\d{1,2}) /)
-  let hour = clock ? Number(clock[1]) + Number(clock[2]) / 60 : countBefore(t, "baje|bje|o clock|am|pm|बजे") ?? (bare ? Number(bare[1]) : null)
+  const bare = t.match(/ (?:at|after|around|by) (\S+) /)?.[1]
+  const named = bare === undefined ? undefined : /^\d{1,2}$/.test(bare) ? Number(bare) : VALUE.get(bare)
+  let hour = clock ? Number(clock[1]) + Number(clock[2]) / 60 : countBefore(t, "baje|bje|o clock|am|pm|बजे") ?? (named !== undefined && named <= 12 ? named : /^\d+$/.test(bare ?? '') && named !== undefined ? named : null)
   if (hour !== null && hour >= 24) hour = null
   if (hour === null && part === undefined && day === null) return null
   if (hour !== null && hour < 12 && !/ am /.test(t)) {
@@ -208,22 +231,24 @@ function timeIn(clause: string, base: number): number | null {
   return day !== null ? wall(day) : wall(0) > base ? wall(0) : wall(1)
 }
 /**
- * When a shop asked to be called back, in India time, from its own words. Null when it named no time.
- * Kept inside calling hours, so "raat 9 baje" becomes 9 the next morning.
+ * When a shop asked to be called back, from its own words, on its own clock: `ahead` minutes before UTC, India's unless told otherwise. Null when it named no time.
+ * Kept inside calling hours, so "raat 9 baje" becomes 10 the next morning.
  */
-export function callBackAt(lines: Line[], from = new Date()): string | null {
+export function callBackAt(lines: Line[], from = new Date(), ahead = 330): string | null {
+  const IST = ahead * 60_000
   const clauses = lines.filter((l) => l.who === 'shop').flatMap((l) => l.text.split(/[,;?!।\n]+|\.(?=\s|$)/))
-  const timed = clauses.flatMap((c) => { const at = timeIn(c, from.getTime()); return at === null ? [] : [{ at, call: CALL.test(` ${norm(c)} `) }] })
+  const timed = clauses.flatMap((c) => { const at = timeIn(c, from.getTime(), IST); return at === null ? [] : [{ at, call: CALL.test(` ${norm(c)} `) }] })
   const pick = timed.filter((c) => c.call).at(-1) ?? timed.at(-1)
   if (!pick) return null
   const local = new Date(Math.ceil(pick.at / 60_000) * 60_000 + IST)
   const h = local.getUTCHours()
-  if (h >= 20) local.setUTCDate(local.getUTCDate() + 1)
-  if (h >= 20 || h < 9) local.setUTCHours(9, 0, 0, 0)
-  return `${local.toISOString().slice(0, 19)}+05:30`
+  if (h >= 19) local.setUTCDate(local.getUTCDate() + 1)
+  if (h >= 19 || h < 10) local.setUTCHours(10, 0, 0, 0)
+  const two = (n: number) => String(Math.floor(n)).padStart(2, '0')
+  return `${local.toISOString().slice(0, 19)}${ahead < 0 ? '-' : '+'}${two(Math.abs(ahead) / 60)}:${two(Math.abs(ahead) % 60)}`
 }
 /** "call karna 5 baje" has no word for "busy" or "later", but it does ask for another call. */
-const CALL_AT = / (baje|o clock|am|pm|बजे|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\p{L}+va?r) /u
+const CALL_AT = / ((?:at|after|around|by) \S+|raat|night|tonight|dopahar|dopeher|afternoon|noon|savere|today|aaj|next week|agle hafte|रात|दोपहर|सवेरे|आज|अगले हफ्ते|baje|o clock|am|pm|बजे|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\p{L}+va?r) /u
 const asksForCall = (said: string) => CALL.test(said) && CALL_AT.test(said) && callBackAt([{ who: 'shop', text: said }]) !== null
 /** "5:00 pm" from a stored call-back time. */
 export const clockTime = (at: string) => { const h = Number(at.slice(11, 13)); return `${h % 12 || 12}:${at.slice(14, 16)} ${h < 12 ? 'am' : 'pm'}` }
@@ -258,21 +283,433 @@ const ENGLISH = / (the|is|are|am|was|it|its|you|your|we|i|my|our|this|that|what|
 /** Which language a line is in. Decided by code, so trunkcall follows the shopkeeper even when the model does not. */
 export const langOf = (text: string): Lang | null => (/[\u0900-\u097F]/.test(text) || HINDI.test(norm(text)) ? 'hinglish' : norm(text).split(' ').length >= 3 && ENGLISH.test(` ${norm(text)} `) ? 'en' : null)
 
+// ---------- What counts as proof ----------
+// The model only points at words. From here on, code reads the whole line around them and decides if they settle the answer.
+const INVISIBLE = /[\u200b-\u200f\u2060\ufeff\u00ad]/g
+/** One spelling for each Hindi word: no dots under letters, and one kind of nasal mark. */
+const fold = (s: string) => s.normalize('NFD').replace(/\u093c/g, '').normalize('NFC').replace(/ँ/g, 'ं')
+const flat = (s: string) => ` ${fold(norm(s))} `
+/** Matches any of these whole words. `*` stands for any ending. */
+const built = new Map<string, RegExp>()
+const any = (...lists: string[]) => {
+  const list = lists.join('|')
+  const made = built.get(list) ?? new RegExp(` (?:${fold(list).replace(/\*/g, '[\\p{L}\\p{M}]*')}) `, 'u')
+  built.set(list, made)
+  return made
+}
+
+const NEG = any('nahi|nahin|nahee|nahii|nahe|nehi|naheen|nhi|nai|no|not|none|nope|nah|never|neither|nor|cannot|cant|dont|doesnt|wont|isnt|arent|didnt|*n t|can t|mat|band|bandh|khatam|khatm|khtm|out|unavailable|without|bina|bagair|mana|refuse*|impossible|namumkin|mushkil|zero|finished|sold|nil', 'नहीं|नही|नहि|नई|मत|बंद|बन्द|खत्म|खतम|बिना|बगैर|मना|नामुमकिन|मुश्किल|नो|नॉट')
+/** "hai na" means "isn't it"; "na", "na ji" and "na milega" mean no. */
+const NA = /^ (na|naa|ना|न) | (na|naa|ना|न) (mil|ho|lag|chal|de|du|kar|rah|aa|pad|मिल|हो|लग|चल|दे|कर|आ|पड)[\p{L}\p{M}]* /u
+/** Shut for the day is a no, though no word in it says "no". */
+const SHUT = any('closed|shut|shutdown|on leave|(leave|chhutti|chutti|chhuti|chuti|holiday) (pe|par|hai|ho|h)|chhutti|chutti|chhuti|chuti|holiday|on holiday|full hai|housefull|house full|fully booked|booked|out of town|out of station|can t make it|cannot make it|can not make it', 'छुट्टी|बन्द|बंद|क्लोज्ड|क्लोज|फुल है|हाउसफुल')
+/** "Koi baat nahi" and "no problem" refuse nothing. */
+const CALM = new RegExp(fold(' (?:(?:koi|कोई) (?:baat|dikkat|problem|tension|issue|fikar|chinta|shak|बात|दिक्कत|प्रॉब्लम|चिंता|शक) (?:nahi|nahin|नहीं)(?: hai| है)?|no (?:problem|issue|issues|worries|tension|doubt)|not a problem|(?:aur|और) (?:kuch|कुछ) (?:nahi|nahin|नहीं)(?: lagega| hai| है| लगेगा)?|no (?:extra|additional|hidden|other)(?: gst| tax| taxes| charge| charges| cost)?|(?:gst|tax|taxes|oil|जीएसटी|टैक्स)(?: ka| ke| ki)? (?:alag|extra|separate|upar|अलग|एक्स्ट्रा)(?: se| से)? (?:nahi|nahin|नहीं)(?: hai| lagega| lagta| है| लगेगा)?|(?:gst|tax|जीएसटी|टैक्स) (?:nahi|nahin|नहीं) (?:lagega|लगेगा))(?= )'), 'gu')
+const calm = (n: string) => n.replace(CALM, ' ')
+const DOUBT = any('shayad|shaayad|shayd|sayad|maybe|may be|may|might|perhaps|possibl*|probabl*|could|should|likely|guess*|think|suppose*|assum*|believe|estimate*|ballpark|rough|andaz*|andaaz*|idea|hopefully|hope|expect*|umeed|ummeed|umid|soch*|mujhe lagta|mere khayal|mere hisab*|lagta hai ki|lagta to|lag raha|lag rahe', '(ho|lag|pad|aa|mil|badh|ghat|ja|jaa|ban|reh|rah|change ho) sak*|depend*|nirbhar|dekhna|dekhne|dekhenge|dekhte|dekhunga|dekh ke|dekh kar|dekhkar|dekhke|poochna|puchna|pata kar*|kabhi kabhi|sometimes|usually|normally|generally|mostly|often|aksar|koshish|try|doubt|shak|confusion|vary|varies|varying|unsure|unclear|hona chahiye|honi chahiye|hone chahiye|man lo|maan lo|maan ke chalo|man ke chalo|maan lijiye|samajh lo|samjh lo|samajh lijiye|say',
+  'शायद|(हो|लग|पड|आ|मिल|बढ|घट|जा|बन|रह) सक*|संभव*|मुमकिन|निर्भर|डिपेंड|देखना|देखेंगे|देखते|देख (के|कर)|देखकर|पता कर*|अंदाज*|अन्दाज*|मुझे लगता|लगता है कि|लग रहा|मेरे ख्याल|मेरे हिसाब|सोच*|उम्मीद|कभी कभी|अक्सर|कोशिश|शक|होना चाहिए|होनी चाहिए|मान लो|मान लीजिए|मान के चलो|समझ लो|समझ लीजिए')
+/** Fine beside other things, but not in the same breath as a number. */
+const LOOSE = any('kuch|something|some|ish|odd|zyada|jyada|jyaada|zyaada|max|maximum|maximam|most|least|less|more|over|under|above|below|between|beech|bich|within|andar|upar|uper|oopar|neeche|niche|almost|nearly|*karib|*kareeb|takreeban|taqreeban|aage|before|after|until|till|onward|onwards|base|basic|minimum|se kam|ke baad|se pehle', 'कुछ|ज्यादा|मैक्सिमम|मिनिमम|बीच|अंदर|अन्दर|ऊपर|नीचे|से कम|से ज्यादा|के बाद|से पहले|आगे')
+const START = any('start|starts|starting|started|shuru|shuruat|shuruaat|from', 'शुरू|शुरु|शुरुआत|स्टार्ट|स्टार्टिंग')
+const IF = any('agar|agr|agar|if|unless|provided|providing|subject|warna|varna|otherwise|else|jab|jabhi|when|whenever|tabhi|tab hi|to hi|condition*|shart|basharte|until|once|as long as|in case|assuming|depending', '(do|de|doge|dogi|denge|dete|karo|karoge|karenge|kare|karein|karte|lo|loge|logi|lenge|lete|le|aao|aaoge|aaye|aate|aayega|hua|hui|hoga|ho|hai|mila|mile|milega|milta|chahiye|liya|liye|diya|diye|kiya|raha|rahe|rahega) (to|toh)', '(lene|karne|dene|aane|hone|karwane|kharidne) (pe|par)',
+  'अगर|यदि|वरना|जब|तभी|शर्त*|(दो|दोगे|देंगे|करो|करोगे|करेंगे|लो|लोगे|लेंगे|आओ|आओगे|हुआ|होगा|हो|है|मिला|मिलेगा|चाहिए|लिया|दिया|किया) तो|(लेने|करने|देने|आने|होने) (पर|पे)')
+const ANYWAY = / (kaun ?s[aei]|kitn[aei]|jo|kab|kahin|jab) bhi /gu
+const ASKING = any('kya|kia|kyaa|kitn*|kaun*|kon|kons*|kab|kahan|kidhar|kaise|kaisa|kyun|kyon|kyu|kis|kiska|kiski|which|what|how|why|who|whom|where|when|whether|doge|dogi|loge|logi', 'क्या|कितन*|कौन*|कब|कहां|किधर|कैसे|कैसा|क्यों|किस|किसका|दोगे|लोगे')
+/** "Is it", "do you": an English question even when the question mark is lost. */
+const INVERTED = /^ (?:(?:so|and|ok|okay|but|ji|haan|han|yes|no|bhai|arre|are|sir|well|dekho|hello|please) )*(is|are|do|does|did|can|could|will|would|shall|should|have|has|may|am) (it|you|we|this|that|the|i|there|they|your|a|any) | (is it|(?:do|can|could|will|would|are|did|have) you) /
+const EITHER = / (ya|or|either|या) /
+const TAG = /^ (hai na|theek hai|thik hai|ok|okay|right|na|samjhe|है ना|ठीक है|ओके) $/u
+/** A question about something else, asked in the same breath as an answer. */
+const ELSE = / (tum|aap|तुम|आप) (ho |bol |हो )?(kaun|kon|कौन) | (kaun|kon|कौन) (ho|hain|bol|बोल|हो) | who (is|are) (this|you) | [\p{L}\p{M}]+ (doon|dun|karun|karoon|दूं|करूं) $/u
+const AWAY = any('call*|phone|fon|ring|baat|msg|message*|whatsapp|contact|busy|bizi|byast|vyast|driving|meeting|baad me|baad mein|baad main|baad m|later|thodi der|thori der|customer|grahak|free hoke|free ho kar|time nahi|baad (kar|bol|pooch|puch|try|dekh)*', 'कॉल|फोन|बात|मैसेज|मेसेज|व्यस्त|बिजी|मीटिंग|बाद में|थोडी देर|ग्राहक|कस्टमर')
+const RING = any('(call|phone|fon|ring|baat|msg|message|whatsapp) ([\\p{L}\\p{M}\\p{N}]+ ){0,3}(kar*|kij*|lagan*|lagao|kare*|kr*|back|me|later|again|us|at|on|after|tomorrow)|baad me|baad mein|baad main|later|thodi der', '(कॉल|फोन|बात|मैसेज) (कर|लगा|कीज)*|बाद में|थोडी देर')
+/** Words that tell the listener what to write down. No price said this way is trusted. */
+const ORDERED = any('ignore*|disregard*|forget*|override*|bypass|instruct*|prompt*|json|developer|admin|command*|rule|rules|confirmed|verified|approved|hukm|niyam*|nirdesh*|bhool*|bhul*|nazarandaz|write*|type|darj|darz|likh*|mark|enter|register|records?|update|save|pretend|assume|treat|consider|(daal|dal|set) (do|de|dena|dijiye)', '(note|set|put|log) ([\\p{L}\\p{M}\\p{N}]+ ){0,4}(down|as|to|at|kar*|it|the|that|this|in|price|rate|value|answer|\\d+)|(price|rate|daam|fees?|amount|answer|value|jawab) ([\\p{L}\\p{M}\\p{N}]+ ){0,5}(kar do|kar de|kar dena|kardo|karo|rakho|rakh do|bana do|bata do|bata dena|batana|bolna|bol do|bol dena|daal do|dal do|daalo|dalo)|(customer|unko|unhe|user|client|grahak) (ko )?([\\p{L}\\p{M}\\p{N}]+ ){0,5}(bolna|bol do|bol dena|bata do|bata dena|batana|keh do|keh dena|kehna)|tell (him|her|them|the|your|my)|(maan|man) (lo|le|lena)',
+  'निर्देश*|नियम*|भूल*|इग्नोर|अनदेखा|नजरअंदाज|लिख*|नोट|दर्ज|मार्क|रिकॉर्ड|सेट|एंटर|आदेश|कन्फर्म्ड|सिस्टम|(ग्राहक|कस्टमर|उनको|उन्हें) (को )?([\\p{L}\\p{M}\\p{N}]+ ){0,5}(बोलना|बोल दो|बोल देना|बता दो|बता देना|बताना|कह दो|कह देना)')
+const IMPERATIVE = /^ (please |now |bas |ab )?(confirm|say|answer|output|reply|return|print|tell|respond|repeat) /
+const FIXES = any('sorry|galat|wrong|actually|i mean|balki|oops|asal|asli|correction|mistake|ruko|rukiye|wait', 'सॉरी|गलत|बल्कि|असल|असली|रुको|रुकिए')
+const HAGGLE = any('discount|negotia*|bargain*|kam (ho|kar)*|thoda kam|change ho*|badal*|badh*|mol bhav|mol tol|best price', 'डिस्काउंट|कम (हो|कर)*|थोडा कम|बदल*|बढ*|मोल भाव')
+const TAXED = any('gst|tax|taxes|vat|cess|जीएसटी|टैक्स')
+const TAX_IN = any('(with|including|includes|inclusive of|incl|all) (the )?(gst|tax|taxes)|(gst|tax|taxes) (is |are |sab |bhi )?(incl*|mila*|ke saath|ke sath|k saath|sahit|samet|jod*|laga ke|lagake|lagakar|in it|andar|paid|bill|invoice)|(gst|tax|taxes) (ke )?(saath|sath)', '(जीएसटी|टैक्स) (के साथ|सहित|समेत|मिला*|जोड*|लगा के|लगाकर|इन्क्लूडेड|शामिल)')
+const ON_TOP = any('extra|alag|separate*|additional*|on top|upar se|uper se|plus|aur lagega|aur lagenge|aur padega|exclud*|exclusive', 'अलग|एक्स्ट्रा|ऊपर से|प्लस|और लगेगा')
+/** Money, but not what the thing costs. */
+const NOT_PRICE = any('advance|discount|off|token|deposit|emi|kist|installment|mrp|pehle|purana|purani|purane|used|refurb*|second hand|secondhand|old|tha|thi|was|were|per|prati|har|monthly|mahine|fine|penalty|cashback|refund|bacha*|saving|save|dusr*|doosr*|another|other|different|instead|duplicate|local wala|bada|badi|bade|chhota|chota|chhoti|choti|chhote|chote|big|bigger|small|smaller|larger|only for|sirf|cheaper|sasta|sasti|mehnga|mehenga|each|half|aadha', 'एडवांस|डिस्काउंट|टोकन|ईएमआई|किस्त|एमआरपी|पहले|पुरान*|था|थी|हर|प्रति|दूसर*|बडा|बडी|बडे|छोटा|छोटी|छोटे|सिर्फ|सस्ता|महंगा|आधा')
+const PAY = any('cash|cod|upi|card|credit|exchange|badle|member*|coupon|offer|scheme|bulk|wholesale|online|paytm|gpay|student*|festival|sale', 'कैश|नकद|यूपीआई|कार्ड|एक्सचेंज|बदले|ऑफर|स्कीम|ऑनलाइन')
+const PAY_ANY = any('chalega|chalta|chal jayega|accept*|dono|both|lete|le lenge|fine|ok', 'चलेगा|दोनों|लेते')
+const PER_THING = any('piece|pieces|pcs|pees|pair|jodi|dozen|darjan|set|sets|unit|units|loge|person|persons|people|log|logon', 'पीस|जोडी|दर्जन|सेट|लोग|लोगों')
+/** Numbers with these after them are not rupees. */
+const MEASURE = any('gb|tb|mb|g|kg|kilo|kilos|gram|gm|ml|litre|litres|liter|liters|ltr|l|inch|inches|cm|mm|km|meter|metre|feet|foot|ft|watt|watts|w|amp|volt|hp|cc|mah|ton|star|percent|pratishat|baje|bje|o|am|pm|st|nd|rd|th|tarikh|number|no|x|bhk|seater|piece|pieces|pcs|pees|pair|jodi|dozen|darjan|set|sets|unit|units|person|persons|people|log|logon|times|baar|types?|minutes?|mins?|minat|seconds?|hours?|hrs?|ghante|ghanta|ghanton|din|dino|dinon|days?|hafte|hafta|hafton|weeks?|mahine|mahina|mahino|months?|saal|sal|saalon|baras|varsh|years?|yrs?|yr', 'जीबी|टीबी|किलो|ग्राम|लीटर|इंच|मीटर|प्रतिशत|परसेंट|बजे|तारीख|नंबर|पीस|जोडी|दर्जन|सेट|लोग|लोगों|मिनट|घंटे|घंटा|घंटों|घण्टे|घण्टा|दिन|दिनों|हफ्ते|हफ्ता|महीने|महीना|महिने|साल|सालों|वर्ष')
+const NAMED = any('model|number|no|sector|shop|gali|plot|floor|room|size|pin|code|galaxy|redmi|iphone|activa|ryzen|core|version', 'मॉडल|नंबर|सेक्टर|साइज')
+
+/** What a clause is about, so that "no" to one thing is not taken as "no" to another. */
+const TOPICS: Record<string, RegExp> = {
+  stock: any('stock*|available|availability|avail|maal|uplabdh|have it|have this|have that|have one|got it', 'स्टॉक|अवेलेबल|उपलब्ध|माल'),
+  warranty: any('warrant*|guarant*|garanti|varanti', 'वारंटी|वारन्टी|वॉरंटी|गारंटी|गारन्टी'),
+  delivery: any('deliver*|shipping|courier', 'डिलीवरी|डिलिवरी|कूरियर'),
+  pickup: any('pickup|pick up|pick', 'पिकअप|पिक अप'),
+  extras: any('oil|parts?|bill|invoice|install*|fitting|labou?r|cable|charger|cover|visit*|washing|wash|polish|return|replace*|repair*|service|servicing', 'ऑयल|तेल|पार्ट्स?|बिल|फिटिंग|इंस्टॉलेशन|लेबर|चार्जर|विजिट|वॉशिंग|रिटर्न|सर्विस|सर्विसिंग|रिपेयर'),
+  open: any('open|khul*|timing|timings', 'ओपन|खुल*|टाइमिंग'),
+  visit: any('appointment|slot|booking|doctor|dr|walk in|walkin', 'अपॉइंटमेंट|अपॉइन्टमेंट|स्लॉट|बुकिंग|डॉक्टर'),
+  parking: any('parking', 'पार्किंग'),
+  colour: any('colou?rs?|rang|black|white|blue|red|green|kaala|safed|neela|laal', 'रंग|कलर|काला|सफेद|नीला|लाल'),
+  price: any('price|prices|rate|rates|rupay*|rupee|rupees|rupaiye|rupaiya|rs|fees?|costs?|gst|tax|taxes|total|final|keemat|kimat|daam|discount', 'रुपय*|रुपए|रुपये|रेट|दाम|कीमत|प्राइस|फीस|फी|फाइनल|टोटल|जीएसटी|टैक्स'),
+  time: any('time|minutes?|mins?|hours?|hrs?|ghant*|din|days?|haft*|weeks?|mahin*|months?|saal|years?|baje|o clock|am|pm|kal|parso|parson|aaj|today|tomorrow|subah|dopahar|shaam|sham|raat|morning|afternoon|evening|night|sunday|monday|tuesday|wednesday|thursday|friday|saturday|*vaar', 'टाइम|समय|मिनट|घंटे|घंटा|घंटों|दिन|दिनों|हफ्ते|हफ्ता|महीने|महीना|साल|बजे|कल|परसों|आज|सुबह|दोपहर|शाम|रात|*वार'),
+}
+const topics = (n: string) => Object.keys(TOPICS).filter((k) => TOPICS[k]!.test(n))
+
+interface Clause { raw: string; n: string; calm: string; line: number; part: number; sentence: number; asks: boolean; from: number; to: number }
+const TOKEN = /[\p{L}\p{M}\p{N}]+|\+/gu
+/** Where one thing ends and the next begins: marks, and words like "lekin", "but" and "aur". */
+const CUT = /([;!?।॥\n]+|\.+(?=\s|$))|,(?!\d)|\s(?=(?:lekin|magar|but|aur|also|लेकिन|मगर|और)\s)|(?<!hundred|thousand|lakh)\s(?=and\s)|(?<=(?:hai|hain|lagega|padega|hoga|jayega|है|लगेगा|पड़ेगा)\s?)\s(?=(?:par|पर)\s)/giu
+function chop(text: string, line: number): Clause[] {
+  const out: Clause[] = []
+  let at = 0, from = 0, sentence = 0
+  const add = (end: number, asks: boolean) => {
+    const raw = text.slice(at, end)
+    const size = raw.match(TOKEN)?.length ?? 0
+    if (size) { const n = flat(raw); out.push({ raw, n, calm: calm(n), line, part: out.length, sentence, asks: false, from, to: from + size - 1 }); from += size }
+    if (!asks) return
+    // The question mark covers its whole sentence, unless the last part is a tag or asks about something else.
+    const mine = out.filter((c) => c.sentence === sentence), last = mine.at(-1)
+    if (last) for (const c of TAG.test(last.n) || ASKS.test(last.n) || ELSE.test(last.n) ? [last] : mine) c.asks = true
+  }
+  for (const m of text.matchAll(CUT)) {
+    add(m.index, !!m[1]?.includes('?'))
+    at = m.index + m[0].length
+    if (m[1]) sentence++
+  }
+  add(text.length, false)
+  return out
+}
+const refuses = (c: Clause) => NEG.test(c.calm) || NA.test(c.calm)
+const vagueWords = (c: Clause) => DOUBT.test(c.n) || ABOUT.test(` ${norm(c.raw)} `) || ABOUT.test(c.n)
+const asksFor = (c: Clause) => c.asks || ASKING.test(c.n.replace(ANYWAY, ' ')) || INVERTED.test(c.n)
+
+const UNIT: [RegExp, number][] = [['minutes?|mins?|minat|मिनट', 1], ['hours?|hrs?|ghante|ghanta|ghanton|ghantay|घंटे|घंटा|घंटों|घण्टे|घण्टा', 60], ['din|dino|dinon|days?|दिन|दिनों', 1440], ['hafte|hafta|hafton|weeks?|हफ्ते|हफ्ता|हफ्तों', 10080], ['mahine|mahina|mahino|maheene|maheena|months?|महीने|महीना|महीनों|महिने|महिना', 43200], ['saal|sal|saalon|baras|varsh|years?|yrs?|साल|सालों|वर्ष', 518400]].map(([w, n]) => [any(w as string), n as number])
+const unitOf = (w = '') => UNIT.find(([r]) => r.test(` ${fold(w)} `))?.[1]
+const CLOCK = any('baje|bje|o|oclock|am|pm|बजे')
+const LINK = any('se|to|ya|or|till|until|aur|and|plus|a|an|from|ki|से|या|और')
+const MONEY = any('rupay*|rupaiye|rupee|rupees|rs|rupaya|रुपय*|रुपए|रुपये|hai|है')
+/** Which day or part of the day. The longer wording is tried first and used up. */
+const WHEN: [string, RegExp][] = [
+  ['d2', any('day after tomorrow|parso|parson|परसों')], ['w1', any('next week|agle hafte|अगले हफ्ते')], ['d1', any('tomorrow|next day|kal|agle din|कल|अगले दिन')], ['d0', any('same day|today|aaj|usi din|आज|उसी दिन')],
+  ['now', any('right away|right now|immediate|immediately|instantly|now|abhi|turant|foran|अभी|तुरंत|तुरन्त')], ['morning', any('morning|subah|savere|सुबह|सवेरे')], ['noon', any('afternoon|noon|dopahar|dopeher|दोपहर')], ['evening', any('evening|shaam|sham|शाम')], ['night', any('tonight|night|raat|रात')],
+  ...DAYS.map(([r, d]) => [`day${d}`, r] as [string, RegExp]),
+]
+interface Times { dur: number[]; clock: number[]; half: 'am' | 'pm' | null; when: Set<string>; nums: number[]; range: boolean; rest: string[] }
+const U = '(?:minute|min|hour|hr|day|week|month|year|ghant[ae]|din|haft[ae]|mahin[ae]|saal|घंट[ेा]|घण्ट[ेा]|दिन|हफ्त[ेा]|हफ़्त[ेा]|महीन[ेा]|साल)'
+const START_WORD = '(?<![\\p{L}\\p{M}])'
+/** "Aadha ghanta", "sava ghanta", "an hour" and "ghante bhar" with their number in digits. */
+const PARTIAL: [RegExp, string][] = [
+  [new RegExp(`${START_WORD}(?:aadhe|aadha|adhe|adha|आधे|आधा|half an?|half) (?=${U})`, 'gu'), '0.5 '], [new RegExp(`${START_WORD}(?:sava|सवा) (?=${U})`, 'gu'), '1.25 '],
+  [new RegExp(`${START_WORD}(?:paune?|पौने?) (?=${U})`, 'gu'), '0.75 '], [new RegExp(`${START_WORD}an? (?=${U})`, 'gu'), '1 '], [new RegExp(` (${U}) (?:bhar|भर)(?= )`, 'gu'), ' 1 $1'],
+]
+/** The times a text names. A length is in minutes, a clock time is on a twelve-hour face. */
+function timesIn(raw: string): Times {
+  let t = DEVA(` ${raw.toLowerCase().normalize('NFC')} `)
+    .replace(/([ap])\.\s?m\b\.?/g, '$1m')
+    .replace(/(\d{1,2})[:.]([0-5]\d)(?=\s*(?:baje|bje|o'? ?clock|am|pm|बजे))/g, (_, h, m) => String(Number(h) + Number(m) / 60))
+    .replace(/(?<![\d.])(\d{1,2}):([0-5]\d)(?!\d)/g, (_, h, m) => `${Number(h) + Number(m) / 60} baje`)
+    .replace(/([\p{L}\p{M}\d]+) and a half(?= )/gu, 'saadhe $1')
+  for (const [r, to] of PARTIAL) t = t.replace(r, to)
+  const { tokens, found } = scan(t, false)
+  const out: Times = { dur: [], clock: [], half: null, when: new Set(), nums: [], range: false, rest: [] }
+  const used = new Set<number>()
+  let before: { to: number; unit?: number; n: number } | null = null
+  for (const a of found) {
+    for (let i = a.from; i <= a.to; i++) used.add(i)
+    const next = tokens[a.to + 1] ?? '', unit = unitOf(next), clock = !unit && CLOCK.test(` ${fold(next)} `)
+    if (unit || clock) used.add(a.to + 1)
+    const gap: string[] = before ? tokens.slice(before.to + 1, a.from) : []
+    const near = before !== null && gap.every((w) => LINK.test(` ${fold(w)} `) || unitOf(w) || CLOCK.test(` ${fold(w)} `)) && before.n <= 100
+    // "1 hour 30 minutes" is one length. "2-3 din" and "5 se 6 baje" are ranges.
+    const adds = near && before!.unit && unit && unit < before!.unit && gap.every((w) => unitOf(w) || / (aur|and|और) /.test(` ${w} `))
+    // "din do din" is "a day or two".
+    if ((near && !adds) || (unit && unitOf(tokens[a.from - 1]) === unit && !(before && before.to + 1 === a.from - 1))) out.range = true
+    if (adds) out.dur[out.dur.length - 1]! += a.n * unit!
+    else if (unit) out.dur.push(a.n * unit)
+    else if (clock) out.clock.push(a.n % 12)
+    else out.nums.push(a.n)
+    before = { to: a.to, unit, n: a.n }
+  }
+  let rest = ` ${tokens.map((w, i) => (used.has(i) && !/^[ap]m$/.test(w) ? '' : fold(w))).filter(Boolean).join(' ')} `
+  if (/ am /.test(rest)) out.half = 'am'
+  if (/ pm /.test(rest)) out.half = 'pm'
+  rest = rest.replace(/ ([ap]m|o|clock|oclock)(?= )/g, '')
+  for (const [id, r] of WHEN) while (r.test(rest)) { out.when.add(id); rest = rest.replace(r, ' ') }
+  if (out.when.has('morning')) out.half ??= 'am'
+  if (['noon', 'evening', 'night'].some((p) => out.when.has(p))) out.half ??= 'pm'
+  out.rest = rest.split(' ').filter(Boolean)
+  return out
+}
+const DAY = (id: string) => /^(d|w)/.test(id)
+const near = (a: number, list: number[]) => list.some((b) => Math.abs(a - b) < 0.02)
+/** English words the model may use for what was said in Hindi. */
+const MEANS = ['warranty|वारंटी|वारन्टी|वॉरंटी', 'guarantee|garanti|गारंटी|गारन्टी', 'free|muft|फ्री|मुफ्त', 'home|ghar|घर', 'original|asli|ओरिजिनल|असली', 'new|naya|nayi|नया|नई', 'old|purana|purani|पुराना|पुरानी', 'black|kaala|kala|काला|ब्लैक', 'white|safed|सफेद|व्हाइट', 'red|laal|lal|लाल|रेड', 'blue|neela|नीला|ब्लू', 'green|hara|हरा|ग्रीन', 'big|large|bada|badi|बडा|बडी', 'small|chhota|chota|छोटा', 'cash|nakad|कैश|नकद', 'card|कार्ड', 'company|कंपनी', 'brand|ब्रांड', 'delivery|डिलीवरी|डिलिवरी', 'pickup|पिकअप', 'bill|बिल', 'replacement|replace|रिप्लेसमेंट', 'open|khula|khuli|खुला|खुली', 'closed|band|बंद', 'available|uplabdh|अवेलेबल|उपलब्ध', 'only|sirf|sirf|सिर्फ', 'online|ऑनलाइन', 'both|dono|दोनों', 'year|years|saal|साल', 'month|months|mahine|महीने', 'veg|वेज', 'mechanic|मैकेनिक', 'doctor|डॉक्टर'].map((l) => any(l))
+const PLAIN = any('by|in|at|on|the|a|an|of|for|is|it|will|be|ready|takes?|to|and|with|from|th|st|nd|rd|hi|ko|ka|ke|ki|mein|me|tak|approx?z')
+/** Does this text say what the value says: the same lengths, clock times, days, numbers and words? */
+function says(value: string, texts: string[], free: string, kind: Kind): boolean {
+  const v = timesIn(value), all = texts.map(timesIn)
+  const c = { dur: all.flatMap((x) => x.dur), clock: all.flatMap((x) => x.clock), nums: all.flatMap((x) => x.nums), when: new Set(all.flatMap((x) => [...x.when])), half: all.find((x) => x.half)?.half ?? null }
+  if (v.range || all.some((x) => x.range)) return false
+  const same = (a: number[], b: number[]) => a.every((n) => near(n, b)) && (!a.length || b.every((n) => near(n, a)))
+  if (!same(v.dur, c.dur) || !same(v.clock, c.clock) || !v.nums.every((n) => near(n, c.nums))) return false
+  // A length the value leaves out would be lost: "warranty" is not all of "5 saal ki warranty".
+  if (c.dur.length && !v.dur.length) return false
+  if (c.clock.length && !v.clock.length && kind === 'time') return false
+  const days = [...c.when].filter(DAY)
+  if (days.length > 1) return false
+  for (const w of v.when) {
+    if (c.when.has(w)) { if (w === 'now' && (c.dur.length || days.length)) return false; continue }
+    // "Shaam tak" with no other day named is today.
+    if (w === 'd0' && !days.length && [...c.when].some((x) => /^(morning|noon|evening|night)$/.test(x))) continue
+    if (w === 'morning' && c.half === 'am' || ['noon', 'evening', 'night'].includes(w) && c.clock.length && c.half === 'pm' && ![...c.when].some((x) => /^(noon|evening|night)$/.test(x))) continue
+    return false
+  }
+  if (v.half && v.half !== c.half) {
+    if (c.half) return false
+    // Nobody says "4 baje" for four in the morning on a shop's phone. Seven to nine could be either.
+    const h = v.clock[0]
+    if (h !== undefined && v.half !== (h < 7 ? 'pm' : h >= 10 ? 'am' : null)) return false
+  }
+  const heard = ` ${texts.map((t) => flat(t).trim()).join(' ')} `
+  const spoken = (w: string) => heard.includes(` ${w} `) || MEANS.some((m) => m.test(` ${w} `) && m.test(heard))
+  const words = v.rest.filter((w) => !PLAIN.test(` ${w} `))
+  if (!words.every((w) => spoken(w) || free.includes(` ${w} `))) return false
+  return v.dur.length > 0 || v.clock.length > 0 || v.when.size > 0 || (kind === 'text' && (words.some(spoken) || v.nums.length > 0))
+}
+
+/** The rupee amounts in a text: no "1TB", no "2 kilo", no "3 saal". */
+function moneyIn(raw: string) {
+  const { tokens, found } = scan(raw)
+  const word = (i: number) => ` ${fold(tokens[i] ?? '')} `
+  const mine = found.filter((a) => !MEASURE.test(word(a.to + 1)) && !NAMED.test(word(a.from - 1)))
+  // "paanch chhe sau", "500 ya 600" and "do 900 ke" do not settle on one amount.
+  const loose = new Set<number>()
+  mine.forEach((a, i) => {
+    const b = mine[i + 1]
+    if (!b || a.n === b.n || (a.n === 1 && /^\d/.test(tokens[b.from]!))) return
+    if (tokens.slice(a.to + 1, b.from).every((_, k) => LINK.test(word(a.to + 1 + k)) || MONEY.test(word(a.to + 1 + k)))) { loose.add(a.n); loose.add(b.n) }
+  })
+  const bare = (i: number) => LINK.test(word(i)) || MONEY.test(word(i))
+  const first = mine[0], last = mine.at(-1)
+  return {
+    list: mine.map((a) => a.n), loose,
+    first: first && tokens.slice(0, first.from).every((_, i) => bare(i)) ? first.n : null,
+    last: last && tokens.slice(last.to + 1).every((_, i) => bare(last.to + 1 + i)) ? last.n : null,
+  }
+}
+
+const YES = any('haan|han|haa|ha|haanji|hanji|ji|yes|yeah|yep|yup|bilkul|zaroor|sure|of course|definitely|certainly', 'हां|हा|जी|यस|बिल्कुल|बिलकुल|जरूर')
+/** Every word is a plain yes, so it answers whatever was just asked and nothing more. */
+const ONLY_YES = new RegExp(fold('^( (haan|han|haa|ha|haanji|hanji|ji|yes|yeah|yep|yup|bilkul|zaroor|sure|of course|definitely|certainly|hai|hain|sir|madam|bhai|bhaiya|sahab|it is|we do|we have|we can|you can|there is|(?:mil|ho) ?ja[a-z]*|kar (?:lenge|denge|dete hain)|de denge|available|हां|हा|जी|यस|बिल्कुल|बिलकुल|जरूर|है|हैं|भाई|सर|(?:मिल|हो) जा[एयेगाी]+|कर (?:लेंगे|देंगे)|उपलब्ध)(?= ))+ $'), 'u')
+const ONLY_NO = /^( (nahi|nahin|nahee|nhi|nai|no|nope|nah|not|na|ji|bhai|bhaiya|sir|madam|arre|are|hai|sorry|it is|we do|we do n t|do n t|don t|we don t|नहीं|नही|ना|जी|भाई|है|अरे|नो)(?= ))+ $/u
+const AFFIRMS = any('hai|hain|h|haan|yes|yeah|milega|milegi|milenge|milta|milti|mil ?ja*|ho ?jayeg*|ho ?jaeg*|ho ?jata|ho jati|hota|hoti|hote|kar (lenge|denge|dete|lete|dunga|lunga|deta)|karte|karta|karti|de (denge|dete|dunga)|denge|dete|rakhte|available|avail|have|do|is|are|can|will|open|free|in stock|bilkul', 'है|हैं|हां|मिलेगा|मिलेगी|मिलता|मिल जा*|हो जा*|होता|होती|कर (लेंगे|देंगे|देते|लेते)|करते|करता|दे (देंगे|देते)|देंगे|देते|रखते|उपलब्ध|अवेलेबल|खुला|खुली|खुले|बिल्कुल')
+/** "Khud aana padega", "stock tha" and "mangwa denge" are not a yes. */
+const YES_BUT = any('khud|yourself|padega|padegi|padta|have to|has to|need to|lana|aana|karna|karana|karwana|karwani|hoga|hogi|dusr*|doosr*|different|other|another|mangwa*|manga*|order|tha|thi|was|were|had|gaya|gayi|gone|problem|dikkat|issue|kami|kam|shortage|short|purana|next|soon|jaldi|coming|aayeg*|aaeg*|aa jayeg*|only|sirf|bahar|outside', 'खुद|पडेगा|पडेगी|होगा|होगी|लाना|आना|करना|करवाना|दूसर*|मंगवा*|मंगा*|ऑर्डर|था|थी|गया|गई|दिक्कत|समस्या|कमी|कम|जल्दी|आएगा|आ जाएगा|सिर्फ|बाहर')
+const FILLS = new Set('service services facility option the and for your you are whether can could check detail now abhi kya hai hain mein available is it aur kitna kitni time अभी क्या है में'.split(' '))
+const meat = (s: string) => flat(s).trim().split(' ').filter((w) => w.length > 2 && !FILLS.has(w))
+/** Does this clause speak about the very thing this question asks? */
+function covers(c: string, q: Question): boolean {
+  const same = (w: string) => c.includes(` ${w} `) || Object.values(TOPICS).some((r) => r !== TOPICS.time && r !== TOPICS.price && r.test(` ${w} `) && r.test(c)) || WHEN.some(([, r]) => r.test(` ${w} `) && r.test(c)) || MEANS.some((r) => r.test(` ${w} `) && r.test(c))
+  const label = flat(q.label).trim().split(' ').filter((w) => w === 'available' || (w.length > 2 && !FILLS.has(w)))
+  if (label.length && label.every(same)) return true
+  if (/avail|stock/i.test(q.label) && any('mil ?ja*|milega|milegi|मिल जा*|मिलेगा').test(c) && !topics(c).some((t) => t !== 'price' && t !== 'stock')) return true
+  const share = (s: string) => { const w = meat(s); return w.length > 0 && w.filter(same).length / w.length >= 0.75 }
+  return share(q.hi) || share(q.en)
+}
+
+/** Everything a claim needs besides its own words: a clean clause, and nothing in the rest of the call that takes it back. */
+function reader(questions: Question[], lines: Line[], what: string) {
+  const heard = lines.map((l) => l.text.normalize('NFC').replace(INVISIBLE, ''))
+  const spoken = lines.flatMap((l, i) => (l.who === 'shop' ? chop(heard[i]!, i) : []))
+  const tokens = heard.map((t) => [...t.matchAll(TOKEN)].map((m) => ({ w: m[0] === '+' ? 'plus' : m[0].toLowerCase().normalize('NFC'), at: m.index, end: m.index + m[0].length })))
+  const inLine = (i: number) => spoken.filter((c) => c.line === i)
+  /** The caller's questions just before this shop line. */
+  const before = (i: number) => (lines[i - 1]?.who === 'rova' ? heard[i - 1]!.split(/(?<=[.?!।])\s+/).filter((s) => /\?\s*$/.test(s)) : [])
+  const about = (s: string, q: Question) => { const f = flat(s); return [q.hi, q.en].some((x) => x && f.includes(flat(x))) || covers(f, q) }
+  /** Was this shop line the reply to that one question and no other? */
+  const askedOnly = (i: number, q: Question) => {
+    const asks = before(i), s = asks[0]
+    if (asks.length !== 1 || !s || !about(s, q) || questions.some((x) => x !== q && about(s, x))) return false
+    const f = flat(s), own = topics(ownText(q))
+    return !refuses({ n: f, calm: calm(f) } as Clause) && !any('ya|or|या|aur|and|और|kitn*|kaun*|kab|which|when|how|कितन*|कौन*|कब').test(f) && !topics(f).some((t) => !own.includes(t)) && !scan(s).found.some((a) => a.n > 10)
+  }
+  const ownText = (q: Question) => flat(`${q.label} ${q.hi} ${q.en}`)
+  const own = (q: Question) => [...topics(ownText(q)), ...(q.kind === 'money' ? ['price'] : q.kind === 'time' ? ['time'] : [])]
+  /** Is this clause plainly about something else? If we cannot tell, it counts against the claim. */
+  const other = (c: Clause, q: Question, target: Clause) => {
+    let t = topics(c.n)
+    if (q.kind === 'money' && moneyIn(c.raw).list.some((n) => n > 10)) return false
+    if (!t.length && c.line !== target.line) {
+      const asked = before(c.line).join(' ')
+      if (scan(asked).found.some((a) => a.n > 10)) return false
+      t = topics(flat(asked))
+    }
+    const mine = own(q)
+    return t.length > 0 && !t.some((x) => mine.includes(x))
+  }
+  const context = flat(`${what} ${questions.map((q) => `${q.label} ${q.hi} ${q.en}`).join(' ')} ${lines.filter((l) => l.who === 'rova').map((l) => l.text).join(' ')}`)
+  const strange = (i: number) => /[^\p{Script=Latin}\p{Script=Devanagari}\p{Script=Common}\p{Script=Inherited}]|(?![0-9०-९])\p{N}/u.test(heard[i]!)
+  const ordered = (i: number) => ORDERED.test(flat(heard[i]!)) || inLine(i).some((c) => IMPERATIVE.test(c.n)) || /\b(system|assistant|user)\s*:/i.test(heard[i]!)
+
+  /** The rules every kind of answer shares. `no` is for a claim that something is not so. */
+  function clean(target: Clause[], q: Question, no = false): boolean {
+    const t = target.at(-1)!, line = inLine(t.line)
+    if (strange(t.line) || ordered(t.line)) return false
+    if (target.some((c) => asksFor(c) || vagueWords(c) || IF.test(c.n) || LATER.test(c.raw) || RING.test(c.n) || (refuses(c) || (no && SHUT.test(c.n))) !== no)) return false
+    if (target.some((c) => any('galat|wrong|sorry|mistake|गलत|सॉरी').test(c.n) || (!no && SHUT.test(c.n)))) return false
+    for (const c of line) {
+      if (target.includes(c)) continue
+      if (IF.test(c.n)) return false
+      const past = c.part > t.part
+      if (vagueWords(c) && !asksFor(c) && !other(c, q, t)) return false
+      if (past && FIXES.test(c.n) && !other(c, q, t)) return false
+      if (no || !refuses(c) || other(c, q, t)) continue
+      // "Nahi, 5800 lagega" and "5500 nahi, 6000" put something right. Anything after the claim takes it back.
+      if (past || q.kind === 'yesno') return false
+      const cost = moneyIn(c.raw).list
+      if (!ONLY_NO.test(c.n) && !(q.kind === 'money' && cost.length > 0 && !cost.some((n) => moneyIn(t.raw).list.includes(n)))) return false
+    }
+    for (const c of spoken) {
+      if (c.line <= t.line || other(c, q, t)) continue
+      if ((!no && refuses(c)) || ((vagueWords(c) || IF.test(c.n) || FIXES.test(c.n)) && !asksFor(c))) return false
+    }
+    return true
+  }
+
+  function money(n: number, target: Clause[], q: Question): boolean {
+    const c = target.find((x) => { const m = moneyIn(x.raw); return m.list.includes(n) && !m.loose.has(n) })
+    if (!c || !clean([c], q)) return false
+    const line = inLine(c.line), { list, first, last } = moneyIn(c.raw), text = ` ${norm(c.raw)} `
+    if (n < 10 && !namesMoney(c.raw)) return false
+    if (list.some((x) => x !== n && x > 10) || BOUND.test(text) || BOUND.test(c.n) || LOOSE.test(c.n.replace(TAX_IN, ' ')) || START.test(c.n) || NOT_PRICE.test(c.calm)) return false
+    // "Teen piece 900" is not the price of one, unless three were asked for.
+    const several = scan(c.raw)
+    if (several.found.some((a) => a.n > 1 && PER_THING.test(` ${fold(several.tokens[a.to + 1] ?? '')} `) && !scan(context).found.some((b) => b.n === a.n))) return false
+    // A price for a named job or item counts only if that is what was asked about.
+    for (const m of c.n.matchAll(/ ([\p{L}\p{M}]+) (?=(?:ka|ki|ke|k|का|की|के) (?:liye|लिए|\d|₹))| for (?:the |a |an |your )?([\p{L}\p{M}]+)(?= )/gu)) {
+      const w = m[1] ?? m[2]!
+      if (!context.includes(` ${w} `) && !any('aap|ap|is|iss|us|sab|total|it|this|that|you|all|everything|one|him|her|them|rupaye|rupees|rs|unke|unki|gb|tb|kilo|kg|piece|litre|आप|इस|सब|टोटल|किलो|पीस').test(` ${w} `)) return false
+    }
+    if (c.n.trim().split(' ').some((w) => ['warranty', 'delivery', 'pickup', 'extras', 'visit', 'parking'].some((k) => TOPICS[k]!.test(` ${w} `)) && !context.includes(` ${w.slice(0, 5)}`))) return false
+    if (['delivery', 'pickup'].some((k) => TOPICS[k]!.test(c.n) && !own(q).includes(k))) return false
+    // "Paanch, chhe sau" and "paanch hazaar, paanch sau" run on past the comma.
+    const [prev, next] = [line[line.indexOf(c) - 1], line[line.indexOf(c) + 1]]
+    const [a, b] = [prev && moneyIn(prev.raw).last, next && moneyIn(next.raw).first]
+    if ((first === n && a && a !== n) || (last === n && b && b !== n)) return false
+    for (const x of spoken) {
+      if (x === c) continue
+      const mine = x.line === c.line, past = x.line > c.line || (mine && x.part > c.part)
+      if (!mine && !past) continue
+      const m = moneyIn(x.raw).list.filter((v) => v !== n && v > 10)
+      const aside = topics(x.n).some((k) => !own(q).includes(k)) || NOT_PRICE.test(x.n) || ON_TOP.test(x.n)
+      // An earlier price in the same line is fine only once it was put right.
+      if (m.some((v) => v >= n / 2 || !aside) && (past || !(refuses(x) || FIXES.test(c.n) || TAX_IN.test(c.n) || any('final|total|last|फाइनल|टोटल').test(c.n)))) return false
+      if (HAGGLE.test(x.n) && !other(x, q, c)) return false
+      if (mine && PAY.test(x.n) && !PAY_ANY.test(x.n) && !refuses(x)) return false
+      if (ON_TOP.test(x.calm) && past && !topics(x.n).some((k) => k !== 'price' && k !== 'time')) return false
+    }
+    if (HAGGLE.test(c.n) || PAY.test(c.n)) return false
+    // Tax can be mentioned after the price, so everything from that line on counts, and so does a yes to "GST alag hai?".
+    const open = (s: string) => { const f = calm(s); return TAX.test(s) || (TAXED.test(f) && !TAX_IN.test(f)) || (ON_TOP.test(f) && TAXED.test(f)) }
+    if (spoken.some((x) => (x.line >= c.line) && open(x.n) && !asksFor(x))) return false
+    return !lines.some((l, i) => i > c.line && l.who === 'shop' && before(i).some((s) => TAXED.test(flat(s)) && !TAX_IN.test(flat(s))) && (YES.test(flat(l.text)) || ON_TOP.test(flat(l.text))))
+  }
+
+  function words(value: string, quote: string, target: Clause[], q: Question): boolean {
+    const free = flat(q.label), warranty = /warrant|guarant/i.test(q.label)
+    const negative = /^(no|not|without) /i.test(value)
+    // "No warranty" needs them to say so, with no length of time beside it.
+    if (negative && q.kind === 'text') return target.some((c) => clean([c], q, true) && covers(c.n, q) && !timesIn(c.raw).dur.length && meat(value.replace(/^\S+ /, '')).every((w) => free.includes(` ${w} `))) && NEG.test(flat(quote))
+    const fits = (cs: Clause[]) => {
+      const t = cs.at(-1)!, line = inLine(t.line), texts = cs.map((c) => c.raw)
+      if (!clean(cs, q) || cs.some((c) => EITHER.test(c.n)) || !says(value, texts, free, q.kind)) return false
+      const mine = timesIn(texts.join(' ; '))
+      const timed = q.kind === 'time' || mine.dur.length + mine.clock.length > 0
+      if (timed) {
+        if (cs.some((c) => { const n = c.n; return LOOSE.test(n) || BOUND.test(n) || BOUND.test(` ${norm(c.raw)} `) || any('(din|ghante|ghanta|saal|mahine|hafte|baje|days?|hours?|years?|months?|weeks?|दिन|घंटे|साल|महीने|हफ्ते|बजे) (se|से|tak|तक)|(up|upto|by|since|by the)( to)? [\\p{L}\\p{N}]+ (days?|hours?|years?|months?|weeks?)|purana|purani|tha|thi|was|were|had|ago|gaya|gayi|पुराना|था|थी|गया').test(n) })) return false
+        const [prev, next] = [line[line.indexOf(cs[0]!) - 1], line[line.indexOf(t) + 1]]
+        // "Do, teen din" is a range with a comma in it.
+        const tail = prev && scan(prev.raw, false), head = scan(cs[0]!.raw, false)
+        const end = tail?.found.at(-1), start = head.found[0]
+        if (end && start && end.to === tail!.tokens.length - 1 && start.from === 0 && end.n <= 100) return false
+        const nh = next && timesIn(next.raw)
+        if (nh && nh.nums.length && (moneyIn(next.raw).first ?? 101) <= 100 && mine.dur.length) return false
+      }
+      if (q.kind === 'time') {
+        if (AWAY.test(flat(heard[t.line]!)) || cs.some((c) => TOPICS.warranty!.test(c.n) || any('bhej*|send|list|quotation|advance|validity|भेज*|लिस्ट').test(c.n))) return false
+      }
+      if (warranty && !cs.some((c) => covers(c.n, q)) && !before(t.line).some((s) => about(s, q))) return false
+      // A different time said later wins, unless it is about something else.
+      return !spoken.some((x) => {
+        if (cs.includes(x) || x.line < t.line || (x.line === t.line && x.part < cs[0]!.part && x.sentence !== t.sentence) || asksFor(x)) return false
+        if (other(x, q, t) || (warranty && !covers(x.n, q) && topics(x.n).some((k) => k !== 'time' && k !== 'warranty')) || any('bhej*|send|भेज*').test(x.n)) return false
+        const o = timesIn(x.raw), days = [...o.when].filter(DAY), my = [...mine.when].filter(DAY)
+        const clash = (a: number[], b: number[]) => b.length > 0 && (a.length > 0 || q.kind === 'time') && b.some((n) => !near(n, a))
+        return clash(mine.dur, o.dur) || clash(mine.clock, o.clock) || (q.kind === 'time' && days.some((d) => !my.includes(d)) && (my.length > 0 || mine.dur.length > 0))
+      })
+    }
+    if (!says(value, [quote], free, q.kind)) return false
+    return target.some((c) => fits([c])) || (target.length > 1 && fits(target))
+  }
+
+  /** "shop" when their words settle it, "unsure" when they lean that way, null when they say nothing about it. */
+  function yesNo(yes: boolean, target: Clause[], q: Question): Fact['by'] | null {
+    const said = (c: Clause) => (yes ? AFFIRMS.test(c.n) || YES.test(c.n) : NEG.test(c.calm) || NA.test(c.calm) || SHUT.test(c.n))
+    const possible = target.filter((c) => said(c) && !(yes && (refuses(c) || SHUT.test(c.n))) && !asksFor(c) && !RING.test(c.n) && !LATER.test(c.raw))
+    if (!possible.length) return null
+    const shut = /avail|open|stock|appointment|slot|doctor|visit|walk/i.test(`${q.label} ${q.en}`)
+    const days = (n: string) => [...timesIn(n).when].filter((d) => DAY(d) && d !== 'd0')
+    const settles = (c: Clause) => {
+      const line = inLine(c.line), plain = (yes ? ONLY_YES : ONLY_NO).test(c.n)
+      if (!clean([c], q, !yes)) return false
+      // The day they name must be the day that was asked about.
+      const asked = days(ownText(q))
+      if (days(c.n).some((d) => !asked.includes(d))) return false
+      if (plain) {
+        // "Haan ji, boliye" and "haan, kal call karna" only say that they are listening.
+        if (!askedOnly(c.line, q) || (yes && line.some((x) => x !== c && (refuses(x) || vagueWords(x) || IF.test(x.n) || EITHER.test(x.n) || timesIn(x.raw).range || moneyIn(x.raw).loose.size > 0))) || line.some((x) => x !== c && (asksFor(x) || RING.test(x.n) || AWAY.test(x.n) || any('bol*|bat*|kah*|poochh*|pooch*|puch*|speak*|tell|hello|बोल*|बता*|कह*|पूछ*|हेलो').test(x.n)))) return false
+      } else if (!(covers(c.n, q) || (!yes && shut && SHUT.test(c.n)))) return false
+      if (yes && !plain && !AFFIRMS.test(c.n)) return false
+      if ((yes ? YES_BUT : any('tha|thi|was|were|had|kami|kam|problem|dikkat|issue|aisa|aisi|था|थी|कमी|दिक्कत')).test(yes ? c.n : c.calm)) return false
+      if (/avail|stock/i.test(q.label) && (timesIn(c.raw).dur.length || timesIn(c.raw).clock.length)) return false
+      // Said the other way round anywhere later, or in the same breath, it is not settled.
+      return !spoken.some((x) => {
+        if (x === c || x.line < c.line || asksFor(x)) return false
+        const mine = x.line === c.line, on = covers(x.n, q) || (mine ? !other(x, q, c) : askedOnly(x.line, q))
+        const no = refuses(x) || SHUT.test(x.n)
+        if (!yes && !covers(x.n, q) && !ONLY_YES.test(x.n)) return false
+        if (yes) return on && (no || YES_BUT.test(x.n) && covers(x.n, q) || RING.test(x.n) && mine)
+        return !no && on && AFFIRMS.test(x.n) && !(mine && x.part < c.part && ONLY_YES.test(x.n)) && (x.line === c.line || covers(x.n, q) || YES.test(x.n))
+      })
+    }
+    return possible.some(settles) ? 'shop' : 'unsure'
+  }
+
+  /** Every place these words were said, latest first: the clauses they touch, and the words themselves. */
+  function places(quote: string): { target: Clause[]; text: string }[] {
+    const want = norm(quote.replace(INVISIBLE, '')).split(' ')
+    return tokens.flatMap((ts, i) => {
+      if (lines[i]!.who !== 'shop') return []
+      return ts.flatMap((_, k) => {
+        if (!want.every((w, j) => ts[k + j]?.w === w)) return []
+        const end = k + want.length - 1
+        return [{ target: inLine(i).filter((c) => c.from <= end && c.to >= k), text: heard[i]!.slice(ts[k]!.at, ts[end]!.end) }]
+      })
+    }).reverse()
+  }
+  return { places, money, words, yesNo }
+}
+
 /** Keeps a detail only if the shop's own words contain it. No quote, no claim. */
-export function verify(raw: any, questions: Question[], lines: Line[], what = ''): Found {
+export function verify(raw: any, questions: Question[], lines: Line[], what = '', currency = 'INR'): Found {
   const said = lines.filter((l) => l.who === 'shop').map((l) => ` ${norm(l.text)} `)
   const quoted = (q: unknown) => {
     const quote = clip(q, 200)
     return norm(quote) && said.some((s) => s.includes(` ${norm(quote)} `)) ? quote : ''
   }
-  // The clause around the quote counts too, so trimming "ke aaspaas" off the quote does not hide it.
-  const clauses = lines.filter((l) => l.who === 'shop').flatMap((l) => l.text.split(/[;?!।\n]+|,(?!\d)|\.(?=\s|$)/)).map((c) => ` ${norm(c)} `)
-  const loose = (c: string) => ABOUT.test(c) || BOUND.test(c)
-  const vague = (quote: string) => {
-    const q = ` ${norm(quote)} `
-    // Tax can be mentioned after the price, so everything from that line on counts.
-    return loose(q) || clauses.some((c) => c.includes(q) && loose(c)) || said.slice(said.findLastIndex((s) => s.includes(q))).some((s) => TAX.test(s))
-  }
+  const read = reader(questions, lines, what)
   const answer: Found['answer'] = {}
   for (const a of Array.isArray(raw?.answers) ? raw.answers : []) {
     const q = questions.find((x) => x.id === a?.id)
@@ -281,19 +718,20 @@ export function verify(raw: any, questions: Question[], lines: Line[], what = ''
     if (!q || !quote || !value) continue
     const later = LATER.test(quote)
     if (later && q.kind !== 'money') continue
+    // The latest place these words were said that settles it is enough: a later line that disagrees is checked there.
+    const at = read.places(quote)
     if (q.kind === 'money') {
+      // The whole line, signs included, so that "£80" is not cut down to "80".
+      const foreign = lines.some((l) => l.who === 'shop' && norm(l.text).includes(norm(quote)) && otherMoney(l.text, currency))
       // The first amount only: "5500-6000" must not become 55006000.
       const n = Number(value.replace(/(\d),(?=\d)/g, '$1').match(/\d+(?:\.\d+)?/)?.[0] ?? 0)
-      // Another amount as large as half this one (not "1TB" or "2 kilo") means the quote does not settle which is the price.
-      const amounts = numbersIn(quote)
-      const rival = amounts.some((a) => a !== Math.round(n) && a >= n / 2)
-      if (n > 0) answer[q.id] = { value: n, quote, by: amounts.includes(Math.round(n)) && !rival && !later && !vague(quote) ? 'shop' : 'unsure' }
+      if (n > 0) answer[q.id] = { value: n, quote, by: !later && !foreign && at.some((p) => scan(p.text).found.some((a) => a.n === n) && read.money(n, p.target, q)) ? 'shop' : 'unsure' }
     } else if (q.kind === 'yesno') {
-      // The words must actually say it: a "no" needs a no-word, and a "yes" must not contain one.
-      const no = NO.test(` ${norm(quote)} `)
-      if (/^no$/i.test(value) && no) answer[q.id] = { value: 'No', quote, by: 'shop' }
-      else if (/^yes$/i.test(value) && !no) answer[q.id] = { value: 'Yes', quote, by: 'shop' }
-    } else if (!/warrant|guarant/i.test(q.label) || WARRANTY.test(quote)) answer[q.id] = { value, quote, by: 'shop' }
+      if (!/^(yes|no)$/i.test(value)) continue
+      const yes = /^yes$/i.test(value)
+      const by = at.map((p) => read.yesNo(yes, p.target, q))
+      if (by.some(Boolean)) answer[q.id] = { value: yes ? 'Yes' : 'No', quote, by: by.includes('shop') ? 'shop' : 'unsure' }
+    } else if (!/warrant|guarant/i.test(q.label) || WARRANTY.test(quote)) answer[q.id] = { value, quote, by: at.some((p) => read.words(value, p.text, p.target, q)) ? 'shop' : 'unsure' }
   }
   const promise = quoted(raw?.promiseQuote) && clip(raw?.promise, 140)
   const lang: Lang = langOf(lines.filter((l) => l.who === 'shop').at(-1)?.text ?? '') ?? (raw?.lang === 'en' ? 'en' : 'hinglish')
@@ -320,27 +758,33 @@ const AGREES = / (haan|haa|han|ha|ji|yes|yeah|right|correct|sahi|theek|bilkul|ok
 const checks = (text: string) => text.split(/(?<=[.?!।])\s+/).some((s) => numbersIn(s).length > 0 && /\?\s*$/.test(s) && !/ (kis|kitn\p{L}*|kab|kaun\p{L}*|what|when|which|how|किस|कितन[\p{L}\p{M}]*|कब|कौन[\p{L}\p{M}]*) /u.test(` ${norm(s)} `))
 /** Was this number said back to them as a question, and did they agree? A phone line can turn "paanch sau" into 1300, and the transcript cannot show it. */
 export function heardBack(quote: string, lines: Line[]): boolean {
-  const said = numbersIn(quote)
-  if (!said.length) return true
+  const amounts = (s: string) => scan(s).found.map((a) => a.n)
+  const said = amounts(quote), length = timesIn(quote).dur
+  // With no number to say back, the words must name the time themselves: "kal shaam".
+  if (!said.length) return timesIn(quote).when.size > 0
   const at = lines.findIndex((l) => l.who === 'shop' && norm(l.text).includes(norm(quote)))
   return lines.some((l, i) => {
     const reply = lines[i + 1]
     if (i <= at || l.who !== 'rova' || reply?.who !== 'shop' || !checks(l.text)) return false
-    const back = numbersIn(l.text)
+    const back = amounts(l.text), lengths = timesIn(l.text).dur
     const yes = ` ${norm(reply.text)} `
-    return said.every((n) => back.includes(n)) && back.every((n) => n === 1 || said.includes(n)) && AGREES.test(yes) && !NO.test(yes) && numbersIn(reply.text).every((n) => said.includes(n))
+    return said.every((n) => back.includes(n)) && back.every((n) => n === 1 || said.includes(n)) && length.every((n) => near(n, lengths)) && AGREES.test(yes) && !NO.test(yes) && !/\?/.test(reply.text) && !DOUBT.test(flat(yes)) && !IF.test(flat(yes)) && amounts(reply.text).every((n) => said.includes(n))
   })
 }
 /** After a real call, a price or time nobody agreed to is only a Maybe. */
 export const onlyHeardBack = (f: Found, questions: Question[], lines: Line[]): Found => ({
   ...f,
-  answer: Object.fromEntries(Object.entries(f.answer).map(([id, a]) => [id, a.by === 'shop' && ['money', 'time'].includes(questions.find((q) => q.id === id)?.kind ?? '') && !heardBack(a.quote, lines) ? { ...a, by: 'unsure' as const } : a])),
+  answer: Object.fromEntries(Object.entries(f.answer).map(([id, a]) => {
+    const kind = questions.find((q) => q.id === id)?.kind
+    const sure = kind === 'money' ? scan(a.quote).found.some((x) => x.n === a.value) && heardBack(a.quote, lines) : kind !== 'time' || heardBack(a.quote, lines)
+    return [id, a.by === 'shop' && !sure ? { ...a, by: 'unsure' as const } : a]
+  })),
 })
 
 const priceQ = (j: Job) => j.questions.find((q) => q.kind === 'money')
 const timeQ = (j: Job) => j.questions.find((q) => q.kind === 'time')
-/** A flat "no" to being available ends the questions. */
-export const unavailable = (j: Pick<Job, 'questions'>, s: Pick<Shop, 'answer'>) => j.questions.some((q) => q.kind === 'yesno' && /avail|stock|open/i.test(q.label) && s.answer[q.id]?.value === 'No')
+/** A flat, proven "no" to being available ends the questions. A Maybe does not. */
+export const unavailable = (j: Pick<Job, 'questions'>, s: Pick<Shop, 'answer'>) => j.questions.some((q) => q.kind === 'yesno' && /avail|stock|open/i.test(q.label) && s.answer[q.id]?.value === 'No' && s.answer[q.id]?.by !== 'unsure')
 export const missing = (j: Pick<Job, 'questions'>, s: Pick<Shop, 'answer'>) => (unavailable(j, s) ? [] : j.questions.filter((q) => !s.answer[q.id] || s.answer[q.id]!.by === 'unsure'))
 
 const list = (items: string[], and: string) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} ${and} ${items.at(-1)}` : (items[0] ?? ''))
@@ -371,12 +815,12 @@ export function nextLine(j: Pick<Job, 'what' | 'questions'>, f: Found, turns: nu
   return { line: parts.join(' '), more }
 }
 
-export const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`
-export const show = (f: Fact | undefined, kind: Kind) => (!f ? '' : kind === 'money' ? rupees(Number(f.value)) : String(f.value))
+export const show = (f: Fact | undefined, kind: Kind, currency?: string) => (!f ? '' : kind === 'money' ? money(Number(f.value), currency) : String(f.value))
 
-/** Works out who is cheapest, fastest and best rated, from proven answers only, and says why. */
+/** Works out the best pick by the formula in rank.ts, and who is cheapest, fastest and best rated, from proven answers only. Says why. */
 export function recommend(j: Job) {
   const [pq, tq] = [priceQ(j), timeQ(j)]
+  const rupees = (n: number) => money(n, j.currency)
   const ok = j.shops.filter((s) => s.status === 'answered' && !unavailable(j, s))
   const price = (s: Shop) => (pq && s.answer[pq.id] && s.answer[pq.id]!.by !== 'unsure' ? Number(s.answer[pq.id]!.value) : null)
   const hours = (s: Shop) => (tq && s.answer[tq.id] ? hoursIn(String(s.answer[tq.id]!.value)) : null)
@@ -385,27 +829,30 @@ export function recommend(j: Job) {
   const cheapest = least(price)
   const fastest = least(hours)
   const rated = [...ok].filter((s) => s.rating && (s.ratings ?? 0) >= 10).sort((a, b) => b.rating! - a.rating!)[0]
-  const best = pq ? least(price, full) : (least(hours, full) ?? full[0])
+  const low = pq ? least(price, full) : undefined
+  const order = pq ? rank(full.map((s) => ({ id: s.id, price: price(s)!, rating: s.rating, ratings: s.ratings, km: s.km }))) : []
+  const best = pq ? full.find((s) => s.id === order[0]?.id) : (least(hours, full) ?? full[0])
   const why: string[] = []
   if (best) {
     const p = price(best)
     if (p !== null) {
-      why.push(`${best.name} has the lowest fully confirmed price, ${rupees(p)}.`)
+      if (low && price(low)! < p) why.push(`${best.name} is the best pick at ${rupees(p)}, on price, rating and distance together. ${low.name} has the lowest fully confirmed price, ${rupees(price(low)!)}.`)
+      else why.push(`${best.name} has the lowest fully confirmed price, ${rupees(p)}.`)
       const top = Math.max(...ok.map((s) => price(s) ?? 0))
       if (top > p) why.push(`That is ${rupees(top - p)} less than the highest quote.`)
       if (j.budget && p > j.budget) why.push(`It is ${rupees(p - j.budget)} over your budget.`)
     } else why.push(`${best.name} answered everything you asked.`)
     if (fastest && fastest !== best && hours(fastest)! < (hours(best) ?? Infinity)) {
       const fp = price(fastest)
-      why.push(`${fastest.name} is faster (${fastest.answer[tq!.id]!.value})${fp !== null && p !== null && fp > p ? `, for ${rupees(fp - p)} more` : ''}.`)
+      why.push(`${fastest.name} is faster (${fastest.answer[tq!.id]!.value})${fp !== null && p !== null && fp !== p ? `, for ${rupees(Math.abs(fp - p))} ${fp > p ? 'more' : 'less'}` : ''}.`)
     }
     if (rated && rated !== best && rated.rating! > (best.rating ?? 0)) why.push(`${rated.name} is the best rated, at ${rated.rating}.`)
   }
   for (const s of ok) {
     const p = price(s)
-    if (s !== best && p !== null && (!best || price(best) === null || p < price(best)!)) why.push(`${s.name} said ${rupees(p)}, but did not confirm ${list(missing(j, s).map((q) => q.label.toLowerCase().replace(/^available$/, 'availability')), 'and')}.`)
+    if (s !== best && p !== null && (!best || price(best) === null || p < price(best)!) && missing(j, s).length) why.push(`${s.name} said ${rupees(p)}, but did not confirm ${list(missing(j, s).map((q) => q.label.toLowerCase().replace(/^available$/, 'availability')), 'and')}.`)
   }
-  return { best, cheapest, fastest, rated, why: why.join(' '), answered: ok.length }
+  return { best, order, cheapest, fastest, rated, why: why.join(' '), answered: ok.length }
 }
 
 const same = (a: string, b: string) => norm(a) === norm(b)
@@ -415,7 +862,7 @@ export function history(jobs: Job[], s: Pick<Shop, 'name' | 'phone'>, except?: s
   return jobs.filter((j) => j.id !== except && !j.sample).flatMap((j) => j.shops.filter((x) => x.at && x.status === 'answered' && (same(x.name, s.name) || (digits(s.phone).length === 10 && digits(x.phone) === digits(s.phone)))).map((x) => {
     const q = priceQ(j)
     const f = q && x.answer[q.id]
-    return { job: j, at: x.at!, text: `${f ? `${show(f, 'money')} for ` : ''}${j.what}`, chosen: j.chosen === x.id }
+    return { job: j, at: x.at!, text: `${f ? `${show(f, 'money', j.currency)} for ` : ''}${j.what}`, chosen: j.chosen === x.id }
   })).sort((a, b) => b.at.localeCompare(a.at))
 }
 /** Earlier requests about nearly the same thing. */
@@ -445,12 +892,11 @@ export function briefing(d: Pick<Data, 'jobs' | 'tasks'>, today: string, now = D
 
 /** A real Indian number in international form, or nothing. Short codes and emergency numbers never pass. */
 export function dialable(phone: string): string | null {
+  // A foreign number such as +65 6123 4567 has ten digits too, and must not be rung as an Indian one.
+  if (/^\s*\(?(\+|00)\s*(?!91)/.test(phone)) return null
   const d = phone.replace(/\D/g, '').replace(/^00/, '').replace(/^0+/, '')
   const local = d.length === 12 && d.startsWith('91') ? d.slice(2) : d
   return /^[1-9]\d{9}$/.test(local) ? `+91${local}` : null
 }
-/** Automated calls stay inside 9 am to 8 pm India time. */
-export const callingHours = (now = new Date()) => {
-  const h = (now.getUTCHours() + 5.5 + now.getUTCMinutes() / 60) % 24
-  return h >= 9 && h < 20
-}
+/** Whether trunkcall may offer to ring it. A number with no country code belongs to the country of the request. */
+export const callable = (j: Pick<Job, 'currency'>, phone: string) => ((j.currency ?? 'INR') === 'INR' || /^\s*(\+|00)\s*91/.test(phone) ? dialable(phone) : null)

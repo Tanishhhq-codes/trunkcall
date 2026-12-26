@@ -22,7 +22,7 @@ function callAgain(t: Task) {
   if (t.who === 'me') return go(`requests/${job.id}`)
   const q: Question = { id: 'done', label: 'Done', kind: 'yesno', hi: `aapne kaha tha: ${t.title}. Kya yeh ho gaya`, en: `whether this is done: ${t.title}` }
   const when: Question = { id: 'when', label: 'When', kind: 'time', hi: 'agar nahi, toh kab tak ho jayega', en: 'if not, when it will be' }
-  const j = newJob({ what: `${job.what} (follow-up)`, place: job.place, questions: [q, when], count: 1, shops: [newShop({ name: shop.name, phone: shop.phone })] })
+  const j = newJob({ currency: job.currency ?? 'INR', what: `${job.what} (follow-up)`, place: job.place, questions: [q, when], count: 1, shops: [newShop({ name: shop.name, phone: shop.phone })] })
   addJob(j)
   go(`requests/${j.id}`)
 }

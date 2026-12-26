@@ -1,14 +1,20 @@
 import type { Plan } from '../shared/core.ts'
-import { addJob, addTask, ask, current, newJob, newShop, today } from './store.ts'
+import type { Message } from '../shared/person.ts'
+import { addJob, addMessage, addTask, id, ask, current, newJob, newShop, today } from './store.ts'
 import { post } from './voice.ts'
 
 /** One instruction in, one AI call. Returns the page to open. */
 export async function instruct(text: string): Promise<string> {
-  const { job, tasks, search } = await post<Plan & { search: string }>('plan', { text, today: today(), notes: current().memories.slice(0, 12).map((m) => m.text) })
+  const { job, tasks, search, message, currency } = await post<Plan & { currency?: string; search: string; message?: Pick<Message, 'to' | 'text' | 'kind' | 'answer'> | null }>('plan', { text, currency: current().settings.currency, today: today(), notes: current().memories.slice(0, 12).map((m) => m.text) })
   for (const t of tasks) addTask(t)
+  if (message) {
+    const m: Message = { ...message, id: id(), createdAt: new Date().toISOString(), status: 'new', lines: [] }
+    addMessage(m)
+    return `people/${m.id}`
+  }
   if (job) {
     const { business, ...rest } = job
-    const j = newJob({ ...rest, search, place: job.place || (business ? '' : current().settings.place), questions: ask(job.questions), shops: business ? [newShop(business)] : [] })
+    const j = newJob({ ...rest, ...(currency && { currency }), search, place: job.place || (business ? '' : current().settings.place), questions: ask(job.questions), shops: business ? [newShop(business)] : [] })
     addJob(j)
     return `requests/${j.id}`
   }

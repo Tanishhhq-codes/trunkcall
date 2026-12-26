@@ -7,6 +7,8 @@ import { post, say } from './voice.ts'
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const now = () => new Date().toISOString()
 
+/** A shop's "5 o'clock" is on its own wall: India's for rupee requests, otherwise yours. In minutes ahead of UTC. */
+const wallClock = (j: Job) => ((j.currency ?? 'INR') === 'INR' ? 330 : -new Date().getTimezoneOffset())
 /** Turns a finished conversation into answers, follow-ups and memory. */
 export function finish(j: Job, s: Shop, lines: Line[], found: Found, extra: Partial<Shop> = {}) {
   // What you corrected by hand always wins.
@@ -15,7 +17,7 @@ export function finish(j: Job, s: Shop, lines: Line[], found: Found, extra: Part
   if (found.promise) addTask({ title: found.promise.text, who: s.name, due: found.promise.due ?? addDays(today(), 1), from: j.id, shop: s.id })
   if (found.outcome === 'call_later') {
     // "In an hour" counts from the end of the call, not from when trunkcall got round to reading it.
-    const at = callBackAt(lines, extra.at ? new Date(Date.parse(extra.at) + (extra.seconds ?? 0) * 1000) : new Date()) ?? undefined
+    const at = callBackAt(lines, extra.at ? new Date(Date.parse(extra.at) + (extra.seconds ?? 0) * 1000) : new Date(), wallClock(j)) ?? undefined
     setCallBack(j.id, s.id, { title: `Call ${s.name} again about ${j.what}`, due: at?.slice(0, 10) ?? found.promise?.due ?? addDays(today(), 1), at })
   } else if (extra.mode !== 'practice') setCallBack(j.id, s.id)
 }
@@ -26,7 +28,7 @@ export function askAgain(jid: string, sid: string) {
   }))
 }
 export async function readCall(j: Job, s: Shop, lines: Line[], extra: Partial<Shop> = {}) {
-  finish(j, s, lines, await post<Found>('read', { what: j.what, questions: j.questions, lines, today: today(), real: true }), extra)
+  finish(j, s, lines, await post<Found>('read', { call: s.callId, code: current().settings.code, today: today() }), extra)
 }
 
 async function play(j: Job, s: Shop) {
@@ -46,13 +48,13 @@ async function play(j: Job, s: Shop) {
 }
 
 async function live(j: Job, s: Shop) {
-  const { code, name, lang } = current().settings
+  const { code } = current().settings
   let { callId, at } = s
   if (s.status === 'queued') {
     at = now()
-    editShop(j.id, s.id, { status: 'calling', mode: 'live', at, callId: undefined, note: undefined, lines: [] })
+    editShop(j.id, s.id, { status: 'calling', mode: 'live', at, callId: undefined, note: undefined, lines: [], approval: undefined })
     try {
-      callId = (await post<{ id: string }>('call', { phone: s.phone, shop: s.name, what: j.what, questions: j.questions, lang, name, code })).id
+      callId = (await post<{ id: string }>('call', { approval: s.approval, code })).id
       editShop(j.id, s.id, { callId })
     } catch (e) {
       // Whatever stopped this call would stop the rest too.
@@ -65,11 +67,16 @@ async function live(j: Job, s: Shop) {
   for (;;) {
     await wait(12_000)
     if (!current().jobs.some((x) => x.id === j.id)) return
-    const r = await post<{ state: string; lines?: Line[]; seconds?: number }>('call/status', { id: callId, since: at, code }).catch(() => ({ state: Date.now() - Date.parse(at!) > 20 * 60_000 ? 'failed' : 'calling' }) as { state: string; lines?: Line[]; seconds?: number })
+    const r = await post<{ state: string; lines?: Line[]; seconds?: number; objected?: boolean }>('call/status', { id: callId, code }).catch(() => ({ state: Date.now() - Date.parse(at!) > 20 * 60_000 ? 'failed' : 'calling' }) as { state: string; lines?: Line[]; seconds?: number; objected?: boolean })
     if (r.state === 'calling') continue
     if (r.state !== 'ended') return editShop(j.id, s.id, { status: r.state === 'no_answer' ? 'no_answer' : 'failed', note: r.state === 'failed' ? 'The call did not go through.' : undefined })
-    const extra = { seconds: r.seconds, at }
-    return readCall(j, s, r.lines!, extra).catch((e) => editShop(j.id, s.id, { ...extra, lines: r.lines!, status: 'failed', note: `The call finished, but I could not read it. ${(e as Error).message}` }))
+    const extra = { seconds: r.seconds, at, callId }
+    // They did not want this call. Their answers are not used, and the server will never dial them again.
+    if (r.objected) {
+      setCallBack(j.id, s.id)
+      return editShop(j.id, s.id, { ...extra, lines: current().settings.keepTranscripts ? r.lines! : [], status: 'refused', note: 'trunkcall will not ring this number again.' })
+    }
+    return readCall(j, { ...s, callId }, r.lines!, extra).catch((e) => editShop(j.id, s.id, { ...extra, lines: r.lines!, status: 'failed', note: `The call finished, but I could not read it. ${(e as Error).message}` }))
   }
 }
 

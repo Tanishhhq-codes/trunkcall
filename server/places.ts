@@ -1,5 +1,6 @@
-/** Local business search: Google Places, else TomTom (free, no card), else OpenStreetMap, which is free but thin on Indian phone numbers. */
-import { UserError } from './sarvam.ts'
+/** Local business search: Google Places, else TomTom (free, no card), else OpenStreetMap, which is free but lists few phone numbers in many countries. */
+import { UserError } from './error.ts'
+import { addWithin, day } from './store.ts'
 
 export interface Places { places: Place[]; around: string; source: 'google' | 'tomtom' | 'osm' }
 
@@ -36,8 +37,8 @@ async function google(what: string, near: string | [number, number], km: number)
   const middle = here ? Promise.resolve(here) : search({ q: String(near), limit: '1' }).then(([p]): [number, number] | undefined => (p ? [Number(p.lat), Number(p.lon)] : undefined), () => undefined)
   const res = await fetch('https://places.googleapis.com/v1/places:searchText', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': process.env.GOOGLE_MAPS_API_KEY!, 'X-Goog-FieldMask': ['id', 'displayName', 'nationalPhoneNumber', 'rating', 'userRatingCount', 'formattedAddress', 'location', 'googleMapsUri'].map((f) => `places.${f}`).join(',') },
-    body: JSON.stringify({ textQuery: here ? what : `${what} in ${near}`, pageSize: 12, regionCode: 'IN', ...(here && { locationBias: { circle: { center: { latitude: here[0], longitude: here[1] }, radius: km * 1000 } } }) }),
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': process.env.GOOGLE_MAPS_API_KEY!, 'X-Goog-FieldMask': ['id', 'displayName', 'internationalPhoneNumber', 'rating', 'userRatingCount', 'formattedAddress', 'location', 'googleMapsUri'].map((f) => `places.${f}`).join(',') },
+    body: JSON.stringify({ textQuery: here ? what : `${what} in ${near}`, pageSize: 12, ...(here && { locationBias: { circle: { center: { latitude: here[0], longitude: here[1] }, radius: km * 1000 } } }) }),
     signal: AbortSignal.timeout(12_000),
   }).catch(() => undefined)
   if (!res?.ok) {
@@ -49,7 +50,7 @@ async function google(what: string, near: string | [number, number], km: number)
   return {
     source: 'google', around: here ? 'your location' : String(near),
     places: places.map((g) => ({
-      id: g.id, name: g.displayName?.text ?? '', phone: g.nationalPhoneNumber ?? '', address: g.formattedAddress ?? '', map: g.googleMapsUri ?? '', rating: g.rating, ratings: g.userRatingCount,
+      id: g.id, name: g.displayName?.text ?? '', phone: g.internationalPhoneNumber ?? '', address: g.formattedAddress ?? '', map: g.googleMapsUri ?? '', rating: g.rating, ratings: g.userRatingCount,
       ...(from && g.location && { km: Math.round(distance(from, [g.location.latitude, g.location.longitude]) * 10) / 10 }),
     })).filter((g) => g.name),
   }
@@ -64,7 +65,7 @@ async function tomtom(what: string, near: string | [number, number], km: number)
     centre = [Number(spot.lat), Number(spot.lon)]
     around = String(spot.display_name).split(',').slice(0, 2).join(',')
   } else centre = near
-  const q = new URLSearchParams({ key: process.env.TOMTOM_API_KEY!, lat: String(centre[0]), lon: String(centre[1]), radius: String(km * 1000), limit: '20', countrySet: 'IN', language: 'en-GB' })
+  const q = new URLSearchParams({ key: process.env.TOMTOM_API_KEY!, lat: String(centre[0]), lon: String(centre[1]), radius: String(km * 1000), limit: '20', language: 'en-GB' })
   const res = await fetch(`https://api.tomtom.com/search/2/poiSearch/${encodeURIComponent(what)}.json?${q}`, { signal: AbortSignal.timeout(12_000) }).catch(() => undefined)
   if (!res?.ok) {
     console.error('tomtom', res?.status, (await res?.text())?.slice(0, 200))
@@ -82,15 +83,10 @@ async function tomtom(what: string, near: string | [number, number], km: number)
 }
 
 /** Google charges past its free searches. After GOOGLE_PER_DAY of them the free maps take over until tomorrow. */
-const used = { day: '', n: 0 }
-function mayGoogle() {
-  const day = new Date().toISOString().slice(0, 10)
-  if (used.day !== day) Object.assign(used, { day, n: 0 })
-  return used.n++ < Number(process.env.GOOGLE_PER_DAY ?? 200)
-}
+const mayGoogle = () => addWithin(`google:${day()}`, 1, Number(process.env.GOOGLE_PER_DAY ?? 200))
 
 export async function findPlaces(what: string, near: string | [number, number], km: number): Promise<Places> {
-  if (process.env.GOOGLE_MAPS_API_KEY && mayGoogle()) return google(what, near, km)
+  if (process.env.GOOGLE_MAPS_API_KEY && (await mayGoogle())) return google(what, near, km)
   if (process.env.TOMTOM_API_KEY) return tomtom(what, near, km)
   let centre: [number, number], around = 'your location'
   if (typeof near === 'string') {

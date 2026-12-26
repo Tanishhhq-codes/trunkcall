@@ -82,7 +82,7 @@ export function Home() {
           <div className="grid items-start gap-4 md:grid-cols-3">
             {job.shops.map((s) => (
               <Slip key={s.id} shop={s} questions={job.questions} best={s === best} quotes={false} onHear={() => setHushed((n) => n + 1)}
-                header={<VStack gap={0.5}><Heading level={3}>{s.name}</Heading><Text type="supporting" color="secondary">{s === best ? 'Lowest confirmed price' : s.status === 'no_answer' ? 'No answer. Nothing filled in.' : 'Answered'}</Text></VStack>} />
+                header={<VStack gap={0.5}><Heading level={3}>{s.name}</Heading><Text type="supporting" color="secondary">{s === best ? 'Best pick' : s.status === 'no_answer' ? 'No answer. Nothing filled in.' : 'Answered'}</Text></VStack>} />
             ))}
           </div>
         </Section>

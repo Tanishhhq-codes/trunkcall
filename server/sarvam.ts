@@ -1,39 +1,26 @@
 /** The three Sarvam calls trunkcall makes, each cached in development and counted against a daily cap. */
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { voiced } from '../shared/talk.ts'
 import { VOICED_QUESTIONS } from '../src/hear.ts'
+import { UserError } from './error.ts'
+import { addWithin, day, get } from './store.ts'
 
-export class UserError extends Error {
-  status: number
-  constructor(message: string, status = 400) {
-    super(message)
-    this.status = status
-  }
-}
+export { UserError }
 
-/** Vercel's disk is read-only apart from /tmp, which each running copy keeps for itself, so there the daily limits are per copy. */
-export const STORE = process.env.VERCEL ? '/tmp/trunkcall' : '.cache'
-const LEDGER = `${STORE}/spend.json`
 export const cap = () => Number(process.env.DAILY_BUDGET_INR ?? 8)
+/** One visitor's share of the day, so a single person cannot use up everyone's. */
+export const visitorCap = () => Number(process.env.VISITOR_BUDGET_INR ?? cap())
+/** Who the current request is for. Set once in index.ts; empty in scripts. */
+export const visitor = new AsyncLocalStorage<string>()
+export const spent = async () => ((await get<number>(`spend:${day()}`)) ?? 0) / 1000
 
-export async function spent(): Promise<{ day: string; today: number; total: number }> {
-  const day = new Date().toISOString().slice(0, 10)
-  const s = await readFile(LEDGER, 'utf8').then(JSON.parse, () => ({ day, today: 0, total: 0 }))
-  return s.day === day ? s : { day, today: 0, total: s.total }
-}
-
-/** Charges are queued so two requests cannot both slip under the cap. */
-let queue: Promise<unknown> = Promise.resolve()
-function charge(inr: number) {
-  const next = queue.then(async () => {
-    const s = await spent()
-    if (s.today + inr > cap()) throw new UserError("Today's credit limit is used up. Type the details in, or try the sample.", 429)
-    await mkdir(STORE, { recursive: true })
-    await writeFile(LEDGER, JSON.stringify({ day: s.day, today: s.today + inr, total: s.total + inr }))
-  })
-  queue = next.catch(() => {})
-  return next
+/** Counted in thousandths of a rupee, before the work is done, and never past a limit. */
+async function charge(inr: number) {
+  const n = Math.ceil(inr * 1000), who = visitor.getStore()
+  if (who && !(await addWithin(`spend:${day()}:${who}`, n, visitorCap() * 1000))) throw new UserError('You have used your free share of the AI for today. It starts again at midnight India time. The sample calls still work.', 429)
+  if (!(await addWithin(`spend:${day()}`, n, cap() * 1000))) throw new UserError("Today's shared AI limit is used up. It starts again at midnight India time. The sample calls still work.", 429)
 }
 
 async function cached<T>(kind: string, input: string | Buffer, cost: number, run: () => Promise<T>): Promise<T> {
@@ -46,7 +33,10 @@ async function cached<T>(kind: string, input: string | Buffer, cost: number, run
   }
   await charge(cost)
   const out = await run()
-  if (keep) await writeFile(file, JSON.stringify(out))
+  if (keep) {
+    await mkdir('.cache', { recursive: true })
+    await writeFile(file, JSON.stringify(out))
+  }
   return out
 }
 

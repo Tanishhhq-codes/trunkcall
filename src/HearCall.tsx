@@ -87,7 +87,7 @@ function BeTheShop({ s, onStart }: { s: Scenario; onStart: () => void }) {
   const start = () => {
     onStart()
     hush()
-    const j = newJob({ what: s.what, place: s.place, questions: s.questions, shops: [newShop({ name: `${s.shop} (you)` })] })
+    const j = newJob({ currency: 'INR', what: s.what, place: s.place, questions: s.questions, shops: [newShop({ name: `${s.shop} (you)` })] })
     addJob(j)
     setId(j.id)
   }

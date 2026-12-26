@@ -7,6 +7,8 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { flushSync } from 'react-dom'
 import { Mascot } from './Elephant.tsx'
 import { SiteFooter } from './Footer.tsx'
+import { far as inUnits } from '../shared/money.ts'
+import { zone } from './store.ts'
 import { hush } from './voice.ts'
 
 /** The address after "#/" is the page, so Back and bookmarks work. */
@@ -78,7 +80,8 @@ export function useClock() {
   }, [])
 }
 
-export const shortDate = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+export const far = (km: number) => inUnits(km, zone)
+export const shortDate = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 export const dayName = (iso: string, today: string) => {
   const days = Math.round((Date.parse(iso) - Date.parse(today)) / 864e5)
   return days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days === -1 ? 'Yesterday' : days < 0 ? `${-days} days late` : shortDate(iso)

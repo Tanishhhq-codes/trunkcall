@@ -1,13 +1,22 @@
-/** Real phone calls through Sarvam Voice Agents. Off unless every setting is present. */
-import { timingSafeEqual } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { callingHours, dialable, openingLine, type Lang, type Line, type Question } from '../shared/core.ts'
-import { spoken, STORE, UserError } from './sarvam.ts'
+/** Real phone calls through Sarvam Voice Agents. Off unless every setting is present. Nothing is dialled without a saved approval that passes mayDial(). */
+import { randomUUID, timingSafeEqual } from 'node:crypto'
+import { dialable, spokenName, type Lang, type Line, type Question } from '../shared/core.ts'
+import { askOf, script, type Draft, type PersonDraft, type ShopDraft } from '../shared/flow.ts'
+import { messageLine, type Contact, type Message } from '../shared/person.ts'
+import { APPROVAL_LASTS, mayDial, type Approval, type Refusal } from '../shared/rules.ts'
+import { objects, voiced } from '../shared/talk.ts'
+import { contacts } from './contacts.ts'
+import { UserError } from './error.ts'
+import { addWithin, claim, day, get, hidden, remove, set } from './store.ts'
 
 export const NEED = ['SARVAM_AGENT_KEY', 'SARVAM_ORG_ID', 'SARVAM_WORKSPACE_ID', 'SARVAM_APP_ID', 'SARVAM_APP_VERSION', 'SARVAM_CONNECTION_ID', 'SARVAM_AGENT_PHONE', 'CALL_CODE'] as const
 const env = (k: (typeof NEED)[number]) => process.env[k]?.trim() ?? ''
 export const callsReady = () => NEED.every((k) => env(k))
+/** Personal calls use an agent of their own, with no shop questions in it. */
+const PERSON = () => ({ id: process.env.SARVAM_PERSON_APP_ID?.trim() ?? '', version: Number(process.env.SARVAM_PERSON_APP_VERSION) })
+export const personReady = () => callsReady() && !process.env.VERCEL && !!PERSON().id && PERSON().version > 0
 export const callCap = () => Number(process.env.CALLS_PER_DAY ?? 6)
+export const placedToday = async () => (await get<number>(`calls:${day()}`)) ?? 0
 
 /** Calls cost money and ring real people, so the owner's code is always required. */
 export function guard(code: unknown) {
@@ -16,15 +25,65 @@ export function guard(code: unknown) {
   if (a.length !== b.length || !timingSafeEqual(a, b)) throw new UserError('Enter the correct calling code in Settings.', 403)
 }
 
-const FILE = `${STORE}/calls.json`
-const day = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10)
-export function placedToday(): number {
-  try {
-    const d = JSON.parse(readFileSync(FILE, 'utf8'))
-    return d.day === day() ? d.count : 0
-  } catch {
-    return 0
-  }
+const MONTH = 30 * 86_400, YEARS = 3650 * 86_400
+const WHY: Record<Refusal, [string, number]> = {
+  not_approved: ['This call was not approved. Approve it first.', 403],
+  used: ['That approval was already used for a call. Approve it again to call once more.', 409],
+  expired: ['That approval is over an hour old. Approve the call again.', 403],
+  changed: ['Something changed after you approved this call. Approve it again.', 403],
+  not_a_contact: ['Personal calls go only to contacts you saved.', 403],
+  do_not_call: ['They asked not to be called, so trunkcall will not ring this number again.', 403],
+  busy: ['A call to this number is still open. Wait for it to finish.', 409],
+  hours: ['trunkcall only calls between 10 am and 7 pm India time.', 403],
+  cap: ["Today's limit on calls is used up.", 429],
+}
+const refuse = (r: Refusal): never => { throw new UserError(...WHY[r]) }
+
+/** While testing, the server may be held to a list of numbers. A mistyped list must stop every call, not lift the limit. */
+function listed(to: string) {
+  const text = process.env.CALL_ONLY?.trim() ?? ''
+  const only = text.split(',').map((n) => dialable(n)).filter(Boolean)
+  if (text && !only.length) throw new UserError('CALL_ONLY has no full Indian phone number in it. Correct it before calling.', 403)
+  if (only.length && !only.includes(to)) throw new UserError('This server may only call its test numbers.', 403)
+}
+const blockedKey = (phone: string) => `blocked:${hidden(phone)}`
+const busyKey = (phone: string) => `busy:${hidden(phone)}`
+
+export interface ShopCall { phone: string; shop: string; what: string; questions: Question[]; lang: Lang; name: string }
+export interface PersonCall { contact: string; kind: Message['kind']; text: string; lang: Lang; name: string; /** How a question is answered. */ answer: 'yesno' | 'text' }
+type Details = { draft: Draft; what: string; questions: Question[]; person?: Contact }
+type Saved = Approval & Details
+/** The number and every word, as the state machine in flow.ts sees them, plus what the shop is told the call is about. */
+const words = (o: Details) => ({ ...askOf(o.draft), text: `${o.what}\n${askOf(o.draft).text}` })
+async function save(o: Details) {
+  const phone = askOf(o.draft).phone
+  listed(phone)
+  if (await get(blockedKey(phone))) refuse('do_not_call')
+  const saved: Saved = { id: randomUUID(), at: Date.now(), used: false, ...words(o), ...o }
+  await set(`approval:${saved.id}`, saved, APPROVAL_LASTS / 1000)
+  return saved.id
+}
+
+/** Saves your yes to one call: this number, this opening, these questions. */
+export async function approve(o: ShopCall): Promise<{ id: string; opening: string }> {
+  const phone = dialable(o.phone)
+  if (!phone) throw new UserError('That is not a full Indian phone number.')
+  if (!o.name) throw new UserError('Say who trunkcall is calling for. It tells every shop.')
+  if (!spokenName(o.shop)) throw new UserError('Give the shop a name. trunkcall asks for it first.')
+  const draft: ShopDraft = { ...o, kind: 'shop', phone }
+  return { id: await save({ draft, what: o.what, questions: o.questions }), opening: script(draft)[0]! }
+}
+/** Saves your yes to one personal call: this contact, and these exact words. */
+export async function approvePerson(o: PersonCall): Promise<{ id: string; opening: string; message: string }> {
+  if (!personReady()) throw new UserError('Personal calls are not set up on this server. See AGENT_PROMPT.md.', 503)
+  const person = (await contacts()).find((c) => c.id === o.contact)
+  if (!person) return refuse('not_a_contact')
+  if (!o.name) throw new UserError('Add your name. The call has to say who it is from.')
+  if (!o.text.trim()) throw new UserError('Write the message first.')
+  const message = messageLine(o.name, o.kind, o.text, o.lang)
+  const draft: PersonDraft = { kind: 'person', phone: person.phone, contact: person.id, name: o.name, lang: o.lang, message }
+  const questions: Question[] = o.kind === 'ask' ? [{ id: 'reply', label: 'Reply', kind: o.answer, hi: o.text, en: o.text }] : []
+  return { id: await save({ draft, what: 'a personal message', questions, person }), opening: script(draft)[0]!, message }
 }
 
 async function api(base: string, path: string, init: RequestInit = {}) {
@@ -32,56 +91,91 @@ async function api(base: string, path: string, init: RequestInit = {}) {
   if (!res) throw new UserError('The calling service did not answer.', 502)
   if (!res.ok) {
     console.error('voice agents', res.status, (await res.text()).slice(0, 300))
-    throw new UserError(res.status === 401 || res.status === 403 ? 'The calling service rejected the key.' : res.status === 402 ? 'There is not enough credit for this call.' : 'The calling service refused this request.', 502)
+    throw Object.assign(new UserError(res.status === 401 || res.status === 403 ? 'The calling service rejected the key.' : res.status === 402 ? 'There is not enough credit for this call.' : 'The calling service refused this request.', 502), { notDialled: res.status < 500 })
   }
   return res.json() as Promise<any>
 }
 
-export async function placeCall(o: { phone: string; what: string; questions: Question[]; lang: Lang; name: string; shop?: string }): Promise<string> {
-  const to = dialable(o.phone)
-  if (!to) throw new UserError('That is not a full Indian phone number.')
-  const listed = process.env.CALL_ONLY?.trim() ?? ''
-  const only = listed.split(',').map((n) => dialable(n)).filter(Boolean)
-  // A mistyped test number must stop every call, not lift the limit.
-  if (listed && !only.length) throw new UserError('CALL_ONLY has no full Indian phone number in it. Correct it before calling.', 403)
-  if (only.length && !only.includes(to)) throw new UserError('This server may only call its test numbers.', 403)
-  if (!callingHours()) throw new UserError('trunkcall only calls between 9 am and 8 pm.')
-  const opening = openingLine(o, o.lang, o.name, o.shop)
-  const firstLine = o.lang === 'en' ? opening : await spoken(opening)
-  const count = placedToday()
-  if (count >= callCap()) throw new UserError(`Today's limit of ${callCap()} calls is used up.`, 429)
+/** Places the approved call. What is said comes from the saved approval, so nothing sent along with this request can change it. */
+export async function placeCall(approval: string): Promise<string> {
+  const a = /^[\w-]{36}$/.test(approval) ? await get<Saved>(`approval:${approval}`) : undefined
+  if (!a) return refuse('not_approved')
+  const { draft, phone } = a
+  listed(phone)
+  await settle(phone)
+  const opening = script(draft)[0]!
+  const why = mayDial({ ...a, used: !!(await get(`used:${a.id}`)) }, words(a), {
+    contacts: draft.kind === 'person' ? await contacts() : [], blocked: (await get(blockedKey(phone))) ? [phone] : [], busy: (await get(busyKey(phone))) ? [phone] : [], today: await placedToday(), cap: callCap(), now: new Date(),
+  })
+  if (why) return refuse(why)
+  // Only our own fixed Hindi wording may replace it, never the AI's: the opening must say it is an AI, and for whom.
+  const firstLine = draft.lang === 'en' ? opening : (voiced(opening) ?? opening)
+  // Each of these succeeds for one request only, so two taps, two tabs or two servers still make one call.
+  if (!(await claim(`used:${a.id}`, true, APPROVAL_LASTS / 1000))) return refuse('used')
+  if (!(await claim(busyKey(phone), 'dialling', 86_400))) return refuse('busy')
   // Counted before dialling, so a crash can never allow extra calls.
-  mkdirSync(STORE, { recursive: true })
-  writeFileSync(FILE, JSON.stringify({ day: day(), count: count + 1 }))
+  if (!(await addWithin(`calls:${day()}`, 1, callCap()))) {
+    await remove(busyKey(phone))
+    return refuse('cap')
+  }
+  const app = draft.kind === 'person' ? PERSON() : { id: env('SARVAM_APP_ID'), version: Number(env('SARVAM_APP_VERSION')) }
   const { attempt_id } = await api('outbounds', `v1/orgs/${env('SARVAM_ORG_ID')}/workspaces/${env('SARVAM_WORKSPACE_ID')}/outbounds`, {
     method: 'POST',
     body: JSON.stringify({
       app_config: {
-        app_id: env('SARVAM_APP_ID'), app_version: Number(env('SARVAM_APP_VERSION')),
+        app_id: app.id, app_version: app.version,
         connection_config: { connection_id: env('SARVAM_CONNECTION_ID'), agent_phone_number: env('SARVAM_AGENT_PHONE') },
-        agent_variables: { customer: o.name || 'a customer', item: o.what, questions: o.questions.map((q, i) => `${i + 1}. ${q.label}: ${o.lang === 'en' ? q.en : q.hi}`).join('\n') },
-        app_overrides: { initial_bot_message: firstLine, initial_language_name: o.lang === 'en' ? 'English' : 'Hindi' },
+        agent_variables: draft.kind === 'person' ? { customer: draft.name, contact: a.person!.name, message: draft.message }
+          : { customer: draft.name, item: a.what, questions: a.questions.map((q, i) => `${i + 1}. ${q.label}: ${draft.lang === 'en' ? q.en : q.hi}`).join('\n') },
+        app_overrides: { initial_bot_message: firstLine, initial_language_name: draft.lang === 'en' ? 'English' : 'Hindi' },
       },
-      user_config: { user_phone_number: to },
+      user_config: { user_phone_number: phone },
     }),
+  }).catch(async (e) => {
+    // A clear refusal means no phone rang. After a silence we cannot know, so the number stays held for a day.
+    if (e.notDialled) await remove(busyKey(phone))
+    throw e
   })
-  return String(attempt_id)
+  const id = String(attempt_id)
+  await set(`call:${id}`, { who: hidden(phone), at: new Date().toISOString(), what: a.what, questions: a.questions, app: app.id, ...(draft.kind === 'person' && { message: draft.message }) } satisfies Placed, MONTH)
+  await set(busyKey(phone), id, MONTH)
+  return id
 }
 
-export type CallState = { state: 'calling' } | { state: 'no_answer' | 'failed' } | { state: 'ended'; lines: Line[]; seconds: number }
+/** What the server keeps about a call it placed. Not the number itself, and not what they said. */
+interface Placed { who: string; at: string; what: string; questions: Question[]; app: string; /** Set for a personal call. */ message?: string }
+export type CallState = { state: 'calling' } | { state: 'no_answer' } | { state: 'failed'; /** They picked up, but there is no transcript to check. */ unread?: true } | { state: 'ended'; lines: Line[]; seconds: number; objected?: true }
 
 /** Sarvam refreshes this about once a minute, so a finished call shows up slightly late. */
-export async function callState(id: string, since: string): Promise<CallState> {
-  const base = `v1/${env('SARVAM_ORG_ID')}/${env('SARVAM_WORKSPACE_ID')}/${env('SARVAM_APP_ID')}`
+export async function callState(id: string, since: string, app = env('SARVAM_APP_ID')): Promise<CallState> {
+  const base = `v1/${env('SARVAM_ORG_ID')}/${env('SARVAM_WORKSPACE_ID')}/${app}`
   const range = new URLSearchParams({ start_datetime: new Date(Date.parse(since) - 300_000).toISOString(), end_datetime: new Date(Date.now() + 60_000).toISOString(), limit: '100', sort_by: 'attempted_at', sort_order: 'desc' })
   const a = (await api('analytics', `${base}/attempts?${range}`)).items?.find((x: any) => x.attempt_id === id)
   const late = Date.now() - Date.parse(since) > 15 * 60_000
   const how = String(a?.connectivity_status ?? '').toLowerCase()
   if (how === 'no_answer' || how === 'busy' || a?.ended_by === 'VOICEMAIL') return { state: 'no_answer' }
   if (how === 'failed' || (late && how !== 'connected')) return { state: 'failed' }
-  if (how !== 'connected' || !a.interaction_id || !a.end_datetime) return late ? { state: 'failed' } : { state: 'calling' }
+  if (how !== 'connected' || !a.interaction_id || !a.end_datetime) return late ? { state: 'failed', unread: true } : { state: 'calling' }
   const { messages = [] } = await api('analytics', `${base}/transcripts/${a.interaction_id}`)
   messages.sort((x: any, y: any) => (x.turn_id ?? 0) - (y.turn_id ?? 0))
-  if (!messages.length) return late ? { state: 'failed' } : { state: 'calling' }
-  return { state: 'ended', seconds: Math.round(a.duration_in_seconds ?? 0), lines: messages.filter((m: any) => String(m.content ?? '').trim()).map((m: any) => ({ who: m.role === 'user' ? 'shop' : 'rova', text: String(m.content).slice(0, 500) })) }
+  if (!messages.length) return late ? { state: 'failed', unread: true } : { state: 'calling' }
+  const lines: Line[] = messages.filter((m: any) => String(m.content ?? '').trim()).map((m: any) => ({ who: m.role === 'user' ? 'shop' : 'rova', text: String(m.content).slice(0, 500) }))
+  return { state: 'ended', seconds: Math.round(a.duration_in_seconds ?? 0), lines, ...(objects(lines) && { objected: true as const }) }
+}
+
+/** How a call placed by this server is going. When it ends, an objection is recorded before the number is let go. */
+export async function checkCall(id: string): Promise<CallState & { placed: Placed }> {
+  const placed = await get<Placed>(`call:${id}`)
+  if (!placed) throw new UserError('Unknown call.', 404)
+  const now = await callState(id, placed.at, placed.app)
+  if (now.state === 'ended' && now.objected) await set(`blocked:${placed.who}`, day(), YEARS)
+  // Without a transcript nobody knows whether they objected, so the number stays held.
+  const over = now.state === 'ended' || now.state === 'no_answer' || (now.state === 'failed' && !now.unread)
+  if (over && (await get(`busy:${placed.who}`)) === id) await remove(`busy:${placed.who}`)
+  return { ...now, placed }
+}
+/** If the browser was closed during the last call to this number, that call is checked now. */
+async function settle(phone: string) {
+  const id = await get<string>(busyKey(phone))
+  if (id && id !== 'dialling') await checkCall(id).catch(() => {})
 }

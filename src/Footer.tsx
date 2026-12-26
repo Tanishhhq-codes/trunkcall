@@ -3,7 +3,7 @@ import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
 import { Logo } from './Logo.tsx'
 
-const LINKS = [['How it works', '#/how'], ['Safety rules', '#/how#safety'], ['Questions', '#/how#faq'], ['Privacy', '#/privacy'], ['GitHub', 'https://github.com/Tanishhhq-codes/trunkcall']] as const
+const LINKS = [['How it works', '#/how'], ['Safety rules', '#/how#safety'], ['Questions', '#/how#faq'], ['Roadmap', '#/how#roadmap'], ['Privacy', '#/privacy'], ['Terms', '#/terms'], ['GitHub', 'https://github.com/Tanishhhq-codes/trunkcall']] as const
 
 /** The same footer on every page. */
 export function SiteFooter() {

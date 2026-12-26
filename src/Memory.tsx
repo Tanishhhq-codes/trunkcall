@@ -10,13 +10,23 @@ import { useState } from 'react'
 import { history, type Data, type Shop } from '../shared/core.ts'
 import { clear, forgetAll, remember, update, useData } from './store.ts'
 import { go, Group, Page, shortDate } from './ui.tsx'
+import { useHealth } from './health.ts'
+import { post } from './voice.ts'
 
 type Kind = Exclude<keyof Data, 'settings'>
-const KINDS: [Kind, string][] = [['jobs', 'Requests and calls'], ['tasks', 'Follow-ups'], ['memories', 'Notes'], ['log', 'What you approved']]
+const KINDS: [Kind, string][] = [['jobs', 'Requests and calls'], ['tasks', 'Follow-ups'], ['memories', 'Notes'], ['contacts', 'Contacts'], ['messages', 'Messages to people'], ['log', 'What you approved']]
 
 export function Memory() {
   const d = useData()
+  const personal = useHealth()?.personal
   const [text, setText] = useState('')
+  /** For real calls, contacts are also saved on your own server, so clearing must reach that copy too. */
+  const wipe = (k: Kind | 'all') => {
+    const { code } = d.settings
+    if (personal && code && (k === 'all' || k === 'contacts')) for (const c of d.contacts) void post('contacts', { code, remove: c.id }).catch(() => {})
+    if (k === 'all') forgetAll()
+    else clear(k)
+  }
   const [clearing, setClearing] = useState<Kind | 'all'>()
   // One row per shop that ever answered, with everything it said.
   const shops = new Map<string, Shop>()
@@ -54,12 +64,12 @@ export function Memory() {
         </HStack>
         {d.memories.length > 0 && <List hasDividers>{d.memories.map((m) => <ListItem key={m.id} label={<Text wordBreak="break-word">{m.text}</Text>} endContent={<IconButton size="sm" variant="ghost" label={`Forget: ${m.text}`} icon={<X />} onClick={() => update((x) => ({ ...x, memories: x.memories.filter((y) => y.id !== m.id) }))} />} />)}</List>}
       </Group>
-      {d.log.length > 0 && <Group title="What you approved"><List hasDividers>{d.log.slice(0, 10).map((l, i) => <ListItem key={i} label={<Text wordBreak="break-word">{l.text}</Text>} description={new Date(l.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} />)}</List></Group>}
+      {d.log.length > 0 && <Group title="What you approved"><List hasDividers>{d.log.slice(0, 10).map((l, i) => <ListItem key={i} label={<Text wordBreak="break-word">{l.text}</Text>} description={new Date(l.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} />)}</List></Group>}
       <Group title="Clear">
         <List hasDividers>{KINDS.map(([k, label]) => <ListItem key={k} label={label} description={`${d[k].length} saved`} endContent={<Button size="sm" variant="ghost" label={`Clear ${label.toLowerCase()}`} isDisabled={!d[k].length} onClick={() => setClearing(k)} />} />)}</List>
         <HStack><Button label="Forget everything" variant="destructive" onClick={() => setClearing('all')} /></HStack>
       </Group>
-      <AlertDialog isOpen={!!clearing} onOpenChange={() => setClearing(undefined)} title={clearing === 'all' ? 'Forget everything?' : `Clear ${name?.toLowerCase()}?`} description="This cannot be undone. Download a copy first if you may want it back." actionLabel={clearing === 'all' ? 'Forget it all' : 'Clear'} onAction={() => (clearing === 'all' ? forgetAll() : clearing && clear(clearing), setClearing(undefined))} />
+      <AlertDialog isOpen={!!clearing} onOpenChange={() => setClearing(undefined)} title={clearing === 'all' ? 'Forget everything?' : `Clear ${name?.toLowerCase()}?`} description={`${clearing === 'all' ? 'This also resets your name, calling code and settings. ' : ''}This cannot be undone. Download a copy first if you may want it back.`} actionLabel={clearing === 'all' ? 'Forget it all' : 'Clear'} onAction={() => (clearing && wipe(clearing), setClearing(undefined))} />
     </Page>
   )
 }

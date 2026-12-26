@@ -14,7 +14,7 @@ export function JobRow({ j }: { j: Job }) {
   const chosen = j.shops.find((s) => s.id === j.chosen)
   const pq = j.questions.find((q) => q.kind === 'money')
   const top = chosen ?? best
-  const price = top && pq && show(top.answer[pq.id], 'money')
+  const price = top && pq && show(top.answer[pq.id], 'money', j.currency)
   const state = active ? 'Calling now' : chosen ? `Chose ${chosen.name}` : answered ? `${answered} answered${best ? `, best is ${best.name}` : ''}` : j.shops.length ? 'Waiting for your go-ahead' : 'No shops yet'
   return (
     <ListItem label={j.what} description={[j.sample && 'Sample', state, j.place, shortDate(j.createdAt)].filter(Boolean).join(' · ')} onClick={() => go(`requests/${j.id}`)}

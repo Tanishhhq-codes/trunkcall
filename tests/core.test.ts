@@ -159,8 +159,9 @@ describe('plan and calls', () => {
     expect(['98765 43210', '+91 98765 43210', '0121-2345678', '112', '1800', '+1 415 555 0100'].map(dialable)).toEqual(['+919876543210', '+919876543210', '+911212345678', null, null, null])
   })
   it('keeps to daytime in India', () => {
-    expect(callingHours(new Date('2026-12-23T04:00:00Z'))).toBe(true)
-    expect(callingHours(new Date('2026-12-23T03:00:00Z'))).toBe(false)
-    expect(callingHours(new Date('2026-12-23T14:45:00Z'))).toBe(false)
+    expect(callingHours(new Date('2026-12-23T04:30:00Z'))).toBe(true)
+    expect(callingHours(new Date('2026-12-23T04:29:00Z'))).toBe(false)
+    expect(callingHours(new Date('2026-12-23T13:30:00Z'))).toBe(false)
+    expect(callingHours(new Date('2026-12-23T13:29:00Z'))).toBe(true)
   })
 })

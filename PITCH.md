@@ -2,7 +2,7 @@
 
 **Place one call. We'll make the rest.**
 
-trunkcall is the AI that makes your phone calls for you, anywhere in India. Built for how people actually talk on the phone, and every answer shows their own words.
+trunkcall is the AI that makes your phone calls for you. Built for how people actually talk on the phone, and every answer shows their own words.
 
 Track: Stop Procrastinating ("an agent that gets everyday tasks done for you").
 

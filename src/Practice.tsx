@@ -18,12 +18,12 @@ import { Transcript } from './Transcript.tsx'
 import { hush, post, say, useRecorder } from './voice.ts'
 
 /** Things shopkeepers really say, to try it with. None of these needs the AI. */
-const TRY = ['Robot ho kya?', 'Kitne piece chahiye?', 'Ek minute, dekhta hoon', 'Order kar doon?']
+const TRY = { hinglish: ['Robot ho kya?', 'Kitne piece chahiye?', 'Ek minute, dekhta hoon', 'Order kar doon?'], en: ['Are you a robot?', 'How many do you need?', 'One minute, let me check', 'Shall I book it?'] }
 
 /** "practice": you play the shop and trunkcall talks. "you": you rang them, and tell trunkcall what they said. */
 export function Practice({ job, shop, mode, onClose }: { job: Job; shop: Shop; mode: 'practice' | 'you'; onClose: () => void }) {
   const { lang, voice, name } = useData().settings
-  const opening = openingLine(job, lang, name)
+  const opening = openingLine(job, lang, name, shop.name.replace(/ \(you\)$/, ''))
   const [lines, setLines] = useState<Line[]>([{ who: 'rova', text: opening }])
   const [so, setSo] = useState<Found>()
   const [over, setOver] = useState(false)
@@ -63,7 +63,7 @@ export function Practice({ job, shop, mode, onClose }: { job: Job; shop: Shop; m
         speak(quick.line, quick.lang)
         return setBusy(false)
       }
-      const now = await post<Found>('read', { what: job.what, questions: job.questions, lines: next, today: today() })
+      const now = await post<Found>('read', { currency: job.currency, what: job.what, questions: job.questions, lines: next, today: today() })
       const f: Found = { ...now, answer: { ...so?.answer, ...now.answer }, promise: now.promise ?? so?.promise ?? null }
       if (mode === 'you') return keep(next, f), onClose()
       const { line: plain, more } = nextLine(job, f, turns)
@@ -102,7 +102,7 @@ export function Practice({ job, shop, mode, onClose }: { job: Job; shop: Shop; m
                     <HStack gap={3} wrap="wrap">
                       {job.questions.map((q) => {
                         const f = so?.answer[q.id]
-                        return <HStack key={q.id} gap={1.5} vAlign="center"><Text type="supporting" color="secondary">{q.label}</Text><Text weight="bold">{f ? show(f, q.kind) : '…'}</Text>{f && <Stamp sure={f.by === 'shop'} fresh />}</HStack>
+                        return <HStack key={q.id} gap={1.5} vAlign="center"><Text type="supporting" color="secondary">{q.label}</Text><Text weight="bold">{f ? show(f, q.kind, job.currency) : '…'}</Text>{f && <Stamp sure={f.by === 'shop'} fresh />}</HStack>
                       })}
                     </HStack>
                   </Paper>
@@ -114,7 +114,7 @@ export function Practice({ job, shop, mode, onClose }: { job: Job; shop: Shop; m
                     <Text weight="bold">What it has written down</Text>
                     {job.questions.map((q) => {
                       const f = so?.answer[q.id]
-                      return <SlipRow key={`${q.id}${f ? f.quote : ''}`} label={q.label} value={f && show(f, q.kind)} words={f && `“${f.quote}”`} sure={f && f.by === 'shop'} fresh />
+                      return <SlipRow key={`${q.id}${f ? f.quote : ''}`} label={q.label} value={f && show(f, q.kind, job.currency)} words={f && `“${f.quote}”`} sure={f && f.by === 'shop'} fresh />
                     })}
                   </Paper>
                 </section>
@@ -131,10 +131,10 @@ export function Practice({ job, shop, mode, onClose }: { job: Job; shop: Shop; m
         }
         footer={
           <LayoutFooter>
-            {mode === 'practice' && !over && turns === 0 && !reply && <HStack gap={2} vAlign="center" wrap="wrap" className="pb-3"><Text type="supporting" color="secondary">Try to trip it up:</Text>{TRY.map((t) => <Button key={t} size="sm" label={t} isDisabled={busy} onClick={() => void answer(t)} />)}</HStack>}
+            {mode === 'practice' && !over && turns === 0 && !reply && <HStack gap={2} vAlign="center" wrap="wrap" className="pb-3"><Text type="supporting" color="secondary">Try to trip it up:</Text>{TRY[lang].map((t) => <Button key={t} size="sm" label={t} isDisabled={busy} onClick={() => void answer(t)} />)}</HStack>}
             {over ? <HStack hAlign="end"><Button label="See the answers" variant="primary" onClick={close} /></HStack> : (
               <HStack gap={2} vAlign="end" wrap="wrap">
-                <StackItem size="fill" className="min-w-40"><TextInput label="What the shop said" value={reply} onChange={setReply} onEnter={() => void answer(reply)} placeholder={mode === 'you' ? '950 lagega, kal milegi, pickup nahi hai' : 'Answer as the shop'} /></StackItem>
+                <StackItem size="fill" className="min-w-40"><TextInput label="What the shop said" value={reply} onChange={setReply} onEnter={() => void answer(reply)} placeholder={mode === 'you' ? lang === 'en' ? 'It is 45 in total, ready tomorrow, no pickup' : '950 lagega, kal milegi, pickup nahi hai' : 'Answer as the shop'} /></StackItem>
                 <Button label={rec.state === 'recording' ? 'Stop recording' : 'Speak'} icon={rec.state === 'recording' ? <Square size={16} /> : <Mic size={16} />} isLoading={rec.state === 'writing'} onClick={rec.toggle} />
                 <Button label={mode === 'you' ? 'Save answer' : 'Reply'} variant="primary" isLoading={busy} isDisabled={!reply.trim()} onClick={() => void answer(reply)} />
                 {mode === 'practice' && <Button label="End call" variant="ghost" onClick={close} />}
