@@ -6,7 +6,7 @@ export const Transcript = ({ lines, shop }: { lines: Line[]; shop: string }) => 
   <VStack gap={4} role="log" aria-live="polite">
     {lines.map((l, i) => (
       <VStack key={i} gap={0.5}>
-        <Text type="supporting">{l.who === 'rova' ? 'ROVA' : shop}</Text>
+        <Text type="supporting">{l.who === 'rova' ? 'trunkcall' : shop}</Text>
         <Text as="p" type="large" color={l.who === 'rova' ? 'secondary' : 'primary'} wordBreak="break-word">{l.text}</Text>
       </VStack>
     ))}

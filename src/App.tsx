@@ -21,7 +21,7 @@ import { hush } from './voice.ts'
 
 const PLACES = [['home', 'New call'], ['requests', 'Requests'], ['followups', 'Follow-ups'], ['memory', 'Memory'], ['how', 'How it works']] as const
 
-/** Reminders work while ROVA is open in a tab. */
+/** Reminders work while trunkcall is open in a tab. */
 function useReminders() {
   const { tasks, settings } = useData()
   useEffect(() => {
@@ -30,10 +30,10 @@ function useReminders() {
       const day = today()
       const due = tasks.filter((t) => isDue(t, day))
       // Once a day for the list, and once more for each call-back when its time comes.
-      const [on, ...told] = (localStorage.getItem('rova.reminded') ?? '').split(',')
+      const [on, ...told] = (localStorage.getItem('trunkcall.reminded') ?? '').split(',')
       const timed = due.filter((t) => t.at).map((t) => t.id)
       if (!due.length || (on === day && timed.every((x) => told.includes(x)))) return
-      localStorage.setItem('rova.reminded', [day, ...timed].join())
+      localStorage.setItem('trunkcall.reminded', [day, ...timed].join())
       try {
         new Notification(due.length === 1 ? due[0]!.title : `${due.length} follow-ups are due`, { body: due.slice(0, 4).map((t) => t.title).join('\n') })
       } catch {}
@@ -65,7 +65,7 @@ export default function App() {
   const due = d.tasks.filter((t) => isDue(t, today())).length
   const job = page === 'requests' && d.jobs.find((j) => j.id === rest)
   const title = job ? job.what : ({ requests: 'Requests', followups: 'Follow-ups', memory: 'Memory', settings: 'Settings', how: 'How it works', privacy: 'Privacy' } as Record<string, string>)[page]
-  useEffect(() => void (document.title = title ? `${title} | ROVA` : 'ROVA: AI that calls local shops for you, in Hindi and Hinglish'), [title])
+  useEffect(() => void (document.title = title ? `${title} | trunkcall` : 'trunkcall: AI that calls local shops for you, in Hindi and Hinglish'), [title])
   const quiet = d.settings.voice === 'off'
   return (
     <AppShell
@@ -74,7 +74,7 @@ export default function App() {
       mobileNav={{ breakpoint: 'md' }}
       topNav={
         <TopNav
-          heading={<TopNavHeading heading="ROVA" headingHref="#/home" logo={<Icon icon={Phone} size="sm" color="accent" />} />}
+          heading={<TopNavHeading heading="trunkcall" headingHref="#/home" logo={<Icon icon={Phone} size="sm" color="accent" />} />}
           centerContent={PLACES.map(([id, label]) => <TopNavItem key={id} label={id === 'followups' && due ? `${label} ${due}` : label} href={`#/${id}`} isSelected={page === id} />)}
           endContent={
             <>
@@ -87,7 +87,7 @@ export default function App() {
       }
     >
       {job ? <JobView key={job.id} j={job} /> : page === 'requests' ? (rest ? <NotFound /> : <Requests />) : page === 'followups' ? <FollowUps /> : page === 'memory' ? <Memory /> : page === 'settings' ? <Settings /> : page === 'how' ? <HowItWorks /> : page === 'privacy' ? <Privacy /> : page === 'home' ? <Home /> : <NotFound />}
-      <CommandPalette isOpen={search} onOpenChange={setSearch} searchSource={source} label="Search ROVA" onValueChange={(to) => (setSearch(false), go(to))} />
+      <CommandPalette isOpen={search} onOpenChange={setSearch} searchSource={source} label="Search trunkcall" onValueChange={(to) => (setSearch(false), go(to))} />
     </AppShell>
   )
 }

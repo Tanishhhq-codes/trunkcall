@@ -14,7 +14,7 @@ export function finish(j: Job, s: Shop, lines: Line[], found: Found, extra: Part
   editShop(j.id, s.id, { ...extra, lines: current().settings.keepTranscripts ? lines : [], answer: { ...s.answer, ...found.answer, ...mine }, status: found.outcome, at: extra.at ?? now(), note: undefined })
   if (found.promise) addTask({ title: found.promise.text, who: s.name, due: found.promise.due ?? addDays(today(), 1), from: j.id, shop: s.id })
   if (found.outcome === 'call_later') {
-    // "In an hour" counts from the end of the call, not from when ROVA got round to reading it.
+    // "In an hour" counts from the end of the call, not from when trunkcall got round to reading it.
     const at = callBackAt(lines, extra.at ? new Date(Date.parse(extra.at) + (extra.seconds ?? 0) * 1000) : new Date()) ?? undefined
     setCallBack(j.id, s.id, { title: `Call ${s.name} again about ${j.what}`, due: at?.slice(0, 10) ?? found.promise?.due ?? addDays(today(), 1), at })
   } else if (extra.mode !== 'practice') setCallBack(j.id, s.id)
@@ -61,7 +61,7 @@ async function live(j: Job, s: Shop) {
     }
   }
   // Closed in the moment of dialling: never dial again without asking.
-  if (!callId) return editShop(j.id, s.id, { status: 'failed', note: 'ROVA was closed while dialling, so it does not know if this call went through.' })
+  if (!callId) return editShop(j.id, s.id, { status: 'failed', note: 'trunkcall was closed while dialling, so it does not know if this call went through.' })
   for (;;) {
     await wait(12_000)
     if (!current().jobs.some((x) => x.id === j.id)) return
@@ -83,6 +83,6 @@ export function work() {
       await (next.j.sample ? play : live)(next.j, next.s)
     }
   }
-  void navigator.locks?.request('rova-calls', { ifAvailable: true }, (lock) => (lock ? run() : undefined))
+  void navigator.locks?.request('trunkcall-calls', { ifAvailable: true }, (lock) => (lock ? run() : undefined))
 }
 export const stopQueue = (jid: string) => editJob(jid, (j) => ({ shops: j.shops.map((s) => (s.status === 'queued' ? { ...s, status: 'new' } : s)) }))

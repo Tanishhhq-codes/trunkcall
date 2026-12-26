@@ -86,7 +86,7 @@ else if (env('TOMTOM_API_KEY')) await step('TomTom finds shops', async () => {
   return `${results.length} computer shops in Meerut, ${results.filter((r) => r.poi?.phone).length} with a phone number`
 })
 else await step('OpenStreetMap finds shops', async () => {
-  const res = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&q=Meerut&limit=1', { headers: { 'User-Agent': 'rova-app/1.0' }, signal: AbortSignal.timeout(12_000) })
+  const res = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&q=Meerut&limit=1', { headers: { 'User-Agent': 'trunkcall-app/1.0' }, signal: AbortSignal.timeout(12_000) })
   if (!res.ok) throw new Error(String(res.status))
   return (await res.json()).length ? 'map search answers (few phone numbers in India; add a Google key for more)' : 'no result'
 })

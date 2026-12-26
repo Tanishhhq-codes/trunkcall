@@ -30,7 +30,7 @@ export function Memory() {
     const { code: _, ...settings } = d.settings
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...d, settings }, null, 2)], { type: 'application/json' }))
-    a.download = 'rova-memory.json'
+    a.download = 'trunkcall-memory.json'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
@@ -45,7 +45,7 @@ export function Memory() {
               return <ListItem key={s.id} label={s.name} onClick={() => go(`requests/${past[0]!.job.id}`)} description={<Text type="supporting">{past.slice(0, 3).map((p) => `${p.text}, ${shortDate(p.at)}${p.chosen ? ' (chosen)' : ''}`).join(' · ')}</Text>} endContent={s.phone ? <Text type="supporting">{s.phone}</Text> : undefined} />
             })}
           </List>
-        ) : <Text as="p" color="secondary">After the first call, prices and promises appear here. Next time you ask, ROVA starts with what it already knows.</Text>}
+        ) : <Text as="p" color="secondary">After the first call, prices and promises appear here. Next time you ask, trunkcall starts with what it already knows.</Text>}
       </Group>
       <Group title="Notes" count={d.memories.length}>
         <HStack gap={2} vAlign="end">

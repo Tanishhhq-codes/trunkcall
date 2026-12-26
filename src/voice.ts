@@ -42,7 +42,7 @@ export const useSpoken = () => useSyncExternalStore((w) => (watching.add(w), () 
 
 type Role = 'rova' | 'shop'
 const HIS = /ravi|madhur|prabhat|hemant|rehaan|aarav|arjun|kunal/i
-/** The best voice on this device. Hindi first for Hinglish, then Indian English. ROVA and the shop never share one if there is a choice. */
+/** The best voice on this device. Hindi first for Hinglish, then Indian English. trunkcall and the shop never share one if there is a choice. */
 async function pick(lang: CallLang, role: Role) {
   const synth = window.speechSynthesis
   if (!synth.getVoices().length) await Promise.race([new Promise((r) => synth.addEventListener('voiceschanged', r, { once: true })), new Promise((r) => setTimeout(r, 1500))])

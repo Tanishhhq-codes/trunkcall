@@ -130,7 +130,7 @@ prime('Theek hai, baad mein baat karte hain. Dhanyavaad.', 'ठीक है, �
 prime('Maaf kijiye, galat number lag gaya.', 'माफ़ कीजिए, ग़लत number लग गया।')
 
 /** Bulbul v4: text to speech, base64 MP3. The voices are conversational ones, not announcers. */
-const voiceFor = (l: 'hi-IN' | 'en-IN') => (l === 'hi-IN' ? process.env.ROVA_VOICE_HI?.trim() || 'kabir_hi_conversational' : process.env.ROVA_VOICE_EN?.trim() || 'dev_en_conversational')
+const voiceFor = (l: 'hi-IN' | 'en-IN') => (l === 'hi-IN' ? process.env.TRUNKCALL_VOICE_HI?.trim() || process.env.ROVA_VOICE_HI?.trim() || 'kabir_hi_conversational' : process.env.TRUNKCALL_VOICE_EN?.trim() || process.env.ROVA_VOICE_EN?.trim() || 'dev_en_conversational')
 export async function speak(text: string, language: 'hi-IN' | 'en-IN'): Promise<string> {
   const clipped = text.slice(0, 400)
   const line = language === 'hi-IN' ? await spoken(clipped) : clipped

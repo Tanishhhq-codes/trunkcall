@@ -13,7 +13,7 @@ function search(params: Record<string, string>): Promise<any[]> {
   const hit = seen.get(query)
   if (hit) return hit
   const run = last.then(async () => {
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?${query}`, { headers: { 'User-Agent': 'rova-app/1.0', 'Accept-Language': 'en' }, signal: AbortSignal.timeout(12_000) }).catch(() => undefined)
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?${query}`, { headers: { 'User-Agent': 'trunkcall-app/1.0', 'Accept-Language': 'en' }, signal: AbortSignal.timeout(12_000) }).catch(() => undefined)
     if (!res?.ok) throw new UserError('The map service is not answering. Try again in a moment.', 502)
     return res.json() as Promise<any[]>
   })

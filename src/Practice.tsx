@@ -15,7 +15,7 @@ import { Cord } from './Cord.tsx'
 import { Transcript } from './Transcript.tsx'
 import { hush, post, say, useRecorder } from './voice.ts'
 
-/** "practice": you play the shop and ROVA talks. "you": you rang them, and tell ROVA what they said. */
+/** "practice": you play the shop and trunkcall talks. "you": you rang them, and tell trunkcall what they said. */
 export function Practice({ job, shop, mode, onClose }: { job: Job; shop: Shop; mode: 'practice' | 'you'; onClose: () => void }) {
   const { lang, voice, name } = useData().settings
   const opening = openingLine(job, lang, name)

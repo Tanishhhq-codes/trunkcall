@@ -1,7 +1,7 @@
 {
-  "name": "ROVA",
-  "short_name": "ROVA",
-  "description": "Tell ROVA what you need in Hindi, Hinglish or English. It phones nearby shops, asks the price, and brings back answers backed by each shop's own words.",
+  "name": "trunkcall",
+  "short_name": "trunkcall",
+  "description": "Tell trunkcall what you need in Hindi, Hinglish or English. It phones nearby shops, asks the price, and brings back answers backed by each shop's own words.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0c0c0b",

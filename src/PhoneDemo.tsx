@@ -1,4 +1,4 @@
-/** ROVA at work inside a phone. It plays the app's own made-up call through the app's own ranking, and has no way to reach a real shop. */
+/** trunkcall at work inside a phone. It plays the app's own made-up call through the app's own ranking, and has no way to reach a real shop. */
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
@@ -88,7 +88,7 @@ function Screen({ step, line, job, approve }: { step: number; line: number; job:
     <VStack gap={2} vAlign="end" className="rova-talk">
       {step === RING ? <Text color="secondary" justify="center">Waiting for the shop to pick up</Text> : LINES.slice(0, line + 1).map((l, i) => (
         <div key={i} className={`rova-said ${l.who === 'rova' ? 'is-rova' : 'is-shop'}`}>
-          <Text type="supporting" weight="semibold" color={l.who === 'rova' ? 'accent' : 'secondary'}>{l.who === 'rova' ? 'ROVA' : 'Shop'}</Text>
+          <Text type="supporting" weight="semibold" color={l.who === 'rova' ? 'accent' : 'secondary'}>{l.who === 'rova' ? 'trunkcall' : 'Shop'}</Text>
           <Text as="p">{l.text}</Text>
         </div>
       ))}
@@ -155,7 +155,7 @@ export function PhoneDemo({ busy }: { busy: boolean }) {
   }, [onCall, running])
 
   return (
-    <div ref={root} role="group" aria-label="Demo of ROVA on a phone, with a simulated call" className="rova-phone-area">
+    <div ref={root} role="group" aria-label="Demo of trunkcall on a phone, with a simulated call" className="rova-phone-area">
       <div className="rova-phone-wrap">
         <div className="rova-phone">
           <div className="rova-screen">

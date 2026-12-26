@@ -1,4 +1,4 @@
-/** The landing story: a cinematic hero, then the case for ROVA, told in the order a judge asks questions. */
+/** The landing story: a cinematic hero, then the case for trunkcall, told in the order a judge asks questions. */
 import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
 import { Icon } from '@astryxdesign/core/Icon'
@@ -59,10 +59,10 @@ export function Hero({ children, busy, sample }: { children: ReactNode; busy: bo
           <a href="#/how" className="rova-badge rova-in self-start" style={{ ['--d' as string]: '0.1s' }}><Sparkle />Voice AI that phones India’s local shops</a>
           <h1 id="hero-title" className="rova-h1">
             <span className="rova-line"><span className="rova-in" style={{ ['--d' as string]: '0.2s' }}>Stop calling around.</span></span>
-            <span className="rova-line"><span className="rova-in" style={{ ['--d' as string]: '0.35s' }}>Just tell <em>ROVA.</em></span></span>
+            <span className="rova-line"><span className="rova-in" style={{ ['--d' as string]: '0.35s' }}>Just tell <em>trunkcall.</em></span></span>
           </h1>
           <Text as="p" type="large" color="secondary" textWrap="pretty" className="rova-in max-w-xl" style={{ ['--d' as string]: '0.55s' }}>
-            Say what you need in Hindi, Hinglish or English. ROVA finds nearby shops, calls them once you approve, and brings back prices you can compare.
+            Say what you need in Hindi, Hinglish or English. trunkcall finds nearby shops, calls them once you approve, and brings back prices you can compare.
           </Text>
           <VStack className="rova-in rova-ask w-full max-w-2xl" style={{ ['--d' as string]: '0.7s' }}>{children}</VStack>
           <HStack gap={4} vAlign="center" wrap="wrap" className="rova-in" style={{ ['--d' as string]: '0.85s' }}>
@@ -90,7 +90,7 @@ export function Hero({ children, busy, sample }: { children: ReactNode; busy: bo
 }
 
 /** Words turn from grey to white as you scroll past them. */
-const SAID = 'Find a shop. Find its number. Call. Ask. Wait. Ask the next one. Forget who said what. Or tell ROVA once.'
+const SAID = 'Find a shop. Find its number. Call. Ask. Wait. Ask the next one. Forget who said what. Or tell trunkcall once.'
 function Statement() {
   const words = SAID.split(' ')
   return (
@@ -123,7 +123,7 @@ function Proof() {
       {job.shops.map((s) => (
         <VStack key={s.id} gap={4} className={`rova-reveal rounded-3xl border p-6 ${s === best ? 'rova-proof-best' : 'border-[var(--color-border)]'}`}>
           <HStack gap={2} hAlign="between" vAlign="center" wrap="wrap"><Heading level={3}>{s.name}</Heading><Text type="supporting" weight="semibold">{s === best ? 'Best pick' : s.status === 'no_answer' ? 'No answer' : 'Not picked'}</Text></HStack>
-          {s.status === 'no_answer' ? <Text as="p" color="secondary" textWrap="pretty">Nobody picked up, so nothing is filled in. ROVA never guesses, and never redials without asking you.</Text> : PROOF.map((q) => {
+          {s.status === 'no_answer' ? <Text as="p" color="secondary" textWrap="pretty">Nobody picked up, so nothing is filled in. trunkcall never guesses, and never redials without asking you.</Text> : PROOF.map((q) => {
             const f = s.answer[q.id]
             return (
               <VStack key={q.id} gap={0.5}>
@@ -142,7 +142,7 @@ function Proof() {
 const RULES: [string, string][] = [
   ['You approve every call', 'You see the shops, the questions and the first line. Nothing dials before that.'],
   ['It says it is an AI', 'In the first sentence of each call, along with whom it is calling for.'],
-  ['It never buys or books', 'ROVA only asks. It cannot order, pay or commit you to anything.'],
+  ['It never buys or books', 'trunkcall only asks. It cannot order, pay or commit you to anything.'],
   ['It shows its proof', 'The shop’s own words sit under every answer, and doubt is shown as doubt.'],
 ]
 
@@ -167,13 +167,13 @@ const Tile = ({ icon, title, children }: { icon: LucideIcon; title: string; chil
 )
 
 const FEATURES: [LucideIcon, string, string, string][] = [
-  [Mic, 'One instruction in, work done out', '“1TB SSD chahiye, Meerut mein best price dhundho.” Typed or spoken. No forms. ROVA works out what you need, where, and what to ask.', 'lg:col-span-3'],
+  [Mic, 'One instruction in, work done out', '“1TB SSD chahiye, Meerut mein best price dhundho.” Typed or spoken. No forms. trunkcall works out what you need, where, and what to ask.', 'lg:col-span-3'],
   [MapPin, 'Finds real shops nearby', 'With ratings, distance and phone numbers. You see the list first, and only the shops you approve are called.', 'lg:col-span-3'],
-  [PhoneCall, 'Real phone calls in your language', 'The heart of ROVA. It talks to each shop in Hindi, Hinglish or English and switches when the shopkeeper does. It says it is an AI calling for you, asks your questions, and handles interruptions and “baad mein call karo”.', 'sm:col-span-2 lg:col-span-6'],
+  [PhoneCall, 'Real phone calls in your language', 'The heart of trunkcall. It talks to each shop in Hindi, Hinglish or English and switches when the shopkeeper does. It says it is an AI calling for you, asks your questions, and handles interruptions and “baad mein call karo”.', 'sm:col-span-2 lg:col-span-6'],
   [BadgeCheck, 'Verified answers, not guesses', 'Price, stock, warranty, timing. Nothing is shown as confirmed unless a person said it on the call, and their words are kept beside it.', 'lg:col-span-3'],
   [Scale, 'One table, one recommendation', 'Cheapest, fastest and best rated side by side, with a clear pick and the reason for it.', 'lg:col-span-3'],
-  [CalendarClock, 'Memory and follow-up', '“Sharma Motors quoted ₹1,200 on 23 Dec” stays saved. If a shop promised a quotation tomorrow, ROVA tracks it and reminds you.', 'lg:col-span-3'],
-  [ShieldCheck, 'You stay in control', 'Approval before any call. ROVA asks and compares, but it never books, orders or pays.', 'lg:col-span-3'],
+  [CalendarClock, 'Memory and follow-up', '“Sharma Motors quoted ₹1,200 on 23 Dec” stays saved. If a shop promised a quotation tomorrow, trunkcall tracks it and reminds you.', 'lg:col-span-3'],
+  [ShieldCheck, 'You stay in control', 'Approval before any call. trunkcall asks and compares, but it never books, orders or pays.', 'lg:col-span-3'],
 ]
 const CASES: [LucideIcon, string, string][] = [
   [HardDrive, 'Electronics prices', '“1TB SSD ₹6,000 tak” : stock, price and warranty from three stores.'],
@@ -188,11 +188,11 @@ export function Pitch({ sample }: { sample: () => void }) {
   return (
     <VStack gap={10} className="rova-sections py-10">
       <Statement />
-      <Section id="proof" kicker="Example: 1TB SSD" title={<>Not just answers. Answers you can <em className="rova-em">verify.</em></>} sub="ROVA does not grab the lowest number it hears. It picks the lowest one a shop actually confirmed.">
+      <Section id="proof" kicker="Example: 1TB SSD" title={<>Not just answers. Answers you can <em className="rova-em">verify.</em></>} sub="trunkcall does not grab the lowest number it hears. It picks the lowest one a shop actually confirmed.">
         <Proof />
       </Section>
 
-      <Section id="features" kicker="What ROVA does" title={<>It doesn’t just answer questions. It <em className="rova-em">calls the real world</em> for you.</>} sub="In your language, and it comes back with verified answers.">
+      <Section id="features" kicker="What trunkcall does" title={<>It doesn’t just answer questions. It <em className="rova-em">calls the real world</em> for you.</>} sub="In your language, and it comes back with verified answers.">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
           {FEATURES.map(([icon, title, body, span], i) => (
             <VStack key={title} gap={3} className={`rova-reveal rova-lift rounded-3xl border p-6 ${span} ${i === 2 ? 'rova-glow border-[var(--color-accent)]' : 'border-[var(--color-border)]'}`}>
@@ -206,7 +206,7 @@ export function Pitch({ sample }: { sample: () => void }) {
 
       <Section id="stack" kicker="How it is built" title="Four Sarvam products, one honest pipeline." sub="Indian speech in, a verified answer out. Each step is a Sarvam product, and the last step is plain code the AI cannot override.">
         <div className="rova-flow grid gap-3 md:grid-cols-5">
-          {([[Mic, 'Saaras v4', 'Hears your request in Hinglish or Hindi'], [Brain, 'Sarvam 105B', 'Turns it into shops to find and questions to ask'], [PhoneCall, 'Voice Agents', 'Places the call and talks to the shopkeeper'], [Cpu, 'Sarvam 105B', 'Reads the call and pulls out each answer with its quote'], [BadgeCheck, 'ROVA rules', 'Code checks every quote, then ranks the offers']] as [LucideIcon, string, string][]).map(([icon, name, what], i) => (
+          {([[Mic, 'Saaras v4', 'Hears your request in Hinglish or Hindi'], [Brain, 'Sarvam 105B', 'Turns it into shops to find and questions to ask'], [PhoneCall, 'Voice Agents', 'Places the call and talks to the shopkeeper'], [Cpu, 'Sarvam 105B', 'Reads the call and pulls out each answer with its quote'], [BadgeCheck, 'trunkcall rules', 'Code checks every quote, then ranks the offers']] as [LucideIcon, string, string][]).map(([icon, name, what], i) => (
             <VStack key={i} gap={2} className="rova-reveal relative rounded-3xl border border-[var(--color-border)] p-5">
               <HStack gap={2} vAlign="center"><Icon icon={icon} color="accent" /><Text type="supporting" color="secondary" hasTabularNumbers>0{i + 1}</Text></HStack>
               <Text weight="semibold">{name}</Text>
@@ -215,7 +215,7 @@ export function Pitch({ sample }: { sample: () => void }) {
             </VStack>
           ))}
         </div>
-        <Text type="supporting" color="secondary">Bulbul v4 gives ROVA its voice in practice and sample calls. Shops come from Google Maps.</Text>
+        <Text type="supporting" color="secondary">Bulbul v4 gives trunkcall its voice in practice and sample calls. Shops come from Google Maps.</Text>
       </Section>
 
       <Section id="rules" kicker="Safety" title="Your assistant. Your rules.">
@@ -233,7 +233,7 @@ export function Pitch({ sample }: { sample: () => void }) {
       <section aria-labelledby="cta-t" className="mx-auto w-full max-w-6xl px-6">
         <VStack gap={5} hAlign="center" className="rova-reveal rova-cta relative overflow-hidden rounded-[2rem] border border-[var(--color-border)] px-6 py-14">
           <Icon icon={Clock} color="accent" />
-          <Heading level={2} type="display-2" justify="center" textWrap="balance"><span id="cta-t">Say it once. <em className="rova-em">ROVA</em> calls everyone.</span></Heading>
+          <Heading level={2} type="display-2" justify="center" textWrap="balance"><span id="cta-t">Say it once. <em className="rova-em">trunkcall</em> calls everyone.</span></Heading>
           <Text as="p" type="large" color="secondary" justify="center" textWrap="balance">Free to try. No sign-up. Your requests stay in your browser.</Text>
           <HStack gap={2} hAlign="center" wrap="wrap">
             <Button size="lg" variant="primary" label="Make a request" onClick={() => (document.querySelector('main, [data-rova-scroll]')?.scrollTo?.({ top: 0, behavior: 'smooth' }), document.querySelector<HTMLElement>('textarea')?.focus())} />

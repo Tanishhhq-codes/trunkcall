@@ -48,7 +48,7 @@ export function Stage({ job, shop, queued }: { job: Job; shop: Shop; queued: Sho
       <VStack gap={3} hAlign="center" className="mx-auto min-h-64 w-full max-w-5xl px-6" role="log" aria-live="polite">
         {line ? (
           <>
-            <Text type="large" color={line.who === 'rova' ? 'accent' : 'secondary'}>{line.who === 'rova' ? 'ROVA' : shop.name}</Text>
+            <Text type="large" color={line.who === 'rova' ? 'accent' : 'secondary'}>{line.who === 'rova' ? 'trunkcall' : shop.name}</Text>
             <Caption key={shop.lines.length} text={line.text} big />
           </>
         ) : (

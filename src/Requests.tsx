@@ -27,7 +27,7 @@ export function Requests() {
   const { jobs } = useData()
   const groups = [['Open', jobs.filter((j) => !j.chosen)], ['Decided', jobs.filter((j) => j.chosen)]] as const
   return (
-    <Page title="Requests" sub="Everything you asked ROVA to find out." actions={<Button label="New request" variant="primary" onClick={() => go('home')} />}>
+    <Page title="Requests" sub="Everything you asked trunkcall to find out." actions={<Button label="New request" variant="primary" onClick={() => go('home')} />}>
       {!jobs.length && <Nothing icon={PhoneOutgoing} title="No requests yet" description="Say what you need, or watch a sample run." actions={<HStack><Button label="Play the sample" onClick={openSample} /></HStack>} />}
       {groups.map(([title, list]) => list.length > 0 && <Group key={title} title={title} count={list.length}><List hasDividers>{list.map((j) => <JobRow key={j.id} j={j} />)}</List></Group>)}
     </Page>

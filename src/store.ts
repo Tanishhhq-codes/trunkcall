@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react'
+import { migrate, OLD_KEYS } from './migrate.ts'
 import { BASICS, isDate, type Data, type Job, type Question, type Settings, type Shop, type Task } from '../shared/core.ts'
 
-/** Everything ROVA remembers lives in this browser. */
-const KEY = 'rova.v2'
+/** Everything trunkcall remembers lives in this browser. */
+const KEY = 'trunkcall.v2'
 const EMPTY: Data = {
   jobs: [], tasks: [], memories: [], log: [],
   settings: { mode: 'dark', name: '', lang: 'hinglish', voice: 'sarvam', place: '', keepTranscripts: true, notify: false, code: '' },
@@ -12,7 +13,7 @@ export const ask = (qs: Omit<Question, 'id'>[]): Question[] => qs.map((q) => ({ 
 
 /** Carries price checks and tasks over from the first version. The old copy is left where it is. */
 function older(): Partial<Data> {
-  const old = JSON.parse(localStorage.getItem('rova.v1') ?? '{}')
+  const old = JSON.parse(localStorage.getItem('trunkcall.v1') ?? '{}')
   const kinds = { price: BASICS[0]!, availability: BASICS[1]!, warranty: { label: 'Warranty', kind: 'text' as const, hi: 'warranty kitni milegi', en: 'what the warranty is' } }
   return {
     tasks: Array.isArray(old.tasks) ? old.tasks.map((t: any) => ({ id: t.id, title: t.title, who: t.who, due: isDate(t.due) ? t.due : null, done: !!t.done, from: t.from })) : [],
@@ -28,11 +29,12 @@ function older(): Partial<Data> {
 }
 function load(): Data {
   try {
+    migrate(localStorage)
     const saved = localStorage.getItem(KEY)
     const d = saved ? JSON.parse(saved) : older()
     // The robot-sounding device voice used to be the default. Move people to Bulbul once; a later choice is kept.
-    if (d.settings?.voice === 'device' && !localStorage.getItem('rova.voice4')) d.settings.voice = 'sarvam'
-    localStorage.setItem('rova.voice4', '1')
+    if (d.settings?.voice === 'device' && !localStorage.getItem('trunkcall.voice4')) d.settings.voice = 'sarvam'
+    localStorage.setItem('trunkcall.voice4', '1')
     return { ...EMPTY, ...d, settings: { ...EMPTY.settings, ...d.settings } }
   } catch {
     return EMPTY
@@ -77,6 +79,6 @@ export const note = (text: string) => update((d) => ({ ...d, log: [{ at: now(), 
 export const setSettings = (s: Partial<Settings>) => update((d) => ({ ...d, settings: { ...d.settings, ...s } }))
 export const clear = (key: Exclude<keyof Data, 'settings'>) => update((d) => ({ ...d, [key]: [] }))
 export const forgetAll = () => {
-  localStorage.removeItem('rova.v1')
+  for (const k of ['trunkcall.v1', ...OLD_KEYS]) localStorage.removeItem(k)
   update((d) => ({ ...EMPTY, settings: d.settings }))
 }

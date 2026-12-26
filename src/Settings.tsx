@@ -28,7 +28,7 @@ export function Settings() {
           <Selector label="Language to start in" value={s.lang} onChange={(v) => setSettings({ lang: v as Lang })} options={[{ value: 'hinglish', label: 'Hinglish' }, { value: 'en', label: 'English' }]} />
           <Selector label="Voice in practice calls" value={s.voice} onChange={(v) => setSettings({ voice: v as S['voice'] })} options={[{ value: 'sarvam', label: 'Natural (Sarvam Bulbul)' }, { value: 'device', label: 'This device (robotic, free)' }, { value: 'off', label: 'Text only' }]} />
           <Switch label="Keep transcripts" description="When off, only the answers and the words that prove them are kept." value={s.keepTranscripts} onChange={(v) => setSettings({ keepTranscripts: v })} />
-          <Switch label="Remind me of follow-ups" description="Works while ROVA is open in a tab." value={s.notify} onChange={(v) => void notify(v)} />
+          <Switch label="Remind me of follow-ups" description="Works while trunkcall is open in a tab." value={s.notify} onChange={(v) => void notify(v)} />
         </VStack>
       </Group>
       <Group title="Connected">

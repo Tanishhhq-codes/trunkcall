@@ -191,7 +191,7 @@ function GoAhead({ job, practise }: { job: Job; practise: (s: Shop) => void }) {
           {names.length > 1 && <Text as="p" color="secondary" textWrap="pretty">{`${names.slice(0, -1).join(', ')} and ${names.at(-1)}`}</Text>}
         </VStack>
         <VStack gap={2}>
-          <Text type="label">ROVA will ask about</Text>
+          <Text type="label">trunkcall will ask about</Text>
           <HStack gap={2} wrap="wrap">
             {job.questions.map((q) => <Token key={q.id} label={q.label} onRemove={job.questions.length > 1 && !job.sample ? () => editJob(job.id, (j) => ({ questions: j.questions.filter((x) => x.id !== q.id) })) : undefined} />)}
           </HStack>
@@ -216,12 +216,12 @@ function GoAhead({ job, practise }: { job: Job; practise: (s: Shop) => void }) {
                 <Button label={`Approve ${reachable.length === 1 ? 'this call' : `these ${reachable.length} calls`}`} size="lg" variant="primary" isDisabled={!reachable.length || !callingHours() || !s.code} onClick={start} />
                 <Button label={`Practise with ${names[0]}`} variant="ghost" onClick={() => practise(picked[0]!)} />
               </HStack>
-              <Text type="supporting">{!callingHours() ? 'ROVA calls between 9 am and 8 pm only.' : !s.code ? 'Enter your calling code in Settings first.' : !reachable.length ? 'None of these has a phone number ROVA can dial.' : `Real calls. About ${rupees(4)} a minute each, before tax. ${health!.callsToday} of ${health!.callCap} used today.`}</Text>
+              <Text type="supporting">{!callingHours() ? 'trunkcall calls between 9 am and 8 pm only.' : !s.code ? 'Enter your calling code in Settings first.' : !reachable.length ? 'None of these has a phone number trunkcall can dial.' : `Real calls. About ${rupees(4)} a minute each, before tax. ${health!.callsToday} of ${health!.callCap} used today.`}</Text>
             </VStack>
           ) : (
             <VStack gap={2}>
               <HStack gap={2} wrap="wrap"><Button size="lg" label={`Practise with ${names[0]}`} variant="primary" onClick={() => practise(picked[0]!)} /></HStack>
-              <Text type="supporting">Real calling is not set up on this server yet. In practice you answer as the shop. You can also ring a shop yourself and tell ROVA what it said, from the menu beside its name.</Text>
+              <Text type="supporting">Real calling is not set up on this server yet. In practice you answer as the shop. You can also ring a shop yourself and tell trunkcall what it said, from the menu beside its name.</Text>
             </VStack>
           )}
       </VStack>
@@ -237,7 +237,7 @@ function Verdict({ j, r, choose }: { j: Job; r: ReturnType<typeof recommend>; ch
   if (!best) return (
     <VStack gap={3}>
       <Heading level={2} type="display-2">No fully confirmed answer yet</Heading>
-      <Text as="p" type="large" color="secondary" textWrap="pretty">{r.why || 'ROVA will not recommend an offer it cannot back up.'}</Text>
+      <Text as="p" type="large" color="secondary" textWrap="pretty">{r.why || 'trunkcall will not recommend an offer it cannot back up.'}</Text>
     </VStack>
   )
   const price = (s: Shop) => pq && s.answer[pq.id] && show(s.answer[pq.id], 'money')
@@ -371,12 +371,12 @@ export function JobView({ j }: { j: Job }) {
         </VStack>
       ))}
 
-      {!j.sample && !j.chosen && !calling && !queued.length && (tried && !finding ? <HStack><Button label="Ask more shops" onClick={() => setFinding(true)} /></HStack> : <Group title={j.shops.length ? 'Choose who to call' : 'Who should ROVA call?'}><Find job={j} act={(sid, as) => setOpen({ sid, as })} /></Group>)}
+      {!j.sample && !j.chosen && !calling && !queued.length && (tried && !finding ? <HStack><Button label="Ask more shops" onClick={() => setFinding(true)} /></HStack> : <Group title={j.shops.length ? 'Choose who to call' : 'Who should trunkcall call?'}><Find job={j} act={(sid, as) => setOpen({ sid, as })} /></Group>)}
 
       {shop && open?.as === 'edit' && <Edit job={j} shop={shop} close={close} />}
       {shop && (open?.as === 'practice' || open?.as === 'you') && <Practice job={j} shop={shop} mode={open.as} onClose={close} />}
       {shop && open?.as === 'lines' && <Dialog isOpen onOpenChange={close} width={640}><Layout height="auto" header={<DialogHeader title={shop.name} subtitle={shop.seconds ? `${Math.floor(shop.seconds / 60)} min ${shop.seconds % 60} s` : undefined} onOpenChange={close} />} content={<LayoutContent padding={4}><Transcript lines={shop.lines} shop={shop.name} /></LayoutContent>} /></Dialog>}
-      {shop && <AlertDialog isOpen={open?.as === 'choose'} onOpenChange={close} title={`Go with ${shop.name}?`} description="ROVA saves your choice and adds a reminder. It does not book, order or pay." actionLabel="Yes, choose" actionVariant="primary" onAction={() => choose(shop)} />}
+      {shop && <AlertDialog isOpen={open?.as === 'choose'} onOpenChange={close} title={`Go with ${shop.name}?`} description="trunkcall saves your choice and adds a reminder. It does not book, order or pay." actionLabel="Yes, choose" actionVariant="primary" onAction={() => choose(shop)} />}
     </Page>
   )
 }

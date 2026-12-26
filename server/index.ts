@@ -7,7 +7,7 @@ import { callCap, callsReady, callState, guard, NEED, placeCall, placedToday } f
 import { findPlaces } from './places.ts'
 import { askJson, cap, prime, speak, spent, transcribe, UserError } from './sarvam.ts'
 
-// ROVA can share the key of the project it sits inside.
+// trunkcall can share the key of the project it sits inside.
 const env = ['.env', '../.env'].find((f) => existsSync(f))
 if (env) process.loadEnvFile(env)
 const prod = process.env.NODE_ENV === 'production'
@@ -69,7 +69,7 @@ app.get('/api/health', async (_req, res) => {
 
 app.post('/api/plan', async (req, res) => {
   const said = String(req.body.text ?? '').trim().slice(0, 600)
-  if (!said) throw new UserError('Tell ROVA what you need.')
+  if (!said) throw new UserError('Tell trunkcall what you need.')
   const notes = (Array.isArray(req.body.notes) ? req.body.notes : []).slice(0, 12).map((n: unknown) => String(n).slice(0, 200))
   const raw: any = await askJson(PLAN, `${dateLine(req.body.today)}\n${notes.length ? `The user told you earlier (use a note only if it is about this request): ${notes.join('; ')}\n` : ''}Instruction: ${said}`, PLAN_SHAPE)
   if (raw && raw.needsCall === false) raw.job = null
@@ -144,4 +144,4 @@ app.use((err: Error & { status?: number; type?: string }, _req: Request, res: Re
 })
 
 const port = Number(process.env.PORT ?? 8790)
-app.listen(port, () => console.log(`ROVA ${prod ? 'live' : 'API'} on http://localhost:${port}`))
+app.listen(port, () => console.log(`trunkcall ${prod ? 'live' : 'API'} on http://localhost:${port}`))
