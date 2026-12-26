@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { openingLine, type Question } from '../shared/core.ts'
 import { personalOpening, script } from '../shared/flow.ts'
+import { personResult } from '../shared/person.ts'
 import { INTENTS, voiced } from '../shared/talk.ts'
 import { callVoice, hers, his, voiceOf, VOICES } from '../shared/voices.ts'
 
@@ -26,6 +27,12 @@ describe('voices', () => {
   it('never changes the words of a personal message', () => {
     const message = 'TJ ka message hai: "main aa raha hoon"'
     expect(script({ kind: 'person', phone: '+919800000001', contact: 'c', name: 'TJ', lang: 'hinglish', message, her: true })[1]).toBe(message)
+  })
+  it('counts a message as delivered only when their own words were said', () => {
+    const message = 'TJ ka message hai: "main aaj der se aaunga"'
+    const heard = (text: string) => personResult([{ who: 'shop', text: 'haan boliye' }, { who: 'rova', text }, { who: 'shop', text: 'theek hai' }], message).delivered
+    expect(heard('TJ का message है: "main aaj der se aaunga"')).toBe(true)
+    expect(heard('TJ का message है: "main kal aaunga"')).toBe(false)
   })
   it('falls back to a voice the agent really has', () => {
     expect(callVoice('aparna', ['kabir', 'aparna']).id).toBe('aparna')

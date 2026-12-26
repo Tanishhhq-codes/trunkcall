@@ -65,7 +65,9 @@ export function hear(text: string): Heard {
 
 /** What came of a call, from its transcript alone. `read` is the AI's reading of a question's answer, already checked against their words. */
 export function personResult(lines: Line[], message: string, read?: { reply?: Fact; outcome?: string }): PersonResult {
-  const at = lines.findIndex((l) => l.who === 'rova' && norm(l.text).includes(norm(message)))
+  // The agent may write "TJ ka message hai" in Devanagari. What must be word for word is the part in quotes.
+  const own = message.match(/"([\s\S]+)"$/)?.[1] ?? message
+  const at = lines.findIndex((l) => l.who === 'rova' && norm(l.text).includes(norm(own)))
   const theirs = (from: number) => lines.slice(from).filter((l) => l.who === 'shop').map((l) => l.text)
   const before = lines.slice(0, at < 0 ? undefined : at).filter((l) => l.who === 'shop').map((l) => hear(l.text))
   const heard = theirs(0).map(hear)
