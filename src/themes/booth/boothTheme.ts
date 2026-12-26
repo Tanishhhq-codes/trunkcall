@@ -1,11 +1,15 @@
 import { defineTheme } from '@astryxdesign/core/theme'
 import { neutralTheme } from '@astryxdesign/theme-neutral'
 
-/** The neutral theme, dressed as a 1970s telephone exchange at night: a near-black panel, warm paper-white lettering, one yellow for the cord and amber lamps. */
-const YELLOW = '#ffcb05'
-const INK = '#0f0e0b'
-const PAPER = '#f1e8d4'
-const AMBER = '#ff9a1f'
+/**
+ * Night Exchange: a 1970s Indian telephone exchange. A dark panel, one yellow for the cord, amber and green lamps, and paper call slips.
+ * The dark values are the panel. The light values are the paper: a slip sets color-scheme to light, and everything on it turns to ink.
+ */
+const YELLOW = '#ffc400'
+const PANEL = '#12100d'
+const INK = '#1b1712'
+const PAPER = '#f1e6cf'
+const AMBER = '#ff8a1f'
 const family = 'Anek Latin Variable'
 const fallbacks = '"Anek Devanagari Variable", system-ui, sans-serif'
 
@@ -21,20 +25,27 @@ export const boothTheme = defineTheme({
   tokens: {
     '--color-accent': [YELLOW, YELLOW],
     '--color-on-accent': [INK, INK],
-    '--color-text-accent': ['#8a5d00', YELLOW],
-    '--color-icon-accent': ['#8a5d00', YELLOW],
-    '--color-text-primary': ['#1d1b16', PAPER],
-    '--color-icon-primary': ['#1d1b16', PAPER],
+    '--color-text-accent': ['#7a5200', YELLOW],
+    '--color-icon-accent': ['#7a5200', YELLOW],
+    '--color-text-primary': [INK, '#f4ede0'],
+    '--color-icon-primary': [INK, '#f4ede0'],
+    // Darker inks on paper, bright lamps on the panel. Both pass 4.5:1 where they are used.
+    '--color-success': ['#1c6239', '#5fd08a'],
+    '--color-error': ['#a92b18', '#ff7a66'],
     '--color-warning': [AMBER, AMBER],
-    '--color-background-body': ['#f2f2ef', INK],
-    '--color-background-surface': ['#f2f2ef', INK],
-    '--color-background-card': ['#ffffff', '#1a1813'],
-    '--color-background-popover': ['#ffffff', '#221f19'],
-    '--color-background-muted': ['#e6e6e1', '#232019'],
-    '--color-text-secondary': ['#5a5a53', '#b0a691'],
-    '--color-border': ['#d8d8d1', '#38332a'],
-    '--radius-element': '0.375rem',
+    // Matchbox red: the elephant. Never for words, where it is too dark on the panel.
+    '--color-icon-red': ['#d6402b', '#d6402b'],
+    '--color-background-body': [PAPER, PANEL],
+    '--color-background-surface': [PAPER, PANEL],
+    '--color-background-card': [PAPER, '#1d1914'],
+    '--color-background-popover': [PAPER, '#251f18'],
+    '--color-background-muted': ['#e0d2b4', '#292319'],
+    '--color-text-secondary': ['#5f5545', '#a79c8a'],
+    '--color-border': ['#c9b993', '#3b3428'],
+    '--color-border-emphasized': ['#8f7f5d', '#6b5a35'],
+    '--radius-element': '0.25rem',
     '--radius-container': '0.625rem',
+    '--radius-chat': '0.625rem',
     '--text-display-1-size': 'clamp(2.9rem, 7.4vw, 6.75rem)',
     '--text-display-1-leading': '0.92',
     '--text-display-1-weight': '800',
@@ -56,7 +67,7 @@ export const boothTheme = defineTheme({
       'type:display-2': { fontStretch: '106%', letterSpacing: '-0.025em' },
     },
     button: {
-      base: { borderRadius: '0.375rem' },
+      base: { borderRadius: '0.25rem' },
       // For buttons that sit on the yellow sign.
       'variant:ink': { backgroundColor: INK, color: '#ffffff' },
     },

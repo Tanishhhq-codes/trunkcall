@@ -5,6 +5,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { recording, SCRIPTS } from './script.ts'
+import { plugIn } from './sounds.ts'
 import { Caption } from './Stage.tsx'
 import { Switchboard, type Socket } from './Switchboard.tsx'
 import { hush, say } from './voice.ts'
@@ -14,8 +15,8 @@ const SHOPS = Object.entries(SCRIPTS)
 const FRAMES = SHOPS.flatMap(([, s], shop) => [{ shop, line: -1 }, ...s.lines.map((_, line) => ({ shop, line }))])
 const END = FRAMES.length
 
-/** `asked` goes up each time someone taps "Hear a call"; `hushed` each time something else wants the speaker. */
-export function SampleBoard({ asked, hushed }: { asked: number; hushed: number }) {
+/** `hushed` goes up each time something else wants the speaker. */
+export function SampleBoard({ hushed, best }: { hushed: number; best?: string }) {
   const root = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState(0)
   const [playing, setPlaying] = useState(false)
@@ -33,14 +34,6 @@ export function SampleBoard({ asked, hushed }: { asked: number; hushed: number }
     if (seen && !stopped.current && !matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(true)
   }, [seen])
   useEffect(() => {
-    if (!asked) return
-    stopped.current = false
-    hush()
-    setAt(0)
-    setSound(true)
-    setPlaying(true)
-  }, [asked])
-  useEffect(() => {
     if (hushed) (stopped.current = true), setPlaying(false)
   }, [hushed])
   useEffect(() => {
@@ -57,19 +50,28 @@ export function SampleBoard({ asked, hushed }: { asked: number; hushed: number }
     return () => ((live = false), clearTimeout(t))
   }, [at, playing, sound, seen])
 
+  /** Dragging the cord to a shop plays that shop's call, with sound. */
+  const plug = (id: string) => {
+    hush()
+    plugIn()
+    stopped.current = false
+    setSound(true)
+    setAt(FRAMES.findIndex((f) => SHOPS[f.shop]![0] === id))
+    setPlaying(true)
+  }
   const done = at >= END
   const f = FRAMES[Math.min(at, END - 1)]!
   const [name, script] = SHOPS[f.shop]!
   const line = done ? undefined : script.lines[f.line]
   const sockets: Socket[] = SHOPS.map(([n, s], i) => ({
-    id: n, name: n,
+    id: n, name: n, best: done && n === best, note: done && n === best ? 'Best price' : undefined,
     state: done || i < f.shop ? (s.lines.length ? 'done' : 'missed') : i > f.shop ? 'idle' : f.line < 0 ? 'ringing' : 'answered',
   }))
   return (
     <div ref={root}>
       <VStack gap={4}>
-        <Text type="label" color="accent">Sample call. Made-up shops, no phone rings.</Text>
-        <Switchboard sockets={sockets} active={done ? undefined : name} />
+        <Text type="label" color="accent">Sample call. Made-up shops, no phone rings. Drag the plug to any shop to hear it.</Text>
+        <Switchboard sockets={sockets} active={done ? undefined : name} onPlug={plug} />
         <VStack gap={2} hAlign="center" className="tc-caption px-2" role="log" aria-live="polite">
           {line ? (
             <>

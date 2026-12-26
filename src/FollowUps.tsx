@@ -7,7 +7,6 @@ import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { DateInput } from '@astryxdesign/core/DateInput'
-import { ListChecks } from 'lucide-react'
 import { useState } from 'react'
 import { addDays, clockTime, dialable, isDue, type Question, type Task } from '../shared/core.ts'
 import { askAgain } from './caller.ts'
@@ -74,7 +73,7 @@ export function FollowUps() {
         <DateInput label="When" value={due as never} onChange={(v) => setDue(v as string | undefined)} />
         <Button label="Add" isDisabled={!title.trim()} onClick={add} />
       </HStack>
-      {!tasks.length && <Nothing icon={ListChecks} title="Nothing to follow up" description="When a shop says “kal bhej dunga”, trunkcall writes it down here and reminds you." />}
+      {!tasks.length && <Nothing title="Nothing to follow up" description="When a shop says “kal bhej dunga”, trunkcall writes it down here and reminds you." />}
       {groups.map(([name, list]) => list.length > 0 && <Group key={name} title={name} count={list.length}><List hasDividers>{list.map((t) => <TaskRow key={t.id} t={t} />)}</List></Group>)}
     </Page>
   )

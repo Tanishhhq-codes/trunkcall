@@ -7,6 +7,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { BadgeCheck, Bot, Clock, Compass, Database, Hash, Map, Mic, PhoneCall, Repeat, Scale, ShieldCheck, Trash2, type LucideIcon } from 'lucide-react'
 import { openSample } from './Home.tsx'
 import { go, Page } from './ui.tsx'
+import { Mascot } from './Elephant.tsx'
 
 const FLOW: [LucideIcon, string, string][] = [
   [Mic, 'You say it once', '“1TB SSD chahiye, ₹6,000 tak, Meerut.” Typed or spoken, in Hindi, Hinglish or English. Sarvam 105B turns it into the item, the area, your budget and the questions a careful buyer would ask.'],
@@ -82,6 +83,7 @@ export function Privacy() {
 export function NotFound() {
   return (
     <Page title="This line is dead" sub="That page does not exist. It may have moved, or the link was cut short." width={880}>
+      <Mascot asleep className="max-w-80" />
       <HStack gap={2} wrap="wrap"><Button size="lg" variant="primary" label="Back to a new call" onClick={() => go('home')} /><Button size="lg" label="See your requests" onClick={() => go('requests')} /></HStack>
     </Page>
   )

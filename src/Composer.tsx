@@ -9,8 +9,6 @@ import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { go } from './ui.tsx'
 import { useRecorder } from './voice.ts'
 
-const TRY = ['1TB SSD, ₹6,000 tak, Meerut', 'Bike servicing ka price, Meerut', 'Dentist in Jaipur, kal']
-
 export function Composer() {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -40,7 +38,6 @@ export function Composer() {
         sendActions={<IconButton variant="ghost" label={rec.state === 'recording' ? 'Stop recording' : 'Speak'} icon={rec.state === 'recording' ? <Square /> : <Mic />} isLoading={rec.state === 'writing'} onClick={rec.toggle} />}
       />
       {error && text.trim() && <HStack><Button size="sm" label="Set it up without AI" onClick={() => { const j = newJob({ what: text.trim().slice(0, 100) }); addJob(j); go(`requests/${j.id}`) }} /></HStack>}
-      {!text && !busy && <HStack gap={2} wrap="wrap">{TRY.map((x) => <Button key={x} size="sm" label={x} onClick={() => setText(x)} />)}</HStack>}
     </VStack>
   )
 }

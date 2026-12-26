@@ -19,6 +19,7 @@ import { Settings } from './Settings.tsx'
 import { setSettings, today, useData } from './store.ts'
 import { go, useClock, usePath } from './ui.tsx'
 import { hush } from './voice.ts'
+import { InkFilter } from './Stamp.tsx'
 
 const PLACES = [['home', 'New call'], ['requests', 'Requests'], ['followups', 'Follow-ups'], ['memory', 'Memory'], ['how', 'How it works']] as const
 
@@ -88,6 +89,7 @@ export default function App() {
       }
     >
       {job ? <JobView key={job.id} j={job} /> : page === 'requests' ? (rest ? <NotFound /> : <Requests />) : page === 'followups' ? <FollowUps /> : page === 'memory' ? <Memory /> : page === 'settings' ? <Settings /> : page === 'how' ? <HowItWorks /> : page === 'privacy' ? <Privacy /> : page === 'home' ? <Home /> : <NotFound />}
+      <InkFilter />
       <CommandPalette isOpen={search} onOpenChange={setSearch} searchSource={source} label="Search trunkcall" onValueChange={(to) => (setSearch(false), go(to))} />
     </AppShell>
   )

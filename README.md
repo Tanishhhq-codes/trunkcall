@@ -14,11 +14,13 @@ In India, prices, repairs and appointments are often a phone call away and nowhe
 5. **Compare.** The best confirmed offer, who is faster or better rated, and the shop's own words under every answer.
 6. **Remember.** Prices, promises and follow-ups. "Kal bhej dunga" becomes a reminder. "Ek ghante baad call karo" is saved with its time, and a **Call again** button appears when it is due. It opens the approval card; nothing dials until you approve.
 
-The switchboard on the home page plays a sample call with made-up shops, with sound and captions. Tap a price below it to hear the line that proves it. It uses the app's own sample data and ranking, and cannot place a call.
+The elephant is the operator: its ear is a telephone dial and its trunk is the cord. At the top of the home page, dial an SSD, a bike service or a dentist and press **Hear the call**, or drag the trunk's plug into the socket. It is a recording with made-up shops, printed on a paper tape as it is said. Each answer is stamped on a paper slip as the shop says it, with the exact words below, and tapping an answer replays that moment. **Now you be the shopkeeper** lets you take the shop's side by voice or typing.
+
+The switchboard further down plays a second sample call with made-up shops, with sound and captions. Drag the cord to any shop to hear that call, and tap a price below it to hear the line that proves it. On a finished request, **Share this slip** turns the answers into a picture for WhatsApp, without phone numbers or your name. It uses the app's own sample data and ranking, and cannot place a call.
 
 ## What keeps it honest
 - An answer counts only if the shop's own words contain it. A price the words do not prove is shown as "Maybe" and is never recommended. Prices in words count too, such as "saadhe paanch hazaar".
-- If a shop asks something you never said ("kitne piece?"), trunkcall says it will check with you. In practice calls fixed code writes that reply, not the AI. In real calls the Sarvam agent is instructed to do the same.
+- If a shop asks something you never said ("kitne piece?"), trunkcall says it will check with you. In practice calls fixed code writes that reply, not the AI. The same goes for small talk ("robot ho kya?", "ek minute", "order kar doon?"), which is instant and uses no AI credit. In real calls the Sarvam agent is instructed to do the same.
 - trunkcall never buys, books or pays.
 - Real calls need the owner's code, stay between 9 am and 8 pm, dial only full Indian numbers and stop at a daily limit. A call is never repeated on its own.
 
@@ -39,7 +41,7 @@ Needs Node 22.12 or newer.
 
 Without the calling settings, trunkcall offers practice calls, where you answer as the shop, or you can ring a shop yourself and tell trunkcall what it said. [AGENT_PROMPT.md](AGENT_PROMPT.md) explains how to turn on real calls.
 
-`npm run check` is the first thing to run on a new machine: it tries each outside service once. `npm run eval` measures understanding with the real AI through the running app (20 of 21 on 26 Dec 2026). `npm test` checks the rules. `npx tsx scripts/shots.ts` drives the whole flow in Edge (`BROWSER=chrome` for Chrome) with every outside service faked, so it costs nothing. `npx tsx scripts/voices.ts` re-records the sample call.
+`npm run check` is the first thing to run on a new machine: it tries each outside service once. `npm run eval` measures understanding with the real AI through the running app (20 of 21 on 26 Dec 2026). `npm test` checks the rules. `npx tsx scripts/shots.ts` drives the whole flow in Edge (`BROWSER=chrome` for Chrome) with every outside service faked, so it costs nothing. `npx tsx scripts/voices.ts` re-records the switchboard sample, and `npx tsx scripts/hear.ts` re-records the three calls at the top. Both use Sarvam credit. `npx tsx scripts/share.ts` redraws the site icon and share picture from the logo, free.
 
 `render.yaml` hosts it on Render. Set `PUBLIC_URL` there once you know the address.
 

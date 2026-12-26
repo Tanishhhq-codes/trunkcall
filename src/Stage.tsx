@@ -28,7 +28,7 @@ export function Caption({ text, big }: { text: string; big?: boolean }) {
   const at = now.text === text ? now.at : text.length
   return (
     <Heading level={2} type={big ? 'display-2' : 'display-3'} justify={big ? 'center' : 'start'} textWrap="balance" wordBreak="break-word">
-      {text.slice(0, at)}<Text type="inherit" color="disabled">{text.slice(at)}</Text>
+      {text.slice(0, at)}<Text type="inherit" color="secondary">{text.slice(at)}</Text>
     </Heading>
   )
 }

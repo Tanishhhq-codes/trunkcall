@@ -1,13 +1,12 @@
-import { Button } from '@astryxdesign/core/Button'
 import { Heading } from '@astryxdesign/core/Heading'
 import { List } from '@astryxdesign/core/List'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
-import { Play } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { briefing, isDue, recommend, type Job } from '../shared/core.ts'
 import { coil } from './coil.ts'
 import { Composer } from './Composer.tsx'
+import { HearCall } from './HearCall.tsx'
 import { TaskRow } from './FollowUps.tsx'
 import { SiteFooter } from './Footer.tsx'
 import { JobRow } from './Requests.tsx'
@@ -53,7 +52,6 @@ const Section = ({ id, title, children }: { id: string; title: string; children:
 
 export function Home() {
   const d = useData()
-  const [asked, setAsked] = useState(0)
   const [hushed, setHushed] = useState(0)
   const job = useMemo(finished, [])
   const { best } = recommend(job)
@@ -61,21 +59,16 @@ export function Home() {
   const due = d.tasks.filter((t) => isDue(t, day))
   const open = d.jobs.filter((j) => !j.chosen).slice(0, 4)
   const brief = briefing(d, day)
-  const hear = () => {
-    setAsked((n) => n + 1)
-    document.getElementById('switchboard')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-  }
   return (
     <VStack gap={0} className="min-h-full">
       <VStack gap={10} className="pb-10">
-        <section aria-labelledby="hero-title" className="mx-auto w-full max-w-3xl px-5 pt-8 sm:px-8 sm:pt-16">
+        <HearCall onPlay={() => setHushed((n) => n + 1)}>
           <VStack gap={5}>
             <h1 id="hero-title" className="tc-h1">Place one call. <em>We’ll make the rest.</em></h1>
-            <Text as="p" type="large" color="secondary" textWrap="pretty">Say what you need in Hindi, Hinglish or English. trunkcall phones nearby shops once you approve, and brings back what each one said.</Text>
+            <Text as="p" type="large" color="secondary" textWrap="pretty">Say what you need, in Hindi or English. trunkcall phones nearby shops once you approve, and brings back what each one said.</Text>
             <Composer />
-            <HStack><Button size="lg" label="Hear a call" icon={<Play size={16} />} onClick={hear} /></HStack>
           </VStack>
-        </section>
+        </HearCall>
         {(due.length > 0 || open.length > 0) && (
           <VStack gap={8} className="mx-auto w-full max-w-3xl px-5 sm:px-8">
             {brief && <Text as="p" type="large">{brief}</Text>}
@@ -83,7 +76,7 @@ export function Home() {
             {open.length > 0 && <Group title="Open requests"><List hasDividers>{open.map((j) => <JobRow key={j.id} j={j} />)}</List></Group>}
           </VStack>
         )}
-        <Section id="switchboard" title="One request, three shops, one operator."><SampleBoard asked={asked} hushed={hushed} /></Section>
+        <Section id="switchboard" title="One request, three shops, one operator."><SampleBoard hushed={hushed} best={best?.name} /></Section>
         <Section id="result" title="Tap a price. Hear who said it.">
           <Text type="supporting" color="secondary">{`From the sample: ${job.what.toLowerCase()} in ${job.place}. Made-up shops.`}</Text>
           <div className="grid items-start gap-4 md:grid-cols-3">
@@ -98,7 +91,7 @@ export function Home() {
             {RULES.map(([rule, more], i) => (
               <li key={rule} className="border-t border-[var(--color-border)] py-4">
                 <HStack gap={4}>
-                  <Text className="font-mono" color="accent" type="large">{i + 1}</Text>
+                  <Text color="accent" type="large" weight="bold">{i + 1}</Text>
                   <VStack gap={1}><Text type="large" weight="semibold">{rule}</Text><Text as="p" color="secondary">{more}</Text></VStack>
                 </HStack>
               </li>

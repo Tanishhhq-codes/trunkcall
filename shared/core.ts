@@ -25,7 +25,9 @@ export interface Plan {
 }
 export interface Found { answer: Record<string, Fact>; outcome: 'answered' | 'call_later' | 'wrong_number'; promise: { text: string; due: string | null } | null; say: string; lang: Lang
   /** What the shop just asked that only the customer can answer. */
-  asked?: string }
+  asked?: string
+  /** It already said "I will check" on this call, so it says it another way now. */
+  again?: boolean }
 
 const clip = (v: unknown, n: number) => {
   const s = typeof v === 'string' ? v.trim().slice(0, n) : ''
@@ -246,13 +248,15 @@ function askedNow(lines: Line[], model: string): string {
   return n.trim() && turn.some((t) => ` ${norm(t)} `.includes(n)) && aboutOrder(n) ? model : ''
 }
 /** Fixed words, never the model's: say what is known, and that the rest will be checked. */
-export const checkLine = (lang: Lang, what: string) => (lang === 'en'
+export const checkLine = (lang: Lang, what: string, again = false) => (again ? (lang === 'en' ? 'I will have to ask the customer about that too.' : 'Ye bhi customer se hi poochna padega ji.') : lang === 'en'
   ? `I will check that with the customer.${what ? ` For now I am only asking about ${what}.` : ''}`
   : `Ye main customer se pooch kar bataunga.${what ? ` Abhi bas ${what} ke baare mein poochna tha.` : ''}`)
 
-const HINDI = /(^| )(hai|hain|ka|ki|ke|ko|mein|nahi|haan|ji|kya|se|aur|kitna|kitne|bhai|lagega|padega|chahiye|karo|hoon|ho|abhi|kal|wala|rupaye|theek|achha|bolo|kaun)( |$)/i
+const HINDI = /(^| )(hai|hain|ka|ki|ke|ko|mein|nahi|haan|ji|kya|se|aur|kitna|kitne|bhai|lagega|padega|chahiye|karo|hoon|ho|abhi|kal|wala|rupaye|theek|achha|bolo|kaun|kar|karo|karna|doon|dunga|denge|pe|aap|tum|mat|hoga|unka|unse|pata|phir|bata|lena|wahan|yahan|jao)( |$)/i
+// "Ek minute rukiye" is not English just because no common Hindi word is in it.
+const ENGLISH = / (the|is|are|am|was|it|its|you|your|we|i|my|our|this|that|what|who|how|where|why|when|which|can|could|will|would|do|does|don|have|has|for|with|and|in|at|to|please|yes|sure|sorry|thank|thanks|hold|wait|years?|days?|hours?|available|only|not) /i
 /** Which language a line is in. Decided by code, so trunkcall follows the shopkeeper even when the model does not. */
-export const langOf = (text: string): Lang | null => (/[\u0900-\u097F]/.test(text) || HINDI.test(norm(text)) ? 'hinglish' : norm(text).split(' ').length >= 3 ? 'en' : null)
+export const langOf = (text: string): Lang | null => (/[\u0900-\u097F]/.test(text) || HINDI.test(norm(text)) ? 'hinglish' : norm(text).split(' ').length >= 3 && ENGLISH.test(` ${norm(text)} `) ? 'en' : null)
 
 /** Keeps a detail only if the shop's own words contain it. No quote, no claim. */
 export function verify(raw: any, questions: Question[], lines: Line[], what = ''): Found {
@@ -296,7 +300,8 @@ export function verify(raw: any, questions: Question[], lines: Line[], what = ''
   const wrong = raw?.outcome === 'wrong_number'
   const asked = wrong ? '' : askedNow(lines, quoted(raw?.asked))
   const open = missing({ questions }, { answer })
-  const say = asked ? [checkLine(lang, what), open.length && followUp(open, lang)].filter(Boolean).join(' ') : clip(raw?.say, 240)
+  const again = lines.some((l) => l.who === 'rova' && /customer se pooch kar bataunga|check that with the customer/.test(l.text))
+  const say = asked ? [checkLine(lang, what, again), open.length && followUp(open, lang)].filter(Boolean).join(' ') : clip(raw?.say, 240)
   return {
     answer,
     // Hanging up early loses the call, so "later" needs words that mean later.
@@ -306,6 +311,7 @@ export function verify(raw: any, questions: Question[], lines: Line[], what = ''
     say: say && (asked || (langOf(say) ?? lang) === lang) ? say : '',
     lang,
     ...(asked && { asked }),
+    ...(asked && again && { again }),
   }
 }
 
@@ -333,7 +339,7 @@ export const closingLine = (lang: Lang, outcome: Found['outcome'] = 'answered') 
 export function nextLine(j: Pick<Job, 'what' | 'questions'>, f: Found, turns: number): { line: string; more: boolean } {
   const open = missing(j, f)
   const more = f.outcome === 'answered' && open.length > 0 && turns < 4
-  const parts = f.asked ? [checkLine(f.lang, more ? j.what : ''), more ? followUp(open, f.lang) : closingLine(f.lang, f.outcome)] : [more ? f.say || followUp(open, f.lang) : closingLine(f.lang, f.outcome)]
+  const parts = f.asked ? [checkLine(f.lang, more ? j.what : '', f.again), more ? followUp(open, f.lang) : closingLine(f.lang, f.outcome)] : [more ? f.say || followUp(open, f.lang) : closingLine(f.lang, f.outcome)]
   return { line: parts.join(' '), more }
 }
 

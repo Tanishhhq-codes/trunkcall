@@ -28,7 +28,11 @@ function listen(stream: MediaStream) {
 
 let player: HTMLAudioElement | undefined
 let stop = () => {}
+const others = new Set<() => void>()
+/** For players of their own, so that one hush silences everything. */
+export const onHush = (stopIt: () => void) => (others.add(stopIt), () => void others.delete(stopIt))
 export function hush() {
+  others.forEach((f) => f())
   player?.pause()
   window.speechSynthesis?.cancel()
   stop()

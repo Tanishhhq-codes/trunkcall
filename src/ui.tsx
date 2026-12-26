@@ -1,12 +1,11 @@
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Heading } from '@astryxdesign/core/Heading'
-import { Icon } from '@astryxdesign/core/Icon'
 import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
-import type { LucideIcon } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
+import { Mascot } from './Elephant.tsx'
 import { SiteFooter } from './Footer.tsx'
 import { hush } from './voice.ts'
 
@@ -14,7 +13,13 @@ import { hush } from './voice.ts'
 const path = () => location.hash.replace(/^#\/?/, '').split('#')[0] || 'home'
 /** "#/how#faq" opens the page, then scrolls to that part of it. */
 const anchor = () => location.hash.replace(/^#\/?/, '').split('#')[1]
-const toAnchor = () => { const a = anchor(); if (a) requestAnimationFrame(() => document.getElementById(a)?.scrollIntoView({ block: 'start' })) }
+/** A new page opens at its top, or at the part the address names. */
+const toAnchor = () => {
+  const a = anchor()
+  if (a) return void requestAnimationFrame(() => document.getElementById(a)?.scrollIntoView({ block: 'start' }))
+  scrollTo(0, 0)
+  document.querySelector('main')?.scrollTo(0, 0)
+}
 let shown = path()
 export const usePath = () =>
   useSyncExternalStore((changed) => {
@@ -59,8 +64,9 @@ export const Group = ({ title, count, children }: { title: string; count?: numbe
   </VStack>
 )
 
-export const Nothing = ({ icon, title, description, actions }: { icon: LucideIcon; title: string; description: string; actions?: ReactNode }) => (
-  <EmptyState icon={<Icon icon={icon} size="lg" />} title={title} description={description} actions={actions} headingLevel={2} />
+/** Nothing to do, so the elephant sleeps. */
+export const Nothing = ({ title, description, actions }: { title: string; description: string; actions?: ReactNode }) => (
+  <EmptyState icon={<Mascot asleep className="tc-nap" />} title={title} description={description} actions={actions} headingLevel={2} />
 )
 
 /** Redraws every half minute, so a call-back shows up at its time without a reload. */

@@ -13,32 +13,104 @@
 
 /* A 1970s telephone exchange at night. Colours come from the theme. */
 
-/* ---------- Logo ---------- */
-.tc-logo { display: inline-flex; align-items: center; font-weight: 800; letter-spacing: -.02em; line-height: 1; white-space: nowrap; }
-.tc-logo svg { width: 2.6em; height: .92em; margin: 0 .08em; overflow: visible; }
-.tc-logo-plug { fill: var(--color-accent); transform: translateX(-4px); transition: transform .45s cubic-bezier(.3,1.5,.5,1); }
-.tc-logo-plug path { fill: none; stroke: var(--color-accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.tc-logo.is-connected .tc-logo-plug { transform: translateX(3px); }
-.tc-logo-socket { fill: none; stroke: var(--color-text-secondary); stroke-width: 2.5; }
-.tc-logo.is-connected .tc-logo-socket { stroke: var(--color-warning); }
-.tc-logo { font-size: 1.3rem; }
-.tc-wordmark { justify-content: center; font-size: clamp(3rem, 12.5vw, 9.5rem); }
+/* ---------- The elephant: logo and hero ---------- */
+.tc-red { fill: var(--color-icon-red); }
+.tc-dial { fill: var(--color-accent); }
+.tc-gap { fill: var(--color-background-body); }
+.tc-tusk { fill: var(--color-text-primary); }
+.tc-ribs, .tc-lid, .tc-stop, .tc-trunk, .tc-trunk-ribs { fill: none; stroke: var(--color-background-body); stroke-width: 7; stroke-linecap: round; }
+.tc-lid { stroke: var(--color-icon-red); stroke-width: 11; }
+.tc-stop { stroke: var(--color-text-primary); stroke-width: 11; }
+.tc-mark { height: 1.7em; width: 1.7em; flex: none; }
+.tc-mark .tc-trunk { stroke: var(--color-accent); stroke-width: 7.500; stroke-linecap: round; }
+.tc-mark .tc-trunk-ribs { stroke-width: 1.500; stroke-linecap: butt; }
+.tc-logo { display: inline-flex; align-items: center; gap: .3em; font-weight: 800; letter-spacing: -.03em; line-height: 1; white-space: nowrap; font-size: 1.3rem; }
+.tc-logo.is-connected .tc-mark .tc-red { fill: var(--color-success); }
+.tc-wordmark { justify-content: center; font-size: clamp(2.6rem, 12vw, 9.5rem); }
+
+.tc-elephant { position: relative; width: 100%; max-width: 34rem; aspect-ratio: 720 / 620; margin-inline: auto; container-type: inline-size; }
+.tc-elephant > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.tc-wheel { pointer-events: none; }
+.tc-digit { font: 600 30px var(--font-family-body); fill: var(--color-text-secondary); text-anchor: middle; dominant-baseline: central; }
+.tc-mascot { display: block; width: 100%; height: auto; overflow: visible; }
+.tc-mascot.tc-nap { width: 11rem; }
+.tc-holes { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; }
+.tc-hole { position: absolute; width: 10.8cqw; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; display: grid; place-items: center; cursor: pointer; font-weight: 700; font-size: 2.55cqw; line-height: 1; }
+.tc-hole input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.tc-hole:hover { color: var(--color-accent); }
+.tc-hole:has(:checked) { background: var(--color-text-primary); color: var(--color-background-body); }
+.tc-hole:has(:checked) span { border-bottom: 2px solid; }
+.tc-hole:has(:focus-visible) { box-shadow: inset 0 0 0 3px var(--color-background-body), inset 0 0 0 6px var(--color-icon-red); }
+.tc-number { position: absolute; translate: -50% -50%; width: 21cqw; display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--color-background-body); pointer-events: none; }
+.tc-collar { position: absolute; }
+
+/* On a phone the dial is a picture and the choices are plain buttons. */
+.tc-chips { display: none; margin: 0; padding: 0; border: 0; }
+.tc-chips label { position: relative; padding: .55rem .9rem; border: 2px solid var(--color-border-emphasized); border-radius: var(--radius-element); font-weight: 600; cursor: pointer; }
+.tc-chips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.tc-chips label:has(:checked) { background: var(--color-text-primary); color: var(--color-background-body); border-color: var(--color-text-primary); }
+.tc-chips label:has(:focus-visible) { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+
+.tc-hero { position: relative; overflow-x: clip; }
+.tc-stand { width: 100%; max-width: 34rem; margin-inline: auto; }
+.tc-desk { position: relative; display: flex; align-items: center; gap: 1rem; padding-block: .25rem 1.25rem; }
+.tc-desk .tc-jack { margin-left: 2.4rem; }
+.tc-rest { position: absolute; left: 1.4rem; top: .2rem; }
+
+/* The caption tape: paper, with the feed holes of a telegraph strip. */
+.tc-tape { position: relative; height: 5.75rem; overflow: hidden; background: var(--color-text-primary); color: var(--color-background-body); display: flex; align-items: center; }
+.tc-tape::before, .tc-tape::after { content: ''; position: absolute; inset-inline: 0; height: .4rem; background: radial-gradient(circle, var(--color-background-body) 0 .17rem, transparent .19rem) 0 0 / 1.4rem .4rem repeat-x; }
+.tc-tape::before { top: .45rem; } .tc-tape::after { bottom: .45rem; }
+.tc-tape p { font-size: clamp(1.3rem, 2.3vw, 2rem); font-weight: 600; line-height: 1.2; margin: 0; color: inherit; }
+.tc-feed { position: absolute; left: 0; white-space: pre; will-change: transform; }
+.tc-tape p.tc-tape-note { font-size: 1.05rem; width: 100%; text-align: center; padding-inline: 1.25rem; }
+.tc-who { display: inline-block; background: var(--color-background-body); color: var(--color-text-primary); font-size: .62em; padding: .25em .55em .2em; margin: 0 .6em 0 .8em; border-radius: var(--radius-element); vertical-align: .16em; }
+.tc-who.is-shop { background: var(--color-accent); color: var(--color-on-accent); }
+.tc-who.is-pinned { display: none; }
+.tc-tape.is-still { height: auto; min-height: 5.75rem; padding: 1.2rem 1.25rem; justify-content: center; }
+.tc-printed { border-top: 0; margin-top: .75rem; border-radius: 0; }
 
 /* ---------- Switchboard ---------- */
-.tc-board { position: relative; border: 1px solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-card); padding: 1.25rem .75rem 0; }
-.tc-sockets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem .5rem; }
-.tc-jack { width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--color-background-body); border: 3px solid var(--color-border-emphasized); box-shadow: inset 0 3px 8px var(--color-background-body); }
-.tc-jack.is-live { border-color: var(--color-accent); }
-.tc-operator { display: grid; place-items: center; height: 7.5rem; align-content: end; }
-.tc-operator span { width: 4rem; height: 1rem; border-radius: .5rem .5rem 0 0; background: var(--color-border-emphasized); }
-.tc-cord { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.tc-cord path { fill: none; stroke: var(--color-accent); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: tc-plug .7s ease-out both; }
-@keyframes tc-plug { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.tc-board { position: relative; border: 1px solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-card); padding: 1.25rem 1rem; }
+.tc-sockets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem .5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.tc-jack { position: relative; width: 3.25rem; height: 3.25rem; border-radius: 50%; border: 3px solid var(--color-border-emphasized); display: grid; place-items: center; flex: none; }
+.tc-jack::before { content: ''; width: 1.65rem; height: 1.65rem; border-radius: 50%; background: var(--color-background-body); border: 3px solid var(--color-border); }
+.tc-jack.is-live, .tc-jack.is-best { border-color: var(--color-accent); }
+.tc-operator { position: relative; width: 9.5rem; margin: 2.5rem auto -1.25rem; }
+.tc-operator span { position: absolute; left: 17%; top: 72%; }
+.tc-operator i { position: absolute; left: -1.5rem; bottom: 1.6rem; }
+.tc-cord { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 2; }
+.tc-cord path { fill: none; stroke: var(--color-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.tc-cord circle { fill: var(--color-accent); }
+.tc-cord .tc-pin { fill: var(--color-on-accent); }
+.tc-cord .tc-grab { fill: transparent; }
+.tc-cord.is-loose g { pointer-events: auto; cursor: grab; touch-action: none; }
+.tc-cord.is-loose g:active { cursor: grabbing; }
+.tc-jack.is-near { border-color: var(--color-success); }
+.tc-lamp { width: .7rem; height: .7rem; border-radius: 50%; background: var(--color-border); flex: none; }
+.tc-lamp.is-ringing { background: var(--color-warning); animation: tc-ring .5s steps(2, jump-none) infinite alternate; }
+.tc-lamp.is-answered { background: var(--color-success); }
+.tc-lamp.is-done { background: var(--color-accent); }
+.tc-lamp.is-missed { background: var(--color-error); }
+@keyframes tc-ring { from { opacity: 1; } to { opacity: .3; } }
 
 /* ---------- Call slips ---------- */
-.tc-slip { font-family: var(--font-family-code); border: 1px solid var(--color-border); border-top: 3px dashed var(--color-border-emphasized); border-radius: var(--radius-element); background: var(--color-background-card); padding: 1.1rem 1.1rem 1.25rem; min-width: 0; }
-.tc-slip.is-best { border-color: var(--color-accent); }
+/* Paper: see Paper.tsx for its colours. */
+.tc-slip { --font-family-body: var(--font-family-code); --font-family-heading: var(--font-family-code); position: relative; color: var(--color-text-primary); font-family: var(--font-family-code); background: var(--color-background-card); border-top: 5px solid var(--color-border); border-radius: var(--radius-element) var(--radius-element) 0 0; padding: 1rem 1.1rem 1.75rem; min-width: 0;
+  /* A torn bottom edge. */
+  mask: conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg) 50% 0 / 14px calc(100% - 1px) repeat-x; }
+.tc-strip { padding: .7rem .9rem 1.1rem; }
+.tc-slip button { font-family: var(--font-family-code); }
+.tc-slip.is-best { border-top-color: var(--color-accent); }
 .tc-slip mark { background: var(--color-accent); color: var(--color-on-accent); padding: 0 .15em; }
+.tc-row { border-top: 1px dashed var(--color-border); padding-top: .6rem; }
+.tc-dots { flex: 1; min-width: 1rem; align-self: end; border-bottom: 2px dotted var(--color-border-emphasized); margin: 0 .5rem .35em; opacity: .6; }
+
+/* Rubber stamps: green for words that prove the answer, red for ones that do not. */
+.tc-stamp { flex: none; display: inline-block; font: 700 .8rem/1 var(--font-family-code); letter-spacing: .06em; padding: .38em .5em .28em; border: 2px solid; border-radius: 3px; filter: url(#tc-ink); color: var(--color-error); }
+.tc-stamp.is-pakka { color: var(--color-success); }
+.tc-stamped { display: inline-block; animation: tc-land .22s ease-out both; }
+@keyframes tc-land { from { opacity: 0; transform: translateY(-.35rem); } to { opacity: 1; transform: none; } }
 
 /* ---------- Home ---------- */
 .tc-h1 { font-weight: 800; letter-spacing: -.035em; line-height: 1.02; font-size: clamp(2.4rem, 8vw, 5rem); text-wrap: balance; }
@@ -47,7 +119,18 @@
 .tc-terminal { width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 4px solid var(--color-accent); flex: none; }
 .tc-wire { flex: 1; height: 1rem; min-width: 0; color: var(--color-accent); }
 
+@media (min-width: 640px) { .tc-digit.is-taken { display: none; } }
+@media (max-width: 639px) {
+  .tc-desk .tc-jack { margin-left: 0; }
+  .tc-rest { left: 4.4rem; top: -.6rem; }
+  .tc-elephant { max-width: 15.5rem; }
+  .tc-holes, .tc-number { display: none; }
+  .tc-chips { display: flex; justify-content: center; gap: .5rem; padding: 0 0 .75rem; }
+  .tc-tape { height: 6rem; }
+  .tc-feed { bottom: 1.25rem; }
+  .tc-feed .tc-who, .tc-feed .is-past { display: none; }
+  .tc-tape .tc-who.is-pinned { display: block; position: absolute; left: 1.25rem; top: 1.15rem; margin: 0; font-size: .8rem; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .tc-cord path { animation: none; }
-  .tc-logo-plug { transition: none; }
+  .tc-lamp, .tc-stamped { animation: none !important; }
 }

@@ -23,6 +23,7 @@ import { useHealth } from './health.ts'
 import { Practice } from './Practice.tsx'
 import { addTask, editJob, editShop, id, newShop, note, removeJob, setSettings, today, useData } from './store.ts'
 import { Stage } from './Stage.tsx'
+import { ShareSlip } from './ShareSlip.tsx'
 import { Slip } from './Slip.tsx'
 import { Transcript } from './Transcript.tsx'
 import { dayName, go, Group, Page, shortDate } from './ui.tsx'
@@ -205,7 +206,7 @@ function GoAhead({ job, practise }: { job: Job; practise: (s: Shop) => void }) {
         )}
         <VStack gap={1}>
           <Text type="label">It starts every call with</Text>
-          <Text as="p" type="large" weight="semibold" color="accent" textWrap="pretty" className="rounded-2xl border border-[var(--color-border)] p-4">{`“${openingLine(job, job.sample ? 'hinglish' : s.lang, job.sample ? '' : s.name)}”`}</Text>
+          <Text as="p" type="large" weight="semibold" color="accent" textWrap="pretty" className="rounded-container border border-[var(--color-border)] p-4">{`“${openingLine(job, job.sample ? 'hinglish' : s.lang, job.sample ? '' : s.name)}”`}</Text>
         </VStack>
         {job.sample ? <HStack><Button size="lg" label="Approve and hear the calls" variant="primary" onClick={start} /></HStack>
           : live ? (
@@ -271,6 +272,7 @@ function Verdict({ j, r, choose }: { j: Job; r: ReturnType<typeof recommend>; ch
         )}
       </VStack>
       <Text as="p" type="large" color="secondary" textWrap="pretty">{r.why}</Text>
+      <HStack><ShareSlip job={j} /></HStack>
     </VStack>
   )
 }

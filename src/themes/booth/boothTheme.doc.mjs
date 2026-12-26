@@ -3,6 +3,6 @@ export default {
   type: 'theme',
   name: 'booth',
   displayName: 'Booth',
-  description: 'The neutral theme as an STD/PCO phone booth: signboard yellow on near-black, set in Anek.',
+  description: 'Night Exchange: a 1970s Indian telephone exchange. Yellow cord on a dark panel, paper call slips, set in Anek.',
   maintained: false,
 }
