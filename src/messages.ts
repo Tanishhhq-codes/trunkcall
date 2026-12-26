@@ -21,7 +21,7 @@ export function finishMessage(m: Message, lines: Line[], r: PersonResult, extra:
 /** Your yes to this contact and these exact words, and then the call. */
 export async function callPerson(m: Message) {
   const { code, name, lang } = current().settings
-  const { id } = await post<{ id: string }>('approve/person', { contact: m.contact, kind: m.kind, text: m.text, answer: m.answer, lang, name, code })
+  const { id } = await post<{ id: string }>('approve/person', { contact: m.contact, kind: m.kind, text: m.text, answer: m.answer, lang, name, voice: current().settings.speaker, code })
   note(`Approved calling ${contactOf(m)?.name}: “${m.text}”`)
   editMessage(m.id, { status: 'calling', mode: 'live', at: new Date().toISOString(), approval: id, callId: undefined, result: undefined, note: undefined, lines: [] })
   try {

@@ -2,9 +2,10 @@ import compression from 'compression'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { existsSync, readFileSync } from 'node:fs'
 import { cleanPlan, dialable, onlyHeardBack, type Line } from '../shared/core.ts'
+import { voiceOf } from '../shared/voices.ts'
 import { isCurrency } from '../shared/money.ts'
 import { personResult } from '../shared/person.ts'
-import { approve, approvePerson, callCap, callsReady, checkCall, guard, NEED, personReady, placeCall, placedToday } from './calls.ts'
+import { agentVoices, approve, approvePerson, callCap, callsReady, checkCall, guard, NEED, personReady, placeCall, placedToday } from './calls.ts'
 import { contacts, removeContact, saveContact } from './contacts.ts'
 import { join, leave, look, open, ring, sendCode, tryMode } from './party.ts'
 import { publicState, ringNow, sendCallerCode, setOpen, ticket, watch } from './open.ts'
@@ -40,7 +41,7 @@ app.use('/api', async (req, res, next) => {
 })
 
 app.get('/api/health', async (_req, res) => {
-  res.json({ ok: true, live: !!process.env.SARVAM_API_KEY, spentToday: await spent(), cap: cap(), calls: callsReady(), callsMissing: NEED.filter((k) => !process.env[k]?.trim()).length, callsToday: await placedToday(), callCap: callCap(), lasting: lasting(), personal: personReady(), public: await publicState(), try: tryMode(), places: process.env.GOOGLE_MAPS_API_KEY ? 'google' : process.env.TOMTOM_API_KEY ? 'tomtom' : 'osm' })
+  res.json({ ok: true, live: !!process.env.SARVAM_API_KEY, spentToday: await spent(), cap: cap(), calls: callsReady(), callsMissing: NEED.filter((k) => !process.env[k]?.trim()).length, callsToday: await placedToday(), callCap: callCap(), lasting: lasting(), personal: personReady(), voices: { shop: Object.keys(agentVoices('shop')), person: Object.keys(agentVoices('person')) }, public: await publicState(), try: tryMode(), places: process.env.GOOGLE_MAPS_API_KEY ? 'google' : process.env.TOMTOM_API_KEY ? 'tomtom' : 'osm' })
 })
 
 app.post('/api/plan', async (req, res) => {
@@ -88,7 +89,7 @@ app.post('/api/approve', async (req, res) => {
   const what = String(req.body.what ?? '').trim().slice(0, 120)
   const shops = (Array.isArray(req.body.shops) ? req.body.shops : []).slice(0, 10)
   if (!questions.length || !what || !shops.length) throw new UserError('There is nothing to ask yet.')
-  const common = { what, questions, lang: req.body.lang === 'en' ? ('en' as const) : ('hinglish' as const), name: String(req.body.name ?? '').trim().slice(0, 40) }
+  const common = { what, questions, lang: req.body.lang === 'en' ? ('en' as const) : ('hinglish' as const), name: String(req.body.name ?? '').trim().slice(0, 40), voice: String(req.body.voice ?? '') }
   const approvals = []
   for (const s of shops) approvals.push(await approve({ ...common, phone: String(s?.phone ?? ''), shop: String(s?.name ?? '').slice(0, 120) }).catch((e) => {
     if (!(e instanceof UserError)) throw e
@@ -104,7 +105,7 @@ app.post('/api/contacts', async (req, res) => {
 app.post('/api/approve/person', async (req, res) => {
   guard(req.body.code)
   const b = req.body
-  res.json(await approvePerson({ contact: String(b.contact ?? ''), kind: b.kind === 'ask' ? 'ask' : 'tell', text: String(b.text ?? '').slice(0, 240), answer: b.answer === 'yesno' ? 'yesno' : 'text', lang: b.lang === 'en' ? 'en' : 'hinglish', name: String(b.name ?? '').trim().slice(0, 40) }))
+  res.json(await approvePerson({ contact: String(b.contact ?? ''), kind: b.kind === 'ask' ? 'ask' : 'tell', text: String(b.text ?? '').slice(0, 240), answer: b.answer === 'yesno' ? 'yesno' : 'text', lang: b.lang === 'en' ? 'en' : 'hinglish', name: String(b.name ?? '').trim().slice(0, 40), voice: String(b.voice ?? '') }))
 })
 app.post('/api/call', async (req, res) => {
   guard(req.body.code)
@@ -151,7 +152,7 @@ app.post('/api/transcribe', async (req, res) => {
 app.post('/api/speak', async (req, res) => {
   const said = String(req.body.text ?? '').trim()
   if (!said) throw new UserError('Nothing to say.')
-  res.json({ audio: await speak(said, req.body.lang === 'en' ? 'en-IN' : 'hi-IN') })
+  res.json({ audio: await speak(said, req.body.lang === 'en' ? 'en-IN' : 'hi-IN', voiceOf(req.body.voice)) })
 })
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }))

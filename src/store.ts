@@ -11,7 +11,7 @@ export const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''
 const home = currencyFor(zone)
 const EMPTY: Data = {
   jobs: [], tasks: [], memories: [], log: [], contacts: [], messages: [],
-  settings: { mode: 'dark', name: '', lang: home === 'INR' ? 'hinglish' : 'en', currency: home, voice: 'sarvam', place: '', keepTranscripts: true, notify: false, code: '' },
+  settings: { mode: 'dark', name: '', lang: home === 'INR' ? 'hinglish' : 'en', currency: home, voice: 'sarvam', speaker: 'kabir', place: '', keepTranscripts: true, notify: false, code: '' },
 }
 export const id = () => Math.random().toString(36).slice(2, 10)
 export const ask = (qs: Omit<Question, 'id'>[]): Question[] => qs.map((q) => ({ ...q, id: id() }))

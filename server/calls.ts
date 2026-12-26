@@ -5,6 +5,7 @@ import { askOf, script, type Draft, type PersonDraft, type ShopDraft } from '../
 import { messageLine, type Contact, type Message } from '../shared/person.ts'
 import { APPROVAL_LASTS, mayDial, type Approval, type Refusal } from '../shared/rules.ts'
 import { objects, voiced } from '../shared/talk.ts'
+import { callVoice, his, KABIR, spokenBy, voiceOf, VOICES } from '../shared/voices.ts'
 import { contacts } from './contacts.ts'
 import { UserError } from './error.ts'
 import { addWithin, claim, day, get, hidden, remove, set } from './store.ts'
@@ -17,6 +18,12 @@ const PERSON = () => ({ id: process.env.SARVAM_PERSON_APP_ID?.trim() ?? '', vers
 export const personAgent = () => callsReady() && !!PERSON().id && PERSON().version > 0
 /** Saved contacts live on the owner's own computer only. */
 export const personReady = () => personAgent() && !process.env.VERCEL
+/** An outbound call cannot name a voice, but it can name a committed version of the agent, and each version has its own. "aparna:2,shubh:3" in the settings; the plain version is Kabir. */
+export function agentVoices(kind: 'shop' | 'person'): Record<string, number> {
+  const [main, more] = kind === 'person' ? [PERSON().version, process.env.SARVAM_PERSON_VOICES] : [Number(env('SARVAM_APP_VERSION')), process.env.SARVAM_VOICES]
+  const extra = (more ?? '').split(',').flatMap((x) => { const [id = '', n] = x.trim().split(':'); return VOICES.some((v) => v.id === id) && Number.isInteger(Number(n)) && Number(n) > 0 ? [[id, Number(n)] as const] : [] })
+  return { [KABIR]: main, ...Object.fromEntries(extra) }
+}
 export const callCap = () => Number(process.env.CALLS_PER_DAY ?? 6)
 export const placedToday = async () => (await get<number>(`calls:${day()}`)) ?? 0
 
@@ -53,9 +60,9 @@ const blockedKey = (phone: string) => `blocked:${hidden(phone)}`
 export const blocked = async (phone: string) => !!(await get(blockedKey(phone)))
 const busyKey = (phone: string) => `busy:${hidden(phone)}`
 
-export interface ShopCall { phone: string; shop: string; what: string; questions: Question[]; lang: Lang; name: string }
-export interface PersonCall { contact: string; kind: Message['kind']; text: string; lang: Lang; name: string; /** How a question is answered. */ answer: 'yesno' | 'text' }
-type Details = { draft: Draft; what: string; questions: Question[]; person?: Contact; /** A number typed for this one call, not a saved contact. */ typed?: true }
+export interface ShopCall { phone: string; shop: string; what: string; questions: Question[]; lang: Lang; name: string; voice?: string }
+export interface PersonCall { contact: string; kind: Message['kind']; text: string; lang: Lang; name: string; voice?: string; /** How a question is answered. */ answer: 'yesno' | 'text' }
+type Details = { draft: Draft; what: string; questions: Question[]; person?: Contact; /** A number typed for this one call, not a saved contact. */ typed?: true; /** Whose voice, among those the agent has. */ voice: string }
 type Saved = Approval & Details
 /** The number and every word, as the state machine in flow.ts sees them, plus what the shop is told the call is about. */
 const words = (o: Details) => ({ ...askOf(o.draft), text: `${o.what}\n${askOf(o.draft).text}` })
@@ -74,8 +81,9 @@ export async function approve(o: ShopCall): Promise<{ id: string; opening: strin
   if (!phone) throw new UserError('That is not a full Indian phone number.')
   if (!o.name) throw new UserError('Say who trunkcall is calling for. It tells every shop.')
   if (!spokenName(o.shop)) throw new UserError('Give the shop a name. trunkcall asks for it first.')
-  const draft: ShopDraft = { ...o, kind: 'shop', phone }
-  return { id: await save({ draft, what: o.what, questions: o.questions }), opening: script(draft)[0]! }
+  const { voice: wanted, ...said } = o, voice = callVoice(wanted ?? '', Object.keys(agentVoices('shop')))
+  const draft: ShopDraft = { ...said, kind: 'shop', phone, her: voice.her }
+  return { id: await save({ voice: voice.id, draft, what: o.what, questions: o.questions }), opening: script(draft)[0]! }
 }
 /** Saves your yes to one personal call: this contact, and these exact words. */
 export async function approvePerson(o: PersonCall): Promise<{ id: string; opening: string; message: string }> {
@@ -96,9 +104,10 @@ async function savePerson(person: Contact, o: PersonCall, typed?: true) {
   if (!o.name) throw new UserError('Add your name. The call has to say who it is from.')
   if (!o.text.trim()) throw new UserError('Write the message first.')
   const message = messageLine(o.name, o.kind, o.text, o.lang)
-  const draft: PersonDraft = { kind: 'person', phone: person.phone, contact: person.id, name: o.name, lang: o.lang, message }
+  const voice = callVoice(o.voice ?? '', Object.keys(agentVoices('person')))
+  const draft: PersonDraft = { her: voice.her, kind: 'person', phone: person.phone, contact: person.id, name: o.name, lang: o.lang, message }
   const questions: Question[] = o.kind === 'ask' ? [{ id: 'reply', label: 'Reply', kind: o.answer, hi: o.text, en: o.text }] : []
-  return { id: await save({ draft, what: 'a personal message', questions, person, ...(typed && { typed }) }), opening: script(draft)[0]!, message }
+  return { id: await save({ voice: voice.id, draft, what: 'a personal message', questions, person, ...(typed && { typed }) }), opening: script(draft)[0]!, message }
 }
 
 async function api(base: string, path: string, init: RequestInit = {}) {
@@ -124,7 +133,9 @@ export async function placeCall(approval: string, until?: number): Promise<strin
   })
   if (why) return refuse(why)
   // Only our own fixed Hindi wording may replace it, never the AI's: the opening must say it is an AI, and for whom.
-  const firstLine = draft.lang === 'en' ? opening : (voiced(opening) ?? opening)
+  const firstLine = draft.lang === 'en' ? opening : spokenBy(voiceOf(a.voice), voiced(his(opening)) ?? opening)
+  const version = agentVoices(draft.kind)[a.voice]
+  if (!version) return refuse('changed')
   // Each of these succeeds for one request only, so two taps, two tabs or two servers still make one call.
   if (!(await claim(`used:${a.id}`, true, APPROVAL_LASTS / 1000))) return refuse('used')
   if (!(await claim(busyKey(phone), 'dialling', 86_400))) return refuse('busy')
@@ -133,7 +144,7 @@ export async function placeCall(approval: string, until?: number): Promise<strin
     await remove(busyKey(phone))
     return refuse('cap')
   }
-  const app = draft.kind === 'person' ? PERSON() : { id: env('SARVAM_APP_ID'), version: Number(env('SARVAM_APP_VERSION')) }
+  const app = { id: draft.kind === 'person' ? PERSON().id : env('SARVAM_APP_ID'), version }
   const { attempt_id } = await api('outbounds', `v1/orgs/${env('SARVAM_ORG_ID')}/workspaces/${env('SARVAM_WORKSPACE_ID')}/outbounds`, {
     method: 'POST',
     body: JSON.stringify({

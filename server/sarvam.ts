@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { voiced } from '../shared/talk.ts'
 import { VOICED_QUESTIONS } from '../src/hear.ts'
+import { his, KABIR, spokenBy, voiceOf, type Voice } from '../shared/voices.ts'
 import { UserError } from './error.ts'
 import { addWithin, day, get } from './store.ts'
 
@@ -140,22 +141,22 @@ prime('Theek hai, baad mein baat karte hain. Dhanyavaad.', 'ठीक है, �
 prime('Maaf kijiye, galat number lag gaya.', 'माफ़ कीजिए, ग़लत number लग गया।')
 
 /** Bulbul v4: text to speech, base64 MP3. The voices are conversational ones, not announcers. */
-const voiceFor = (l: 'hi-IN' | 'en-IN') => (l === 'hi-IN' ? process.env.TRUNKCALL_VOICE_HI?.trim() || process.env.ROVA_VOICE_HI?.trim() || 'kabir_hi_conversational' : process.env.TRUNKCALL_VOICE_EN?.trim() || process.env.ROVA_VOICE_EN?.trim() || 'dev_en_conversational')
+const voiceFor = (l: 'hi-IN' | 'en-IN', v: Voice) => (v.id !== KABIR ? (l === 'hi-IN' ? v.hi : v.en) : l === 'hi-IN' ? process.env.TRUNKCALL_VOICE_HI?.trim() || process.env.ROVA_VOICE_HI?.trim() || 'kabir_hi_conversational' : process.env.TRUNKCALL_VOICE_EN?.trim() || process.env.ROVA_VOICE_EN?.trim() || 'dev_en_conversational')
 /** Lines trunkcall has already said since it started, so a greeting is paid for once. Kept in memory only. */
 const heard = new Map<string, Promise<string>>()
-export function speak(text: string, language: 'hi-IN' | 'en-IN'): Promise<string> {
-  const key = `${language} ${text}`
+export function speak(text: string, language: 'hi-IN' | 'en-IN', voice = voiceOf(KABIR)): Promise<string> {
+  const key = `${voice.id} ${language} ${text}`
   const again = heard.get(key)
   if (again) return again
   if (heard.size >= 150) heard.delete(heard.keys().next().value!)
-  const audio = record(text, language)
+  const audio = record(text, language, voice)
   heard.set(key, audio)
   audio.catch(() => heard.delete(key))
   return audio
 }
-async function record(text: string, language: 'hi-IN' | 'en-IN'): Promise<string> {
+async function record(text: string, language: 'hi-IN' | 'en-IN', voice: Voice): Promise<string> {
   const clipped = text.slice(0, 400)
-  const line = language === 'hi-IN' ? await spoken(clipped) : clipped
-  return cached('tts', voiceFor(language) + line, (line.length / 1000) * 3, async () =>
-    (await call('/text-to-speech', json({ text: line, language_code: language, model: 'bulbul:v4-flash', speaker: voiceFor(language), output_audio_codec: 'mp3', speech_sample_rate: 24000, temperature: 0.7 }))).audios[0] as string)
+  const line = language === 'hi-IN' ? spokenBy(voice, await spoken(his(clipped))) : clipped
+  return cached('tts', voiceFor(language, voice) + line, (line.length / 1000) * 3, async () =>
+    (await call('/text-to-speech', json({ text: line, language_code: language, model: 'bulbul:v4-flash', speaker: voiceFor(language, voice), output_audio_codec: 'mp3', speech_sample_rate: 24000, temperature: 0.7 }))).audios[0] as string)
 }

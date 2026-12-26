@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Lang as CallLang } from '../shared/core.ts'
+import { voiceOf } from '../shared/voices.ts'
+import { current } from './store.ts'
 
 export async function post<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`/api/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(90_000) }).catch(() => {
@@ -54,7 +56,7 @@ async function pick(lang: CallLang, role: Role) {
   const of = (l: string) => all.filter((v) => v.lang.replace('_', '-').toLowerCase().startsWith(l))
   const from = [lang === 'en' ? of('en-in') : of('hi'), of('en-in'), of('hi'), of('en')].find((l) => l.length) ?? all
   const his = from.filter((v) => HIS.test(v.name)), hers = from.filter((v) => !HIS.test(v.name))
-  return (role === 'rova' ? his : hers)[0] ?? from[0]
+  return ((role === 'rova') !== voiceOf(current().settings.speaker).her ? his : hers)[0] ?? from[0]
 }
 
 /** Says one line and resolves when it is finished, whatever the browser does. */
@@ -80,7 +82,7 @@ export async function say(text: string, voice: Voice, lang: CallLang, role: Role
       let cut = false
       stop = () => (cut = true)
       // If Bulbul is unreachable or over budget, the device voice takes over instead of silence.
-      const src = recording ?? (await post<{ audio: string }>('speak', { text, lang }).then((r) => `data:audio/mpeg;base64,${r.audio}`, () => ''))
+      const src = recording ?? (await post<{ audio: string }>('speak', { text, lang, voice: current().settings.speaker }).then((r) => `data:audio/mpeg;base64,${r.audio}`, () => ''))
       if (cut) return
       if (src) {
         const p = (player = new Audio(src))

@@ -21,7 +21,7 @@ export interface Task { id: string; title: string; who: string; due: string | nu
   /** A call the shop asked for later. `at` is India time, such as 2026-12-24T17:00:00+05:30, when they named one. */
   again?: boolean; at?: string }
 export interface Memory { id: string; text: string; at: string }
-export interface Settings { mode: 'dark' | 'light'; name: string; lang: Lang; voice: 'device' | 'sarvam' | 'off'; place: string; currency: string; keepTranscripts: boolean; notify: boolean; code: string }
+export interface Settings { mode: 'dark' | 'light'; name: string; lang: Lang; voice: 'device' | 'sarvam' | 'off'; /** Who trunkcall sounds like: an id in voices.ts. */ speaker: string; place: string; currency: string; keepTranscripts: boolean; notify: boolean; code: string }
 export interface Data { jobs: Job[]; tasks: Task[]; memories: Memory[]; log: { at: string; text: string }[]; contacts: Contact[]; messages: Message[]; settings: Settings }
 export interface Plan {
   job: { what: string; place: string; budget: number | null; count: number; questions: Omit<Question, 'id'>[]; business: { name: string; phone: string } | null } | null

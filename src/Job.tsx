@@ -20,6 +20,7 @@ import type { Places } from '../server/places.ts'
 import { callingHours, callable, clockTime, history, isDue, openingLine, recommend, show, similar, type Fact, type Job, type Lang, type Question, type Shop, type Status } from '../shared/core.ts'
 import { currencyName, money } from '../shared/money.ts'
 import { askAgain, readCall, work } from './caller.ts'
+import { callVoice, spokenBy, voiceOf, VOICES } from '../shared/voices.ts'
 import { useHealth } from './health.ts'
 import { Practice } from './Practice.tsx'
 import { addTask, editJob, editShop, id, newShop, note, removeJob, setSettings, today, useData } from './store.ts'
@@ -185,7 +186,7 @@ function GoAhead({ job, practise }: { job: Job; practise: (s: Shop) => void }) {
       setBusy(true)
       setError('')
       try {
-        given = (await post<{ approvals: typeof given }>('approve', { shops: go.map((x) => ({ name: x.name, phone: x.phone })), what: job.what, questions: job.questions, lang: s.lang, name: s.name, code: s.code })).approvals
+        given = (await post<{ approvals: typeof given }>('approve', { shops: go.map((x) => ({ name: x.name, phone: x.phone })), what: job.what, questions: job.questions, lang: s.lang, name: s.name, voice: s.speaker, code: s.code })).approvals
       } catch (e) {
         return setError((e as Error).message)
       } finally {
@@ -226,7 +227,7 @@ function GoAhead({ job, practise }: { job: Job; practise: (s: Shop) => void }) {
         )}
         <VStack gap={1}>
           <Text type="label">It starts every call with</Text>
-          <Text as="p" type="large" weight="semibold" color="accent" textWrap="pretty" className="rounded-container border border-[var(--color-border)] p-4">{`“${openingLine(job, job.sample ? 'hinglish' : s.lang, job.sample ? '' : s.name, job.sample ? '' : names[0])}”`}</Text>
+          <Text as="p" type="large" weight="semibold" color="accent" textWrap="pretty" className="rounded-container border border-[var(--color-border)] p-4">{`“${spokenBy(job.sample ? VOICES[0]! : live ? callVoice(s.speaker, health?.voices?.shop) : voiceOf(s.speaker), openingLine(job, job.sample ? 'hinglish' : s.lang, job.sample ? '' : s.name, job.sample ? '' : names[0]))}”`}</Text>
         </VStack>
         {job.sample ? <HStack><Button size="lg" label="Approve and hear the calls" variant="primary" onClick={() => void start()} /></HStack>
           : live ? (

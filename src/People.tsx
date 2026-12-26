@@ -15,6 +15,7 @@ import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useEffect, useRef, useState } from 'react'
 import { callingHours, dialable, type Lang, type Line } from '../shared/core.ts'
+import { callVoice, spokenBy, voiceOf } from '../shared/voices.ts'
 import { personalOpening, start, step, type FlowEvent, type State } from '../shared/flow.ts'
 import { hear, matches, messageLine, personResult, type Contact, type Message, type MessageStatus, type PersonResult } from '../shared/person.ts'
 import { useHealth } from './health.ts'
@@ -86,7 +87,8 @@ export function People() {
 
 /** You answer as the person. The replies come from the same state machine whose every state is tested, so no AI and no phone is involved. */
 function PracticeMessage({ m, contact, close }: { m: Message; contact: Contact; close: () => void }) {
-  const { name, lang, voice } = useData().settings
+  const { name, lang, voice, speaker } = useData().settings
+  const who = voiceOf(speaker)
   const message = messageLine(name.trim(), m.kind, m.text, lang)
   const flow = useRef<State>(undefined)
   const [lines, setLines] = useState<Line[]>([])
@@ -106,7 +108,7 @@ function PracticeMessage({ m, contact, close }: { m: Message; contact: Contact; 
     note(`Approved a practice call to ${contact.name}`)
     // Nothing is dialled here, so a stand-in number and midday keep practice open at any hour, in any country.
     const phone = '+919800000001'
-    flow.current = step(start({ contacts: [{ id: contact.id, phone }], cap: 1, now: Date.parse('2026-01-01T06:30:00Z') }), { type: 'write', call: 'practice', draft: { kind: 'person', phone, contact: contact.id, name: name.trim(), lang, message } }).state
+    flow.current = step(start({ contacts: [{ id: contact.id, phone }], cap: 1, now: Date.parse('2026-01-01T06:30:00Z') }), { type: 'write', call: 'practice', draft: { kind: 'person', phone, contact: contact.id, name: name.trim(), lang, message, her: who.her } }).state
     const said = send('propose', 'approve', 'dial', 'connected')
     setLines(said.map((text) => ({ who: 'rova', text })))
     said.forEach(speak)
@@ -116,10 +118,10 @@ function PracticeMessage({ m, contact, close }: { m: Message; contact: Contact; 
     hush()
     const kind = hear(text)
     const said = kind === 'who' ? [`${lang === 'en' ? `I am an AI assistant, calling for ${name.trim()}.` : `Main ek AI assistant hoon, ${name.trim()} ki taraf se.`}`] : kind === 'hold' ? [lang === 'en' ? 'Sure, take your time.' : 'Ji, aaram se.'] : send(kind)
-    const all: Line[] = [...lines, { who: 'shop', text: text.trim() }, ...said.map((x): Line => ({ who: 'rova', text: x }))]
+    const all: Line[] = [...lines, { who: 'shop', text: text.trim() }, ...said.map((x): Line => ({ who: 'rova', text: x === message ? x : spokenBy(who, x) }))]
     setLines(all)
     setReply('')
-    if (said.length) speak(said.join(' '))
+    if (said.length) speak(all.slice(-said.length).map((l) => l.text).join(' '))
     const c = flow.current!.calls.practice!
     if (c.phase !== 'closing' && c.phase !== 'ended') return
     setOver(true)
@@ -224,7 +226,7 @@ export function MessageView({ m }: { m: Message }) {
             </HStack>
             {ready ? (
               <VStack gap={3} className="rounded-container border border-[var(--color-border)] p-4">
-                <VStack gap={1}><Text type="label">It starts with</Text><Text as="p" weight="semibold" textWrap="pretty">{`“${personalOpening(s.name, s.lang)}”`}</Text></VStack>
+                <VStack gap={1}><Text type="label">It starts with</Text><Text as="p" weight="semibold" textWrap="pretty">{`“${spokenBy(health?.personal ? callVoice(s.speaker, health.voices?.person) : voiceOf(s.speaker), personalOpening(s.name, s.lang))}”`}</Text></VStack>
                 <VStack gap={1}><Text type="label">Only if they say yes</Text><Text as="p" weight="semibold" color="accent" wordBreak="break-word">{messageLine(s.name.trim(), m.kind, m.text, s.lang)}</Text></VStack>
               </VStack>
             ) : <Text type="supporting">{!m.text.trim() ? 'Write the message first.' : 'Add your name. The call has to say who it is from.'}</Text>}

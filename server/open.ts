@@ -60,7 +60,7 @@ export async function ringNow(b: Record<string, any>, ip: string) {
   if (!phone) throw new UserError('That is not a full Indian phone number.')
   if (await blocked(phone)) throw new UserError('They asked not to be called, so trunkcall will not ring this number.', 403)
   const person = b.kind === 'person'
-  const name = String(b.name ?? '').trim().slice(0, 40), lang: Lang = b.lang === 'en' ? 'en' : 'hinglish'
+  const name = String(b.name ?? '').trim().slice(0, 40), lang: Lang = b.lang === 'en' ? 'en' : 'hinglish', voice = String(b.voice ?? '')
   if (!mine) {
     if (!person && !signed(phone, b.ticket)) throw new UserError('Pick the shop from a fresh search.', 403)
     if (person) {
@@ -73,8 +73,8 @@ export async function ringNow(b: Record<string, any>, ip: string) {
     if (!(await addWithin(`publicto:${day()}:${hidden(phone)}`, 1, PER_NUMBER))) throw new UserError('trunkcall already rang this number today.', 429)
   }
   const approval = person
-    ? await approveTyped({ phone, to: String(b.to ?? '').trim().slice(0, 40), kind: b.ask ? 'ask' : 'tell', text: String(b.text ?? '').slice(0, 240), answer: 'text', lang, name })
-    : await approve({ phone, shop: String(b.to ?? '').slice(0, 120), what: String(b.what ?? '').trim().slice(0, 120), questions: asked(b.questions), lang, name })
+    ? await approveTyped({ phone, to: String(b.to ?? '').trim().slice(0, 40), kind: b.ask ? 'ask' : 'tell', text: String(b.text ?? '').slice(0, 240), answer: 'text', lang, name, voice })
+    : await approve({ phone, shop: String(b.to ?? '').slice(0, 120), what: String(b.what ?? '').trim().slice(0, 120), questions: asked(b.questions), lang, name, voice })
   const id = await placeCall(approval.id)
   return { id, watch: ticket(id) }
 }

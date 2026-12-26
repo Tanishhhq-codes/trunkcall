@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { nextLine, openingLine, type Found, type Job, type Line, type Shop } from '../shared/core.ts'
 import { goodbye, talk } from '../shared/talk.ts'
+import { his, spokenBy, voiceOf } from '../shared/voices.ts'
 import { finish } from './caller.ts'
 import { note, today, useData } from './store.ts'
 import { hush, post, say } from './voice.ts'
 
 /** One call between trunkcall and whoever plays the shop: the practice window and the phone on "Try it" share it. `onQuiet` runs when trunkcall has finished speaking and it is the other side's turn. */
 export function useConversation(job: Job, shop: Shop, mode: 'practice' | 'you', onQuiet?: () => void) {
-  const { lang, voice, name } = useData().settings
-  const opening = openingLine(job, lang, name, shop.name.replace(/ \(you\)$/, ''))
+  const { lang, voice, name, speaker } = useData().settings
+  const who = voiceOf(speaker)
+  const opening = spokenBy(who, openingLine(job, lang, name, shop.name.replace(/ \(you\)$/, '')))
   const [lines, setLines] = useState<Line[]>([{ who: 'rova', text: opening }])
   const [so, setSo] = useState<Found>()
   const [over, setOver] = useState(false)
@@ -46,10 +48,13 @@ export function useConversation(job: Job, shop: Shop, mode: 'practice' | 'you', 
     interrupt()
     const next: Line[] = [...lines, { who: 'shop', text: text.trim() }]
     setLines(next)
+    // Our lines are recognised in the form they are written in, whoever says them.
+    const known = next.map((l) => (l.who === 'rova' ? { ...l, text: his(l.text) } : l))
     try {
       // Hellos, "who is this?", "hold on" and a plain yes or no are answered here, at once, with no AI and no credit.
-      const quick = mode === 'practice' && next.length < 40 ? talk({ what: job.what, questions: job.questions, name, answer: so?.answer ?? {}, lang: so?.lang ?? lang }, next) : null
+      const quick = mode === 'practice' && next.length < 40 ? talk({ what: job.what, questions: job.questions, name, answer: so?.answer ?? {}, lang: so?.lang ?? lang }, known) : null
       if (quick) {
+        quick.line = spokenBy(who, quick.line)
         const f: Found = { answer: quick.answer, outcome: quick.outcome, promise: so?.promise ?? null, say: quick.line, lang: quick.lang }
         const all: Line[] = [...next, { who: 'rova', text: quick.line }]
         // A person takes a moment before replying.
@@ -60,13 +65,13 @@ export function useConversation(job: Job, shop: Shop, mode: 'practice' | 'you', 
         if (!quick.more) setOver(true), keep(all, f)
         void speak(quick.line, quick.lang, !quick.more)
       } else {
-        const now = await post<Found>('read', { currency: job.currency, what: job.what, questions: job.questions, lines: next, today: today() })
+        const now = await post<Found>('read', { currency: job.currency, what: job.what, questions: job.questions, lines: known, today: today() })
         if (gone.current) return true
         const f: Found = { ...now, answer: { ...so?.answer, ...now.answer }, promise: now.promise ?? so?.promise ?? null }
         if (mode === 'you') return keep(next, f), setOver(true), true
         const { line: plain, more } = nextLine(job, f, turns)
         const done = !more && !f.asked && f.outcome === 'answered' && job.questions.every((q) => f.answer[q.id]?.by === 'shop')
-        const line = done ? goodbye(f.lang) : plain
+        const line = spokenBy(who, done ? goodbye(f.lang) : plain)
         const all: Line[] = [...next, { who: 'rova', text: line }]
         setLines(all)
         setSo(f)

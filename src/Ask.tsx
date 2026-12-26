@@ -2,6 +2,7 @@
 import { ChevronLeft, LocateFixed, Mic, Send, Square } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { BASICS, dialable, openingLine, type Plan, type Question } from '../shared/core.ts'
+import { callVoice, spokenBy, voiceOf } from '../shared/voices.ts'
 import { useHealth } from './health.ts'
 import { ask, current, setSettings, today } from './store.ts'
 import { post, useRecorder } from './voice.ts'
@@ -80,13 +81,15 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     if (j.kind === 'person' && !j.phone) return to('number', `What is ${j.to}’s mobile number?`)
     if (j.kind === 'person' && !j.text) return to('text', `What should I tell ${j.to}?`)
     const { name, lang } = current().settings
-    const opening = j.kind === 'shop' ? openingLine(j, lang, name, j.to)
-      : lang === 'en' ? `Hi, I'm an AI assistant calling for ${name}. Can I give you a message from them?` : `Namaste, main ek AI assistant hoon, ${name} ki taraf se call kar raha hoon. Kya main unka ek message de sakta hoon?`
+    const { speaker } = current().settings, voice = callVoice(speaker, h?.voices?.[j.kind])
+    const opening = spokenBy(voice, j.kind === 'shop' ? openingLine(j, lang, name, j.to)
+      : lang === 'en' ? `Hi, I'm an AI assistant calling for ${name}. Can I give you a message from them?` : `Namaste, main ek AI assistant hoon, ${name} ki taraf se call kar raha hoon. Kya main unka ek message de sakta hoon?`)
     const can = owner || (j.kind === 'shop' ? h?.public?.shops : h?.public?.people)
     to('confirm', <>
       <p>{`I will ring ${j.to} on ${j.phone} and say:`}</p>
       <blockquote>{opening}</blockquote>
       <p>{j.kind === 'shop' ? `Then I ask about: ${j.questions.map((q) => q.label.toLowerCase()).join(', ')}.` : `Your message: “${j.text}”`}</p>
+      {can && voice.id !== speaker && <p>{`${voiceOf(speaker).name} is for practice calls only right now. This call uses ${voice.name}’s voice.`}</p>}
       {!can && <p>Real calling is closed right now, so I will not ring.</p>}
       <div className="tc-row-of">
         {can && <button type="button" className="tc-pill is-main" onClick={() => (owner ? void ring() : j.kind === 'person' ? to('mine', 'First, your own mobile number. I text you a code, so no one can call people anonymously.') : void ring())}>Yes, call now</button>}
@@ -98,9 +101,9 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
   }
   const reset = () => { d.current = BLANK; to('start', 'Cancelled. Nothing was rung. What next?') }
   const ring = () => run(async () => {
-    const j = d.current, { name, lang, code } = current().settings
+    const j = d.current, { name, lang, code, speaker } = current().settings
     setStep('calling')
-    const call = await post<{ id: string; watch: string }>('public/ring', { ...j, name, lang, ...mine.current, ...(owner && { code }) }).catch((e) => void bot((e as Error).message))
+    const call = await post<{ id: string; watch: string }>('public/ring', { ...j, name, lang, voice: speaker, ...mine.current, ...(owner && { code }) }).catch((e) => void bot((e as Error).message))
     // The plan is shown again, so a second try is a second yes.
     if (!call) return ready()
     bot(`Ringing ${j.to} now. I will write here what they say, about a minute after the call ends.`)

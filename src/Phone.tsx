@@ -1,5 +1,5 @@
 /** A phone with trunkcall inside. You tell it what to ask, it rings you as if you were the shop, and you talk. Voice first; the keyboard turns the same call into a chat. */
-import { Keyboard, Mic, MicOff, Phone as PhoneIcon, PhoneOff, Square, Volume2 } from 'lucide-react'
+import { ChevronRight, Keyboard, Mic, MicOff, Phone as PhoneIcon, PhoneOff, Square, Volume2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { show, type Job } from '../shared/core.ts'
 import { Ask, Typing } from './Ask.tsx'
@@ -11,9 +11,11 @@ import { ring } from './sounds.ts'
 import { addJob, current, newJob, newShop, removeJob, setSettings, useData } from './store.ts'
 import { go } from './ui.tsx'
 import { useConversation } from './useConversation.ts'
+import { voiceOf } from '../shared/voices.ts'
+import { VoicePicker } from './VoicePicker.tsx'
 import { hush, useRecorder } from './voice.ts'
 
-type Screen = 'home' | 'ask' | 'plan' | 'ringing' | 'call'
+type Screen = 'home' | 'voices' | 'ask' | 'plan' | 'ringing' | 'call'
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 const TRIP = { hinglish: ['Robot ho kya?', 'Ek minute, dekhta hoon', 'Kitne piece chahiye?'], en: ['Are you a robot?', 'One minute, let me check', 'How many do you need?'] }
 
@@ -126,6 +128,7 @@ export function Phone() {
         <Ascii shape="ball" live={on} className="tc-ball" />
         <h2>{on ? 'Listening…' : rec.state === 'writing' ? 'Writing that down…' : 'Who should I call?'}</h2>
         {error && <p className="tc-oops" role="alert">{error}</p>}
+        <button type="button" className="tc-voice-now" onClick={() => (rec.cancel(), setScreen('voices'))}>{`Voice: ${voiceOf(settings.speaker).name}`}<ChevronRight size={16} /></button>
         <div className="tc-ideas">
           {['Bike servicing near me', 'Call a friend or family'].map((t) => <button key={t} type="button" onClick={() => (rec.cancel(), need(t))}>{t}</button>)}
           <button type="button" onClick={() => (rec.cancel(), setError(''), plan(SCENARIOS[0]!))}>Practise a call</button>
@@ -136,6 +139,13 @@ export function Phone() {
           <button type="button" className={`tc-key is-mic ${on ? 'is-on' : ''}`} disabled={rec.state === 'writing'} aria-label={on ? 'Done talking' : 'Say what to ask'} onClick={() => (setError(''), void rec.toggle())}>{on ? <Square /> : <Mic />}</button>
           <button type="button" className="tc-key is-lang" aria-label={`Speaks ${settings.lang === 'en' ? 'English' : 'Hinglish'}. Change language`} onClick={() => setSettings({ lang: settings.lang === 'en' ? 'hinglish' : 'en' })}>{settings.lang === 'en' ? 'EN' : 'हि'}</button>
         </div>
+      </div>
+    ),
+    voices: (
+      <div className="tc-app is-voices">
+        <h2>Pick a voice</h2>
+        <VoicePicker />
+        <div className="tc-app-end"><button type="button" className="tc-pill is-main" onClick={() => (hush(), setScreen('home'))}>Use {voiceOf(settings.speaker).name}</button></div>
       </div>
     ),
     ask: <Ask first={first} onHome={home} onPractise={(what, questions) => plan({ what, questions })} />,
