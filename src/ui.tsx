@@ -20,8 +20,6 @@ const toAnchor = () => {
   const a = anchor()
   if (a) return void requestAnimationFrame(() => document.getElementById(a)?.scrollIntoView({ block: 'start' }))
   scrollTo(0, 0)
-  // The app shell scrolls one of its own boxes, not the window.
-  for (let e: Element | null = document.querySelector('h1'); e; e = e.parentElement) e.scrollTop = 0
 }
 let shown = path()
 export const usePath = () =>
@@ -29,7 +27,7 @@ export const usePath = () =>
     const go = () => {
       hush()
       const show = () => (flushSync(() => ((shown = path()), changed())), toAnchor())
-      if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(show)
+      if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) void document.startViewTransition(show).ready.catch(() => {})
       else show()
     }
     addEventListener('hashchange', go)
@@ -38,7 +36,7 @@ export const usePath = () =>
 export const go = (to: string) => void (location.hash = `/${to}`)
 
 export const Page = ({ title, sub, actions, width = 1080, children }: { title: string; sub?: string; actions?: ReactNode; width?: number; children: ReactNode }) => (
-  <VStack gap={0} className="min-h-full">
+  <VStack gap={0} className="tc-page">
   <Layout height="auto" contentWidth={width} content={
     <LayoutContent padding={6}>
       <VStack gap={8} className="pt-6 pb-4">

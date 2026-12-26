@@ -10,10 +10,13 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { useMemo, useEffect, useState } from 'react'
 import { encode } from 'uqr'
 import { callingHours, openingLine, recommend, TRY_UNTIL, type Lang } from '../shared/core.ts'
-import { asJob, FIRST, SEATS, type Party, type Seat, type SeatStatus } from '../shared/party.ts'
+import { asJob, SEATS, type Party, type Seat, type SeatStatus } from '../shared/party.ts'
 import { useHealth } from './health.ts'
+import { Phone } from './Phone.tsx'
+import { SiteFooter } from './Footer.tsx'
+import { Field } from './scenes/Field.tsx'
 import { Slip } from './Slip.tsx'
-import { addJob, newJob, newShop, setSettings, today, useData } from './store.ts'
+import { setSettings, today, useData } from './store.ts'
 import { Switchboard, type Socket } from './Switchboard.tsx'
 import { Transcript } from './Transcript.tsx'
 import { go, Page } from './ui.tsx'
@@ -29,12 +32,6 @@ const SAYS: Record<SeatStatus, string> = { new: 'Ready', calling: 'Calling', ans
 const LAMP: Record<SeatStatus, Socket['state']> = { new: 'idle', calling: 'ringing', answered: 'done', call_later: 'done', wrong_number: 'missed', refused: 'missed', no_answer: 'missed', failed: 'missed' }
 const over = (s: SeatStatus) => s === 'answered' || s === 'call_later'
 
-/** The same request with no phone: you answer in the browser. */
-const practise = (p: Pick<Party, 'what' | 'questions'>) => {
-  const j = newJob({ what: p.what, questions: p.questions, currency: 'INR', shops: [newShop({ name: 'Your shop' })] })
-  addJob(j)
-  go(`requests/${j.id}`)
-}
 /** Runs one action at a time and holds what went wrong. */
 function useAct() {
   const [busy, setBusy] = useState(false)
@@ -52,36 +49,52 @@ const Wrong = ({ text }: { text: string }) => (text ? <Banner role="alert" statu
 const HOURS = 'trunkcall rings phones between 10 am and 10 pm India time.'
 const openNow = () => callingHours(new Date(), TRY_UNTIL)
 
-export function TryStart() {
+/** Open a line, so that trunkcall rings real phones. Only where the server allows it. */
+function RealLine() {
   const { settings } = useData()
-  const h = useHealth()
-  const off = h?.try === 'off'
   const [text, setText] = useState('')
   const { busy, error, act } = useAct()
   const start = () => act(async () => go(`try/${(await post<{ id: string }>('try/open', { host: settings.name, text, lang: settings.lang, today: today() })).id}`))
   return (
-    <Page title={off ? 'You be the shopkeeper' : 'Hear it on your own phone'} sub={off ? 'trunkcall asks, you answer by voice or typing, and it shows what it understood. No phone needed.' : 'You play the shopkeeper. trunkcall rings you, asks its questions, and shows what you said. Friends can join as rival shops.'} width={640}>
-      {off ? (
-        <VStack gap={4}>
-          <Banner status="info" title="trunkcall is a prototype" description="Calls to visitors’ phones are not open yet, so this one happens in your browser." />
-          <HStack><Button size="lg" variant="primary" label="Set up the call" onClick={() => practise(FIRST)} /></HStack>
-        </VStack>
-      ) : (
-        <VStack gap={5}>
-          <TextInput label="What should trunkcall ask about?" value={text} onChange={(v) => setText(v.slice(0, 300))} placeholder="1TB SSD: price, stock and warranty" description="Leave it empty for the SSD, or type anything a shop could answer." />
-          <TextInput label="Your name" value={settings.name} onChange={(v) => setSettings({ name: v.slice(0, 30) })} onEnter={start} autoComplete="given-name" description="The call says it is for you." />
-          <SegmentedControl label="Language to start in" value={settings.lang} onChange={(v) => setSettings({ lang: v as Lang })}>
-            <SegmentedControlItem value="hinglish" label="Hinglish" /><SegmentedControlItem value="en" label="English" />
-          </SegmentedControl>
-          <Wrong text={error} />
-          <HStack gap={2} wrap="wrap">
-            <Button size="lg" variant="primary" label="Open a line" isLoading={busy} isDisabled={!settings.name.trim()} onClick={start} />
-            <Button size="lg" variant="ghost" label="Practise in the browser" onClick={() => practise(FIRST)} />
-          </HStack>
-          {!openNow() && <Text color="secondary">{`${HOURS} You can open a line now, then join and ring once calling starts.`}</Text>}
-        </VStack>
-      )}
-    </Page>
+    <section aria-labelledby="real-t" className="tc-wrap tc-real">
+      <div>
+        <h2 id="real-t" className="tc-h2">Now let it ring your real phone.</h2>
+        <p>Same game, on an actual call. Friends can join as rival shops, and trunkcall compares you all.</p>
+      </div>
+      <VStack gap={5}>
+        <TextInput label="What should trunkcall ask about?" value={text} onChange={(v) => setText(v.slice(0, 300))} placeholder="1TB SSD: price, stock and warranty" description="Leave it empty for the SSD, or type anything a shop could answer." />
+        <TextInput label="Your name" value={settings.name} onChange={(v) => setSettings({ name: v.slice(0, 30) })} onEnter={start} autoComplete="given-name" description="The call says it is for you." />
+        <SegmentedControl label="Language to start in" value={settings.lang} onChange={(v) => setSettings({ lang: v as Lang })}>
+          <SegmentedControlItem value="hinglish" label="Hinglish" /><SegmentedControlItem value="en" label="English" />
+        </SegmentedControl>
+        <Wrong text={error} />
+        <HStack><Button size="lg" variant="primary" label="Open a line" isLoading={busy} isDisabled={!settings.name.trim()} onClick={start} /></HStack>
+        {!openNow() && <Text color="secondary">{`${HOURS} You can open a line now, then join and ring once calling starts.`}</Text>}
+      </VStack>
+    </section>
+  )
+}
+
+export function TryStart() {
+  const h = useHealth()
+  return (
+    <>
+      <section className="tc-try" aria-labelledby="try-t">
+        <Field className="tc-field" />
+        <div className="tc-veil is-deep" aria-hidden />
+        <div className="tc-wrap tc-try-in">
+          <div className="tc-try-say">
+            <h1 id="try-t" className="tc-h1">It calls.<br />You’re the shop.</h1>
+            <p>Tell the phone what to ask about. It rings, you pick up, and you just talk. It hears when you stop.</p>
+            <p>Say a price, then change it. Ask if it’s a robot. Tell it to hold on.</p>
+            <p className="tc-fine">A practice call in your browser. No phone rings. Allow the microphone, or tap the keyboard to chat.</p>
+          </div>
+          <Phone />
+        </div>
+      </section>
+      {h?.try && h.try !== 'off' && <RealLine />}
+      <SiteFooter />
+    </>
   )
 }
 

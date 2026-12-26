@@ -9,9 +9,8 @@ trunkcall is an AI that makes your phone calls for you. Say what you need in Hin
 ## What it does
 - **Shops:** "1TB SSD chahiye, ₹6,000 ke andar, Jaipur mein." It finds shops, asks each one, compares the answers and remembers them. "Call later" becomes a follow-up.
 - **People:** "Call Mom and tell her I'll be late." Only contacts you added, only the words you approved.
-- **Practice:** no phone needed. You answer as the shop or the person.
-
-- **Try it on your phone:** open a line at `#/try`, prove your number, and trunkcall rings you as if you were the shop. Up to four people can join one line by link or QR code, and their answers are compared.
+- **Try it by voice:** `#/try` has a phone on the page. Say what to ask, pick up, and talk: it listens after each question and hears when you stop. The keyboard turns the same call into a chat.
+- **Try it on your own phone:** where the owner has turned this on, open a line on the same page, prove your number, and trunkcall rings you as if you were the shop. Up to four people can join one line by link or QR code, and their answers are compared.
 
 Searching, practising and comparing work from any country. Real calls ring Indian numbers only, and need the server owner's calling code.
 
@@ -26,6 +25,9 @@ Checked in code. [docs/PROOFS.md](docs/PROOFS.md) gives the tests and says what 
 - Calls only from 10 am to 7 pm India time, with a daily limit. “Try it” calls, which people place to their own phone, run until 10 pm.
 
 The best pick is `0.6 × cheapest/price + 0.25 × rating/5 + 0.15 × nearness`, from confirmed answers only.
+
+## The look
+Everything is drawn in the browser, with no image files: the marigold field (`src/scenes/Field.tsx`), the dotted herd in the footer (`Herd.tsx`) and the ASCII elephant and voice ball (`Ascii.tsx`). They pause off screen and stay still for people who ask for less motion.
 
 ## Built with Sarvam
 | Product | Job |

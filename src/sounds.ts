@@ -25,8 +25,6 @@ function knock(tone: number, ms: number, loud: number, wait = 0) {
 }
 /** The plug going into its socket: two clicks close together. */
 export const plugIn = () => (knock(1500, 28, 0.22), knock(420, 60, 0.3, 0.035))
-/** The dial running back, one tick for each hole. */
-export const ticks = (n: number, from: number, long: number) => { for (let i = 0; i < n; i++) knock(1900, 16, 0.07, from + (i / n) * long) }
 export const thump = () => knock(170, 110, 0.35)
 /** The Indian ringing tone: 400 Hz, swelling 25 times a second. One "tring-tring". */
 export function ring() {

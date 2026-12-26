@@ -1,0 +1,95 @@
+import { useEffect, useRef, useState } from 'react'
+import { nextLine, openingLine, type Found, type Job, type Line, type Shop } from '../shared/core.ts'
+import { goodbye, talk } from '../shared/talk.ts'
+import { finish } from './caller.ts'
+import { note, today, useData } from './store.ts'
+import { hush, post, say } from './voice.ts'
+
+/** One call between trunkcall and whoever plays the shop: the practice window and the phone on "Try it" share it. `onQuiet` runs when trunkcall has finished speaking and it is the other side's turn. */
+export function useConversation(job: Job, shop: Shop, mode: 'practice' | 'you', onQuiet?: () => void) {
+  const { lang, voice, name } = useData().settings
+  const opening = openingLine(job, lang, name, shop.name.replace(/ \(you\)$/, ''))
+  const [lines, setLines] = useState<Line[]>([{ who: 'rova', text: opening }])
+  const [so, setSo] = useState<Found>()
+  const [over, setOver] = useState(false)
+  const [turns, setTurns] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [speaking, setSpeaking] = useState(false)
+  const [error, setError] = useState('')
+  const began = useRef(Date.now())
+  const spoke = useRef(false)
+  const saying = useRef(0)
+  const gone = useRef(false)
+  const quiet = useRef(onQuiet)
+  quiet.current = onQuiet
+
+  const speak = async (text: string, l = lang, last = false) => {
+    const mine = ++saying.current
+    setSpeaking(true)
+    await say(text, voice, l).catch((e) => setError((e as Error).message))
+    if (mine !== saying.current || gone.current) return
+    setSpeaking(false)
+    if (!last) quiet.current?.()
+  }
+  useEffect(() => {
+    gone.current = false
+    if (mode === 'practice' && !spoke.current) (spoke.current = true), note(`Approved a practice call with ${shop.name}`), void speak(opening)
+    return () => { gone.current = true }
+  }, [])
+
+  const keep = (all: Line[], f: Found) => finish(job, shop, all, f, { mode, seconds: mode === 'practice' ? Math.round((Date.now() - began.current) / 1000) : undefined, callId: undefined })
+  /** What the other side said. False if it could not be read, so that the words can be tried again. */
+  const answer = async (text: string): Promise<boolean> => {
+    if (!text.trim() || busy || over) return true
+    setBusy(true)
+    setError('')
+    interrupt()
+    const next: Line[] = [...lines, { who: 'shop', text: text.trim() }]
+    setLines(next)
+    try {
+      // Hellos, "who is this?", "hold on" and a plain yes or no are answered here, at once, with no AI and no credit.
+      const quick = mode === 'practice' && next.length < 40 ? talk({ what: job.what, questions: job.questions, name, answer: so?.answer ?? {}, lang: so?.lang ?? lang }, next) : null
+      if (quick) {
+        const f: Found = { answer: quick.answer, outcome: quick.outcome, promise: so?.promise ?? null, say: quick.line, lang: quick.lang }
+        const all: Line[] = [...next, { who: 'rova', text: quick.line }]
+        // A person takes a moment before replying.
+        await new Promise((r) => setTimeout(r, 450))
+        if (gone.current) return true
+        setLines(all)
+        setSo(f)
+        if (!quick.more) setOver(true), keep(all, f)
+        void speak(quick.line, quick.lang, !quick.more)
+      } else {
+        const now = await post<Found>('read', { currency: job.currency, what: job.what, questions: job.questions, lines: next, today: today() })
+        if (gone.current) return true
+        const f: Found = { ...now, answer: { ...so?.answer, ...now.answer }, promise: now.promise ?? so?.promise ?? null }
+        if (mode === 'you') return keep(next, f), setOver(true), true
+        const { line: plain, more } = nextLine(job, f, turns)
+        const done = !more && !f.asked && f.outcome === 'answered' && job.questions.every((q) => f.answer[q.id]?.by === 'shop')
+        const line = done ? goodbye(f.lang) : plain
+        const all: Line[] = [...next, { who: 'rova', text: line }]
+        setLines(all)
+        setSo(f)
+        setTurns(turns + 1)
+        if (!more) setOver(true), keep(all, f)
+        void speak(line, f.lang, !more)
+      }
+      setBusy(false)
+      return true
+    } catch (e) {
+      setError((e as Error).message)
+      setLines(lines)
+      setBusy(false)
+      return false
+    }
+  }
+  /** Cuts trunkcall off, so that you can speak over it. */
+  const interrupt = () => { saying.current++; hush(); setSpeaking(false) }
+  /** Puts the phone down. What was already said is kept. */
+  const hangUp = () => {
+    interrupt()
+    if (!over && so) keep(lines, so)
+    setOver(true)
+  }
+  return { lines, so, over, busy, speaking, turns, error, setError, answer, interrupt, hangUp, seconds: () => Math.round((Date.now() - began.current) / 1000) }
+}

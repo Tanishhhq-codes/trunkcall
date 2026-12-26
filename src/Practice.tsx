@@ -7,85 +7,34 @@ import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { Mic, Square } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { nextLine, openingLine, show, type Found, type Job, type Line, type Shop } from '../shared/core.ts'
-import { goodbye, talk } from '../shared/talk.ts'
-import { finish } from './caller.ts'
+import { show, type Job, type Shop } from '../shared/core.ts'
 import { Paper } from './Paper.tsx'
 import { SlipRow } from './Slip.tsx'
 import { Stamp } from './Stamp.tsx'
-import { note, today, useData } from './store.ts'
+import { useData } from './store.ts'
 import { Transcript } from './Transcript.tsx'
-import { hush, post, say, useRecorder } from './voice.ts'
+import { useConversation } from './useConversation.ts'
+import { useRecorder } from './voice.ts'
 
 /** Things shopkeepers really say, to try it with. None of these needs the AI. */
 const TRY = { hinglish: ['Robot ho kya?', 'Kitne piece chahiye?', 'Ek minute, dekhta hoon', 'Order kar doon?'], en: ['Are you a robot?', 'How many do you need?', 'One minute, let me check', 'Shall I book it?'] }
 
 /** "practice": you play the shop and trunkcall talks. "you": you rang them, and tell trunkcall what they said. */
 export function Practice({ job, shop, mode, onClose }: { job: Job; shop: Shop; mode: 'practice' | 'you'; onClose: () => void }) {
-  const { lang, voice, name } = useData().settings
-  const opening = openingLine(job, lang, name, shop.name.replace(/ \(you\)$/, ''))
-  const [lines, setLines] = useState<Line[]>([{ who: 'rova', text: opening }])
-  const [so, setSo] = useState<Found>()
-  const [over, setOver] = useState(false)
-  const [turns, setTurns] = useState(0)
+  const { lang } = useData().settings
+  const { lines, so, over, busy, turns, error, setError, answer: send, hangUp } = useConversation(job, shop, mode)
   const [reply, setReply] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const began = useRef(Date.now())
-  const spoke = useRef(false)
   const end = useRef<HTMLDivElement>(null)
-  const speak = (text: string, l = lang) => void say(text, voice, l).catch((e) => setError((e as Error).message))
-  useEffect(() => {
-    if (mode === 'practice' && !spoke.current) (spoke.current = true), note(`Approved a practice call with ${shop.name}`), speak(opening)
-  }, [])
   useEffect(() => void end.current?.scrollIntoView({ block: 'end' }), [lines.length])
-
-  const keep = (all: Line[], f: Found) => finish(job, shop, all, f, { mode, seconds: mode === 'practice' ? Math.round((Date.now() - began.current) / 1000) : undefined, callId: undefined })
   const answer = async (text: string) => {
     if (!text.trim() || busy) return
-    setBusy(true)
-    setError('')
-    hush()
-    const next: Line[] = [...lines, { who: 'shop', text: text.trim() }]
-    setLines(next)
     setReply('')
-    try {
-      // Hellos, "who is this?", "hold on" and a plain yes or no are answered here, at once, with no AI and no credit.
-      const quick = mode === 'practice' && next.length < 40 ? talk({ what: job.what, questions: job.questions, name, answer: so?.answer ?? {}, lang: so?.lang ?? lang }, next) : null
-      if (quick) {
-        const f: Found = { answer: quick.answer, outcome: quick.outcome, promise: so?.promise ?? null, say: quick.line, lang: quick.lang }
-        const all: Line[] = [...next, { who: 'rova', text: quick.line }]
-        // A person takes a moment before replying.
-        await new Promise((r) => setTimeout(r, 450))
-        setLines(all)
-        setSo(f)
-        if (!quick.more) setOver(true), keep(all, f)
-        speak(quick.line, quick.lang)
-        return setBusy(false)
-      }
-      const now = await post<Found>('read', { currency: job.currency, what: job.what, questions: job.questions, lines: next, today: today() })
-      const f: Found = { ...now, answer: { ...so?.answer, ...now.answer }, promise: now.promise ?? so?.promise ?? null }
-      if (mode === 'you') return keep(next, f), onClose()
-      const { line: plain, more } = nextLine(job, f, turns)
-      const done = !more && !f.asked && f.outcome === 'answered' && job.questions.every((q) => f.answer[q.id]?.by === 'shop')
-      const line = done ? goodbye(f.lang) : plain
-      const all: Line[] = [...next, { who: 'rova', text: line }]
-      setLines(all)
-      setSo(f)
-      setTurns(turns + 1)
-      if (!more) setOver(true), keep(all, f)
-      speak(line, f.lang)
-    } catch (e) {
-      setReply(text)
-      setError((e as Error).message)
-      setLines(lines)
-    }
-    setBusy(false)
+    if (!(await send(text))) setReply(text)
+    else if (mode === 'you') onClose()
   }
   const rec = useRecorder(answer, setError)
   const close = () => {
-    hush()
-    if (!over && so) keep(lines, so)
+    hangUp()
     onClose()
   }
   return (

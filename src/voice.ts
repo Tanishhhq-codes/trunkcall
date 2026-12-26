@@ -111,32 +111,52 @@ export async function say(text: string, voice: Voice, lang: CallLang, role: Role
   }
 }
 
-/** Records up to 29 s (the speech API limit is 30) and returns the transcript. */
-export function useRecorder(onText: (t: string) => void, onError: (m: string) => void) {
+/** Records up to 29 s (the speech API limit is 30) and returns the transcript. With `auto` it stops by itself once you have spoken and gone quiet, and sends nothing if you never spoke. */
+export function useRecorder(onText: (t: string) => void, onError: (m: string) => void, auto = false) {
   const [state, setState] = useState<'idle' | 'recording' | 'writing'>('idle')
   const rec = useRef<MediaRecorder | null>(null)
   const timer = useRef(0)
   const stopMeter = useRef(() => {})
-  useEffect(() => () => {
+  const wanted = useRef(0)
+  const later = useRef({ onText, onError })
+  later.current = { onText, onError }
+  /** Stops listening and throws away what was heard. */
+  const drop = () => {
+    wanted.current++
     clearTimeout(timer.current)
     if (rec.current) rec.current.onstop = null
+    if (rec.current?.state === 'recording') rec.current.stop()
     rec.current?.stream.getTracks().forEach((t) => t.stop())
     stopMeter.current()
-  }, [])
+  }
+  const cancel = () => (drop(), setState('idle'))
+  useEffect(() => drop, [])
 
   const toggle = async () => {
     if (state === 'writing') return
     if (state === 'recording') return rec.current?.stop()
     hush()
+    const mine = ++wanted.current
     let stream: MediaStream
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     } catch {
-      return onError('I cannot use the microphone. Allow access, or type instead.')
+      return later.current.onError('I cannot use the microphone. Allow access, or type instead.')
     }
+    // The call moved on while the browser was asking for permission.
+    if (mine !== wanted.current) return stream.getTracks().forEach((t) => t.stop())
     const deaf = listen(stream)
-    let open = true
-    stopMeter.current = () => { if (open) (open = false), deaf() }
+    let open = true, spoke = !auto, floor = 1, loudAt = Date.now()
+    const start = Date.now()
+    // Speech is anything well above the quietest the room has been.
+    const ear = auto ? setInterval(() => {
+      const t = Date.now()
+      if (t - start < 250) return
+      floor = Math.min(floor * 1.004, Math.max(0.01, mic.level))
+      if (mic.level > Math.max(0.07, floor * 2.5)) (spoke = true), (loudAt = t)
+      if ((spoke && t - loudAt > 1300) || (!spoke && t - start > 9000)) r.state === 'recording' && r.stop()
+    }, 60) : 0
+    stopMeter.current = () => { if (open) (open = false), clearInterval(ear), deaf() }
     const chunks: Blob[] = []
     const r = new MediaRecorder(stream)
     r.ondataavailable = (e) => chunks.push(e.data)
@@ -144,7 +164,9 @@ export function useRecorder(onText: (t: string) => void, onError: (m: string) =>
       clearTimeout(timer.current)
       stopMeter.current()
       stream.getTracks().forEach((t) => t.stop())
+      if (!spoke) return setState('idle')
       setState('writing')
+      let heard = ''
       try {
         const url = await new Promise<string>((ok) => {
           const f = new FileReader()
@@ -152,17 +174,20 @@ export function useRecorder(onText: (t: string) => void, onError: (m: string) =>
           f.readAsDataURL(new Blob(chunks))
         })
         const { text } = await post<{ text: string }>('transcribe', { file: { data: url.split(',')[1], type: r.mimeType || 'audio/webm' } })
-        if (text.trim()) onText(text.trim())
-        else onError('I did not catch that. Try again, closer to the mic.')
+        if (mine !== wanted.current) return
+        heard = text.trim()
+        if (!heard) later.current.onError('I did not catch that. Try again, closer to the mic.')
       } catch (e) {
-        onError((e as Error).message)
+        if (mine !== wanted.current) return
+        later.current.onError((e as Error).message)
       }
       setState('idle')
+      if (heard) later.current.onText(heard)
     }
     r.start()
     rec.current = r
     setState('recording')
     timer.current = window.setTimeout(() => r.state === 'recording' && r.stop(), 29_000)
   }
-  return { state, toggle }
+  return { state, toggle, cancel }
 }

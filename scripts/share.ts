@@ -8,7 +8,7 @@ await page.route('**/api/**', (r) => r.fulfill({ json: { live: true, calls: fals
 // tsx names functions with a helper the page does not have.
 await page.addInitScript('globalThis.__name = (f) => f')
 await page.goto(process.argv[2] ?? 'http://localhost:5180')
-await page.locator('.tc-elephant').waitFor()
+await page.locator('.tc-field').waitFor()
 
 // The icon is the logo's own drawing with its colours written in, on a dark tile.
 const icon = await page.evaluate(() => {
@@ -22,24 +22,12 @@ const icon = await page.evaluate(() => {
     if (s.stroke !== 'none') e.setAttribute('stroke', hex(s.stroke)), e.setAttribute('stroke-width', parseFloat(s.strokeWidth).toString()), e.setAttribute('stroke-linecap', s.strokeLinecap)
     if (s.strokeDasharray !== 'none') e.setAttribute('stroke-dasharray', s.strokeDasharray.replaceAll('px', ''))
   })
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#12100d"/><g transform="translate(5 6) scale(.84)">${to.innerHTML}</g></svg>\n`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#080d26"/><g transform="translate(5 6) scale(.84)">${to.innerHTML}</g></svg>\n`
 })
 writeFileSync('public/favicon.svg', icon)
 
-await page.evaluate(() => {
-  const card = document.createElement('div')
-  card.id = 'share'
-  card.innerHTML = '<div><h1 class="tc-h1">Place one call. <em>We’ll make the rest.</em></h1><p>trunkcall is the AI that makes your phone calls for you</p></div>'
-  const art = document.querySelector('.tc-hero .tc-elephant')!
-  art.closest('.tc-hero')!.append(card)
-  card.append(art)
-  // Nothing but the card: hide every neighbour on the way up.
-  for (let e: Element = card; e !== document.body; e = e.parentElement!) for (const s of e.parentElement!.children) if (s !== e && !/^(SCRIPT|STYLE)$/.test(s.tagName) && !s.querySelector('filter')) (s as HTMLElement).style.display = 'none'
-})
-await page.addStyleTag({ content: `
-  #share { position: fixed; inset: 0; z-index: 99; background: var(--color-background-body); display: grid; grid-template-columns: 1fr 1.05fr; align-items: center; gap: 20px; padding: 0 50px 0 64px; }
-  #share h1 { font-size: 78px; margin: 0; }
-  #share p { margin-top: 22px; font-size: 27px; line-height: 1.3; color: var(--color-text-secondary); }` })
+// The picture is the hero itself, without the parts you press.
+await page.addStyleTag({ content: '.tc-island, .tc-ask, .tc-hero-side a { display: none !important; } .tc-hero { min-height: 630px; } .tc-h1 { font-size: 70px; } .tc-hero-side p { font-size: 23px; }' })
 await page.evaluate(() => document.fonts.ready)
 await page.waitForTimeout(900)
 await page.screenshot({ path: 'public/og.png' })

@@ -4,8 +4,8 @@
   "description": "trunkcall is the AI that makes your phone calls for you. Say what you need in Hindi, Hinglish or English. Once you approve, it calls, asks about prices, times and availability, and brings back what each place said in their own words.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f0e0b",
-  "theme_color": "#0f0e0b",
+  "background_color": "#080d26",
+  "theme_color": "#080d26",
   "lang": "en-IN",
   "icons": [
     {
