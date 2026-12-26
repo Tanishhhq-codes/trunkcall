@@ -1,4 +1,5 @@
-@import '@fontsource/instrument-serif/latin-400-italic.css';
+@import '@fontsource/courier-prime/400.css';
+@import '@fontsource/courier-prime/700.css';
 @import '@fontsource-variable/anek-latin/standard.css';
 @import '@fontsource-variable/anek-devanagari/standard.css';
 @layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
@@ -10,119 +11,43 @@
 @import '@astryxdesign/core/tailwind-theme.css';
 @import 'tailwindcss/utilities.css' layer(utilities);
 
+/* A 1970s telephone exchange at night. Colours come from the theme. */
 
-/* ---------- Motion and site chrome ---------- */
-.rova-hero { animation: rova-rise 0.9s cubic-bezier(.2,.7,.2,1) both; }
-@keyframes rova-rise { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
-@supports (animation-timeline: view()) {
-  .rova-reveal { animation: rova-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
-}
-.rova-lift { transition: transform .35s cubic-bezier(.2,.7,.2,1), border-color .35s, background-color .35s; }
-.rova-lift:hover { transform: translateY(-4px); border-color: var(--color-accent); }
+/* ---------- Logo ---------- */
+.tc-logo { display: inline-flex; align-items: center; font-weight: 800; letter-spacing: -.02em; line-height: 1; white-space: nowrap; }
+.tc-logo svg { width: 2.6em; height: .92em; margin: 0 .08em; overflow: visible; }
+.tc-logo-plug { fill: var(--color-accent); transform: translateX(-4px); transition: transform .45s cubic-bezier(.3,1.5,.5,1); }
+.tc-logo-plug path { fill: none; stroke: var(--color-accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tc-logo.is-connected .tc-logo-plug { transform: translateX(3px); }
+.tc-logo-socket { fill: none; stroke: var(--color-text-secondary); stroke-width: 2.5; }
+.tc-logo.is-connected .tc-logo-socket { stroke: var(--color-warning); }
+.tc-logo { font-size: 1.3rem; }
+.tc-wordmark { justify-content: center; font-size: clamp(3rem, 12.5vw, 9.5rem); }
 
-.rova-live-dot { width: .6rem; height: .6rem; border-radius: 9999px; background: var(--color-accent); box-shadow: 0 0 0 0 var(--color-accent); animation: rova-ping 1.6s ease-out infinite; }
-@keyframes rova-ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 70%, transparent); } 100% { box-shadow: 0 0 0 .6rem transparent; } }
+/* ---------- Switchboard ---------- */
+.tc-board { position: relative; border: 1px solid var(--color-border); border-radius: var(--radius-container); background: var(--color-background-card); padding: 1.25rem .75rem 0; }
+.tc-sockets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem .5rem; }
+.tc-jack { width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--color-background-body); border: 3px solid var(--color-border-emphasized); box-shadow: inset 0 3px 8px var(--color-background-body); }
+.tc-jack.is-live { border-color: var(--color-accent); }
+.tc-operator { display: grid; place-items: center; height: 7.5rem; align-content: end; }
+.tc-operator span { width: 4rem; height: 1rem; border-radius: .5rem .5rem 0 0; background: var(--color-border-emphasized); }
+.tc-cord { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.tc-cord path { fill: none; stroke: var(--color-accent); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: tc-plug .7s ease-out both; }
+@keyframes tc-plug { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
-.rova-bubble { max-width: 92%; padding: .6rem .9rem; border-radius: 1.1rem; opacity: 0; transform: translateY(8px) scale(.98); transition: opacity .45s, transform .45s cubic-bezier(.2,.7,.2,1); }
-.rova-bubble.is-in { opacity: 1; transform: none; }
-.rova-bubble.is-rova { align-self: flex-start; background: var(--color-accent-muted); border-bottom-left-radius: .3rem; }
-.rova-bubble.is-shop { align-self: flex-end; border: 1px solid var(--color-border); border-bottom-right-radius: .3rem; }
-.rova-fact { padding: .7rem .9rem; border-radius: 1rem; border: 1px solid var(--color-border); opacity: .35; transition: opacity .5s, border-color .5s, transform .5s; }
-.rova-fact.is-in { opacity: 1; border-color: var(--color-accent); transform: translateX(2px); }
+/* ---------- Call slips ---------- */
+.tc-slip { font-family: var(--font-family-code); border: 1px solid var(--color-border); border-top: 3px dashed var(--color-border-emphasized); border-radius: var(--radius-element); background: var(--color-background-card); padding: 1.1rem 1.1rem 1.25rem; min-width: 0; }
+.tc-slip.is-best { border-color: var(--color-accent); }
+.tc-slip mark { background: var(--color-accent); color: var(--color-on-accent); padding: 0 .15em; }
 
-.rova-footer { background: linear-gradient(to bottom, transparent, var(--color-accent-muted)); }
-.rova-wordmark { font-weight: 800; line-height: .8; letter-spacing: -.04em; text-align: center; font-size: clamp(3.5rem, 13vw, 10rem); margin: 0 -1rem -1.5rem; color: transparent; -webkit-text-stroke: 1.5px var(--color-border-emphasized); background: linear-gradient(100deg, transparent 30%, var(--color-accent) 50%, transparent 70%) 200% 0 / 200% 100% no-repeat; -webkit-background-clip: text; background-clip: text; animation: rova-shine 6s ease-in-out infinite; }
-@keyframes rova-shine { 0%, 40% { background-position: 200% 0; } 100% { background-position: -100% 0; } }
+/* ---------- Home ---------- */
+.tc-h1 { font-weight: 800; letter-spacing: -.035em; line-height: 1.02; font-size: clamp(2.4rem, 8vw, 5rem); text-wrap: balance; }
+.tc-h1 em { font-style: normal; color: var(--color-accent); }
+.tc-caption { min-height: 9rem; }
+.tc-terminal { width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 4px solid var(--color-accent); flex: none; }
+.tc-wire { flex: 1; height: 1rem; min-width: 0; color: var(--color-accent); }
 
 @media (prefers-reduced-motion: reduce) {
-  .rova-hero, .rova-reveal, .rova-wordmark, .rova-live-dot { animation: none !important; }
-  .rova-bubble, .rova-fact, .rova-lift { transition: none; }
-}
-
-/* ---------- Landing stage ---------- */
-.rova-stage { background: linear-gradient(to bottom, #000 70%, var(--color-background-surface, #0c0c0b)); }
-.rova-grain { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .07; mask-image: linear-gradient(#000 60%, transparent); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
-.rova-badge { display: inline-flex; align-items: center; gap: .5rem; padding: .55rem .95rem; border-radius: .4rem; font-size: .82rem; color: #f2f2f2; background: linear-gradient(90deg, #6d6d6d, #2a2a2a 52%, #0a0a0a); }
-.rova-star { color: var(--color-accent); filter: drop-shadow(0 0 4px var(--color-accent)); }
-.rova-h1 { font-weight: 600; letter-spacing: -.045em; line-height: 1.02; font-size: clamp(1.9rem, 9.4vw, 4.4rem); margin-left: -.12em; color: #fff; }
-.rova-line { display: block; overflow: hidden; padding: .04em .12em .14em; margin-bottom: -.12em; }
-.rova-line > span { display: block; }
-.rova-h1 em, .rova-em { font-family: 'Instrument Serif', 'Times New Roman', serif; font-style: italic; font-weight: 400; font-size: 1.08em; letter-spacing: -.02em; color: var(--color-accent); }
-.rova-in { animation: rova-rise 1s cubic-bezier(.16,1,.3,1) both; animation-delay: var(--d, 0s); }
-.rova-ring { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 5px; border-radius: 50%; background: #28282a; border: 1px solid rgba(255,255,255,.4); margin-left: -14px; transition: transform .35s; }
-.rova-ring:first-child { margin-left: 0; }
-.rova-ring > span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: #fff; color: #111; }
-.rova-ring > span * { color: #111; }
-.rova-rings:hover .rova-ring { transform: translateY(-3px); }
-.rova-glow { background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 60%); }
-.rova-cta { background: radial-gradient(80% 120% at 50% 120%, color-mix(in srgb, var(--color-accent) 22%, transparent), transparent 70%); }
-.rova-sections { row-gap: clamp(4.5rem, 10vw, 8rem); }
-.rova-flow-arrow { display: none; }
-@media (min-width: 768px) { .rova-flow-arrow { display: grid; place-items: center; position: absolute; right: -17px; top: 50%; width: 24px; height: 24px; border-radius: 50%; background: #0c0c0b; z-index: 1; } }
-@media (prefers-reduced-motion: reduce) { .rova-in { animation: none; } }
-
-/* ---------- The phone in the hero ---------- */
-.rova-phone-area { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; min-width: 0; padding-bottom: 1rem; }
-.rova-phone-wrap { position: relative; width: min(100%, 27.5rem); padding: 3rem 0 1rem; display: grid; justify-items: center; }
-.rova-sling { position: absolute; inset: 0; height: 100% !important; pointer-events: none; }
-.rova-phone { position: relative; width: 19rem; height: 38.5rem; padding: .6rem; border-radius: 3.4rem; background: #050505; box-shadow: 0 0 0 2px #17171a, 0 0 0 4px #55555b, 0 0 0 5px #1c1c1f, 0 40px 80px -20px #000; }
-.rova-phone::before, .rova-phone::after { content: ''; position: absolute; width: 4px; background: #3c3c41; border-radius: 2px; }
-.rova-phone::before { left: -8px; top: 8.5rem; height: 3.2rem; box-shadow: 0 4rem 0 #3c3c41; }
-.rova-phone::after { right: -8px; top: 10rem; height: 5rem; }
-.rova-screen { position: relative; height: 100%; overflow: hidden; border-radius: 2.85rem; background: #111110; color: #fff; display: flex; flex-direction: column; }
-.rova-status { padding: .85rem 1.7rem 0; font-size: .8rem; font-weight: 600; }
-.rova-island { position: absolute; z-index: 2; top: .6rem; left: 50%; translate: -50% 0; width: 6.2rem; height: 1.8rem; border-radius: 1.4rem; background: #000; overflow: hidden; transition: width .5s cubic-bezier(.2,.9,.2,1), height .5s cubic-bezier(.2,.9,.2,1), border-radius .5s; }
-.rova-island.is-wide { width: 9.4rem; display: grid; place-items: center; }
-.rova-island.is-open { width: calc(100% - 1.2rem); height: 7.4rem; border-radius: 2.2rem; }
-.is-open > .rova-island-in { padding: 1rem 1.2rem; }
-.rova-island-in { animation: rova-fade .35s .15s both; }
-.rova-island-icon { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%; background: var(--color-accent); color: #111; }
-.rova-lens { position: absolute; right: .55rem; top: .5rem; width: .8rem; height: .8rem; border-radius: 50%; background: radial-gradient(circle at 45% 45%, #26305c, #0b0c14 60%); }
-.rova-segments { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .4rem; }
-.rova-segments span { height: .25rem; background: #333; border-radius: 1px; }
-.rova-segments .is-done { background: var(--color-accent); }
-.rova-segments .is-now { background: linear-gradient(90deg, var(--color-accent) 50%, #333 50%) 100% 0 / 200% 100%; animation: rova-fill 18s linear forwards; }
-@keyframes rova-fill { to { background-position: 0 0; } }
-@keyframes rova-fade { from { opacity: 0; } }
-.rova-view { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 2.6rem 1.1rem 3.2rem; animation: rova-fade .4s both; }
-.rova-view > * { min-height: 0; }
-.rova-view.is-call { padding-top: 7.4rem; }
-.rova-talk { flex: 1; overflow: hidden; mask-image: linear-gradient(to bottom, transparent, #000 12%); }
-.rova-said { display: flex; flex-direction: column; flex: none; max-width: 90%; padding: .5rem .8rem; border-radius: 1rem; animation: rova-pop .4s cubic-bezier(.2,.9,.2,1) both; }
-.rova-said.is-rova { align-self: flex-start; background: var(--color-accent-muted); }
-.rova-said.is-shop { align-self: flex-end; background: #262625; }
-.rova-row { display: flex; flex-direction: column; gap: .15rem; padding: .7rem .9rem; border-radius: 1rem; background: #1d1d1c; animation: rova-pop .5s cubic-bezier(.2,.9,.2,1) both; animation-delay: calc(var(--i) * .18s); }
-@keyframes rova-pop { from { opacity: 0; transform: translateY(10px); } }
-.rova-wave { display: flex; align-items: center; gap: .28rem; height: 5rem; }
-.rova-wave span { width: .28rem; height: 100%; border-radius: 1rem; background: var(--color-accent); transform: scaleY(.12); animation: rova-wave .9s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -.23s); }
-@keyframes rova-wave { to { transform: scaleY(calc(.3 + .6 * abs(sin(var(--i) * 1.7)))); } }
-.rova-heard { font-size: 1.45rem; line-height: 1.25; font-weight: 600; text-align: center; text-wrap: balance; }
-.rova-heard span { animation: rova-fade .3s both; animation-delay: calc(.5s + var(--i) * .3s); }
-.rova-best { display: flex; flex-direction: column; padding: 1rem 1.1rem; border-radius: 1.3rem; background: var(--color-accent); color: #14120a; animation: rova-pop .5s cubic-bezier(.2,.9,.2,1) both; }
-.rova-best span { font-size: .8rem; font-weight: 600; }
-.rova-best strong { font-size: 3rem; line-height: 1.1; letter-spacing: -.04em; font-weight: 700; }
-.rova-best q { font-size: .9rem; }
-.rova-steps { display: flex; width: 100%; max-width: 19rem; }
-.rova-steps button { flex: 1; padding: .7rem .15rem; cursor: pointer; }
-.rova-steps button span { display: block; height: 3px; border-radius: 2px; background: #3a3a38; transition: background-color .3s; }
-.rova-steps button:hover span { background: #777; }
-.rova-steps .is-done { background: #8d7517; }
-.rova-steps .is-now { background: var(--color-accent); }
-@media (min-width: 1024px) { .rova-h1 { font-size: clamp(2.8rem, 4.7vw, 4.4rem); } }
-@media (max-width: 440px) { .rova-phone { zoom: .84; } }
-@media (max-width: 350px) { .rova-phone { zoom: .68; } }
-
-/* ---------- Statement and proof ---------- */
-.rova-statement p:has(> span) { font-size: clamp(2rem, 5.2vw, 4.1rem); line-height: 1.14; letter-spacing: -.035em; font-weight: 600; text-wrap: balance; }
-.rova-statement .is-rova { color: var(--color-accent); }
-@supports (animation-timeline: view()) {
-  .rova-statement { view-timeline: --said; }
-  .rova-statement p > span { animation: rova-ink linear both; animation-timeline: --said; animation-range: cover calc(18% + var(--p) * 34%) cover calc(24% + var(--p) * 34%); }
-}
-@keyframes rova-ink { from { color: #5e5e5b; } }
-.rova-proof-best { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
-@media (prefers-reduced-motion: reduce) {
-  .rova-statement p > span, .rova-row, .rova-said, .rova-best, .rova-view, .rova-island-in, .rova-heard span, .rova-wave span, .rova-segments .is-now { animation: none; }
-  .rova-island { transition: none; }
-  .rova-wave span { transform: scaleY(calc(.3 + .6 * abs(sin(var(--i) * 1.7)))); }
+  .tc-cord path { animation: none; }
+  .tc-logo-plug { transition: none; }
 }

@@ -11,7 +11,7 @@ import { useRecorder } from './voice.ts'
 
 const TRY = ['1TB SSD, ₹6,000 tak, Meerut', 'Bike servicing ka price, Meerut', 'Dentist in Jaipur, kal']
 
-export function Composer({ onBusy }: { onBusy: (busy: boolean) => void }) {
+export function Composer() {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -19,7 +19,6 @@ export function Composer({ onBusy }: { onBusy: (busy: boolean) => void }) {
   const run = async (v: string) => {
     if (!v.trim() || busy) return
     setBusy(true)
-    onBusy(true)
     setError('')
     try {
       go(await instruct(v.trim().slice(0, 600)))
@@ -27,7 +26,6 @@ export function Composer({ onBusy }: { onBusy: (busy: boolean) => void }) {
       setText(v)
       setError((e as Error).message)
       setBusy(false)
-      onBusy(false)
     }
   }
   return (

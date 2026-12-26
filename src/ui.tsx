@@ -33,7 +33,7 @@ export const Page = ({ title, sub, actions, width = 1080, children }: { title: s
   <VStack gap={0} className="min-h-full">
   <Layout height="auto" contentWidth={width} content={
     <LayoutContent padding={6}>
-      <VStack gap={8} className="rova-page pt-6 pb-4">
+      <VStack gap={8} className="pt-6 pb-4">
         <HStack gap={4} vAlign="end" hAlign="between" wrap="wrap">
           <VStack gap={2}>
             <Heading level={1} type="display-2" wordBreak="break-word">{title}</Heading>

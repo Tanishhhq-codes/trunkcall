@@ -6,7 +6,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { useEffect, useState } from 'react'
 import type { Job, Shop } from '../shared/core.ts'
 import { stopQueue } from './caller.ts'
-import { Cord } from './Cord.tsx'
+import { Switchboard } from './Switchboard.tsx'
 import { useSpoken } from './voice.ts'
 
 const clock = (from?: string) => {
@@ -33,18 +33,23 @@ export function Caption({ text, big }: { text: string; big?: boolean }) {
   )
 }
 
-/** The call, filling the screen. */
+/** The call, on the switchboard. */
 export function Stage({ job, shop, queued }: { job: Job; shop: Shop; queued: Shop[] }) {
   const line = shop.lines.at(-1)
+  const sockets = job.shops.filter((s) => s.picked || s.status !== 'new').map((s) => ({
+    id: s.id, name: s.name,
+    state: s.id === shop.id ? (line ? 'answered' as const : 'ringing' as const) : s.status === 'answered' || s.status === 'call_later' ? 'done' as const : s.status === 'new' || s.status === 'queued' ? 'idle' as const : 'missed' as const,
+    note: s.id === shop.id && !job.sample && shop.mode === 'live' ? 'Calling' : undefined,
+  }))
   return (
     <VStack className="min-h-full" vAlign="between" gap={6}>
-      <HStack hAlign="center" vAlign="center" gap={3} wrap="wrap" className="px-6 pt-8">
-        <StatusDot variant="accent" label="On the call" isPulsing />
+      <HStack hAlign="center" vAlign="center" gap={3} wrap="wrap" className="px-5 pt-8">
+        <StatusDot variant="warning" label="On the call" isPulsing />
         <Text weight="semibold">{shop.name}</Text>
         <Timer from={shop.at} />
         {job.sample && <Text color="secondary">Made-up call</Text>}
       </HStack>
-      <Cord sag={0.12} energy={!line || (!job.sample && shop.mode === 'live') ? 0.3 : 0} className="h-40 lg:h-56" />
+      <VStack className="mx-auto w-full max-w-3xl px-5"><Switchboard sockets={sockets} active={shop.id} /></VStack>
       <VStack gap={3} hAlign="center" className="mx-auto min-h-64 w-full max-w-5xl px-6" role="log" aria-live="polite">
         {line ? (
           <>

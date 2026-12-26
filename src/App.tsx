@@ -4,7 +4,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { TopNav, TopNavHeading, TopNavItem } from '@astryxdesign/core/TopNav'
 import { createStaticSource } from '@astryxdesign/core/Typeahead'
-import { Phone, Search, Settings2, Volume2, VolumeX } from 'lucide-react'
+import { Search, Settings2, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { isDue } from '../shared/core.ts'
 import { work } from './caller.ts'
@@ -12,6 +12,7 @@ import { FollowUps } from './FollowUps.tsx'
 import { Home } from './Home.tsx'
 import { HowItWorks, NotFound, Privacy } from './Learn.tsx'
 import { JobView } from './Job.tsx'
+import { Logo } from './Logo.tsx'
 import { Memory } from './Memory.tsx'
 import { Requests } from './Requests.tsx'
 import { Settings } from './Settings.tsx'
@@ -74,7 +75,7 @@ export default function App() {
       mobileNav={{ breakpoint: 'md' }}
       topNav={
         <TopNav
-          heading={<TopNavHeading heading="trunkcall" headingHref="#/home" logo={<Icon icon={Phone} size="sm" color="accent" />} />}
+          heading={<TopNavHeading logo={<Logo connected={d.jobs.some((j) => j.shops.some((s) => s.status === 'calling'))} />} logoLabel="trunkcall, home" headingHref="#/home" />}
           centerContent={PLACES.map(([id, label]) => <TopNavItem key={id} label={id === 'followups' && due ? `${label} ${due}` : label} href={`#/${id}`} isSelected={page === id} />)}
           endContent={
             <>

@@ -18,7 +18,7 @@
     "@astryxdesign/theme-neutral": "^0.7.33",
     "@fontsource-variable/anek-devanagari": "^5.3.1",
     "@fontsource-variable/anek-latin": "^5.3.1",
-    "@fontsource/instrument-serif": "^5.3.1",
+    "@fontsource/courier-prime": "^6.0.0",
     "@stylexjs/stylex": "^0.19.2",
     "compression": "^1.8.2",
     "cross-env": "^10.1.0",

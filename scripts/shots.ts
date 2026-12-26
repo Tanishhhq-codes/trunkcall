@@ -47,7 +47,7 @@ async function run(name: string, width: number, height: number, light = false) {
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('status of 429') && problems.push(m.text().slice(0, 300)))
   page.on('pageerror', (e) => problems.push(e.message))
   const sent = await setup(page, true)
-  await page.addInitScript((mode) => localStorage.getItem('rova.v2') ?? localStorage.setItem('rova.v2', JSON.stringify({ settings: { mode, voice: 'off' } })), light ? 'light' : 'dark')
+  await page.addInitScript((mode) => localStorage.getItem('trunkcall.v2') ?? localStorage.setItem('trunkcall.v2', JSON.stringify({ settings: { mode, voice: 'off' } })), light ? 'light' : 'dark')
   const check = (what: string, ok: unknown) => (ok || failures++, console.log(ok ? 'PASS' : 'FAIL', name, what))
   const has = (text: string | RegExp) => page.getByText(text).first().waitFor({ timeout: 5000 }).then(() => true, () => false)
   const button = (n: string | RegExp) => page.getByRole('button', { name: n }).first()
@@ -60,7 +60,7 @@ async function run(name: string, width: number, height: number, light = false) {
   /** Moves the clock until no call is waiting or on. A fixed number of steps is too few on a busy computer. */
   const callsEnd = async () => {
     for (let i = 0; i < 40; i++) {
-      if (await page.evaluate(() => !JSON.parse(localStorage.getItem('rova.v2')!).jobs.some((j: any) => j.shops.some((s: any) => ['queued', 'calling'].includes(s.status))))) return true
+      if (await page.evaluate(() => !JSON.parse(localStorage.getItem('trunkcall.v2')!).jobs.some((j: any) => j.shops.some((s: any) => ['queued', 'calling'].includes(s.status))))) return true
       await page.clock.runFor(4000)
       await page.waitForTimeout(100)
     }
@@ -71,7 +71,8 @@ async function run(name: string, width: number, height: number, light = false) {
     await page.goto(url, { waitUntil: 'networkidle', timeout: 40_000 })
     await shot('1-home')
 
-    // The sample, from approval to recommendation.
+    // The sample request, from approval to recommendation.
+    await page.evaluate(() => (location.hash = '/how'))
     await button('Hear a sample call').click()
     check('sample asks before calling', await has(/^Call these 3 shops\?$/) && await has('Sample Motors, Sample Auto Care and Sample Service Point'))
     await shot('2-approve')
@@ -83,7 +84,7 @@ async function run(name: string, width: number, height: number, light = false) {
     check('names the cheapest', await has(/Sample Auto Care has the lowest fully confirmed price, ₹950/))
     check('and the faster one', await has(/Sample Motors is faster \(3 hours\), for ₹250 more/))
     check('unanswered call is shown', await has('No answer'))
-    check('the promise became a follow-up', (await page.evaluate(() => JSON.parse(localStorage.getItem('rova.v2')!).tasks))?.[0]?.title === 'Send the parts list')
+    check('the promise became a follow-up', (await page.evaluate(() => JSON.parse(localStorage.getItem('trunkcall.v2')!).tasks))?.[0]?.title === 'Send the parts list')
     await shot('4-result')
 
     // A real request, with real calls faked at the server.
@@ -92,13 +93,13 @@ async function run(name: string, width: number, height: number, light = false) {
     await page.getByLabel('Calling code').fill('secret')
     await shot('5-settings')
     await page.evaluate(() => (location.hash = '/home'))
-    await has('Stop calling')
+    await has('Place one call')
     await composer().click()
     await page.keyboard.type('1TB SSD chahiye, 6000 ke andar, Meerut mein')
     await page.keyboard.press('Enter')
     check('three shops with numbers are picked', await has(/^Call these 3 shops\?$/) && await has('Gupta Digital, Verma Infotech and ABC Computers'))
     check('nothing was dialled yet', !sent.some((s) => s.path === 'call'))
-    check('introduces itself as an AI, by name', await has(/ek AI assistant, Asha ki taraf se/))
+    check('introduces itself as an AI, by name', await has(/ek AI assistant bol raha hoon, Asha ki taraf se/))
     await shot('6-who')
     await button('Approve these 3 calls').click()
     check('on the phone', await has('Talking to the shop'))
@@ -117,7 +118,7 @@ async function run(name: string, width: number, height: number, light = false) {
 
     // Memory pays off the second time, then a practice call.
     await page.evaluate(() => (location.hash = '/home'))
-    await has('Stop calling')
+    await has('Place one call')
     await composer().click()
     await page.keyboard.type('1TB SSD again')
     await page.keyboard.press('Enter')
@@ -169,7 +170,7 @@ async function run(name: string, width: number, height: number, light = false) {
     check('everything can be forgotten', await has(/After the first call/))
 
     await page.evaluate(() => (location.hash = '/home'))
-    await has('Stop calling')
+    await has('Place one call')
     await composer().click()
     await page.keyboard.type('broken')
     await page.keyboard.press('Enter')
@@ -181,44 +182,48 @@ async function run(name: string, width: number, height: number, light = false) {
   check(`no console errors ${problems.join(' | ')}`, !problems.length)
   await context.close()
 }
-/** The phone on the home page. It must play through by itself and never reach the server for anything but its health. */
-async function demo() {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+/** The switchboard on the home page. It plays by tap and never reaches the server for anything but its health. */
+async function demo(name: string, width: number, height: number, still: boolean) {
+  const context = await browser.newContext({ viewport: { width, height }, reducedMotion: still ? 'reduce' : 'no-preference' })
+  const page = await context.newPage()
   page.setDefaultTimeout(9000)
   const sent = await setup(page, true)
   const heard: string[] = [], problems: string[] = []
   page.on('request', (r) => r.url().includes('/voice/') && heard.push(r.url()))
   page.on('pageerror', (e) => problems.push(e.message))
-  const check = (what: string, ok: unknown) => (ok || failures++, console.log(ok ? 'PASS' : 'FAIL', 'demo', what))
-  const phone = page.getByRole('group', { name: /^Demo of trunkcall/ })
-  const has = (text: string | RegExp, ms = 9000) => phone.getByText(text).first().waitFor({ timeout: ms }).then(() => true, () => false)
+  const check = (what: string, ok: unknown) => (ok || failures++, console.log(ok ? 'PASS' : 'FAIL', name, what))
+  const has = (text: string | RegExp) => page.getByText(text).first().waitFor().then(() => true, () => false)
   try {
     await page.goto(url)
-    check('it says the call is simulated', await has(/Simulated call, made-up shops/))
-    check('it moves on by itself', await has('Here is what I understood'))
-    await phone.getByRole('button', { name: 'Pause demo' }).click()
-    await phone.getByRole('button', { name: /^Step 4/ }).click()
-    check('it asks before calling', await has('Call 3 shops?'))
-    await page.waitForTimeout(4800)
-    check('pause holds it there', await has('Call 3 shops?', 500))
-    await phone.getByRole('button', { name: 'Approve' }).click()
-    check('approving starts the pretend call', await has('Ringing…'))
-    await phone.getByRole('button', { name: 'Hear the demo call' }).click()
+    const hear = page.getByRole('button', { name: 'Hear a call' })
+    await hear.waitFor()
+    check('Hear a call is on the first screen', await hear.evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight))
+    check('it is labelled a sample', await has(/Sample call\. Made-up shops/))
+    await page.screenshot({ path: `shots/${name}-home.png` })
+    await page.screenshot({ path: `shots/${name}-home-full.png`, fullPage: true })
+    // By keyboard alone.
+    await hear.focus()
+    await page.keyboard.press('Enter')
     check('the conversation appears', await has(/^Namaste, main Trunk Call app se/))
-    await page.waitForTimeout(600)
-    check('sound uses the free recording', heard.length > 0)
-    await phone.getByRole('button', { name: 'Mute demo' }).click()
-    await phone.getByRole('button', { name: /^Step 7/ }).click()
-    check('it ends on the best confirmed price', await has('₹950') && await has('950 lagega'))
-    await page.locator('#proof').scrollIntoViewIfNeeded()
-    check('a price without GST is a Maybe', await page.getByText('Maybe ₹5,200').isVisible())
+    await page.waitForTimeout(1200)
+    check('the recording plays', heard.length > 0)
+    await page.screenshot({ path: `shots/${name}-board.png` })
+    await page.getByRole('button', { name: 'Pause' }).click()
+    check('it can be paused', await page.getByRole('button', { name: 'Play' }).isVisible())
+    const price = page.locator('#result').getByRole('button', { name: '₹950' })
+    await price.focus()
+    await page.keyboard.press('Enter')
+    check('tapping a price shows the words', await page.locator('#result mark').first().innerText().then((x) => x === '950 lagega', () => false))
+    await page.locator('#result').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: `shots/${name}-result.png` })
+    check('nothing spills sideways', await page.evaluate(() => [...document.querySelectorAll('main, body')].every((e) => e.scrollWidth <= e.clientWidth + 1)))
     check(`it asked the server for nothing else: ${[...new Set(sent.map((x) => x.path))]}`, sent.every((x) => x.path === 'health'))
-    check('it saved nothing', !(await page.evaluate(() => JSON.parse(localStorage.getItem('rova.v2') ?? '{}').jobs?.length)))
+    check('it saved nothing', !(await page.evaluate(() => JSON.parse(localStorage.getItem('trunkcall.v2') ?? '{}').jobs?.length)))
   } catch (e) {
     check(`finished: ${(e as Error).message.slice(0, 300)}`, false)
   }
   check(`no errors ${problems.join(' | ')}`, !problems.length)
-  await page.close()
+  await context.close()
 }
 /** The moving cord, seen as people see it. */
 async function moving() {
@@ -226,13 +231,14 @@ async function moving() {
   await page.goto(url)
   await page.waitForTimeout(2500)
   await page.screenshot({ path: 'shots/live-1-home.png' })
+  await page.evaluate(() => (location.hash = '/how'))
   await page.getByRole('button', { name: 'Hear a sample call' }).first().click()
   await page.getByRole('button', { name: 'Approve and hear the calls' }).click()
   await page.waitForTimeout(6500)
   await page.screenshot({ path: 'shots/live-2-calling.png' })
   await page.close()
 }
-await Promise.all([moving(), demo(), run('desktop', 1280, 860), run('phone', 390, 844, true), run('narrow', 320, 640)])
+await Promise.all([moving(), demo('phone390', 390, 844, false), demo('tablet820', 820, 1180, true), demo('desk1440', 1440, 900, false), run('desktop', 1440, 900), run('tablet', 820, 1180), run('phone', 390, 844)])
 await browser.close()
 console.log(failures ? `${failures} FAILED` : 'all passed')
 process.exit(failures ? 1 : 0)

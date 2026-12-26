@@ -11,7 +11,6 @@ import { useEffect, useRef, useState } from 'react'
 import { nextLine, openingLine, type Found, type Job, type Line, type Shop } from '../shared/core.ts'
 import { finish } from './caller.ts'
 import { note, today, useData } from './store.ts'
-import { Cord } from './Cord.tsx'
 import { Transcript } from './Transcript.tsx'
 import { hush, post, say, useRecorder } from './voice.ts'
 
@@ -77,7 +76,6 @@ export function Practice({ job, shop, mode, onClose }: { job: Job; shop: Shop; m
             <VStack gap={5}>
               {mode === 'practice' ? (
                 <>
-                  <Cord sag={over ? 0.8 : 0.2} energy={busy ? 0.4 : 0} className="h-28" />
                   <Transcript lines={lines} shop={shop.name} />
                 </>
               ) : (

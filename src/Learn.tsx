@@ -35,7 +35,7 @@ const FAQ: [string, string][] = [
 const Steps = ({ items, numbered }: { items: [LucideIcon, string, string][]; numbered?: boolean }) => (
   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
     {items.map(([icon, title, body], i) => (
-      <VStack key={title} gap={3} className="rova-reveal rounded-3xl border border-[var(--color-border)] p-6">
+      <VStack key={title} gap={3} className="rounded-3xl border border-[var(--color-border)] p-6">
         <HStack gap={3} vAlign="center"><Icon icon={icon} color="accent" />{numbered && <Text color="secondary" hasTabularNumbers>0{i + 1}</Text>}</HStack>
         <Heading level={3}>{title}</Heading>
         <Text as="p" color="secondary" textWrap="pretty">{body}</Text>
@@ -44,7 +44,7 @@ const Steps = ({ items, numbered }: { items: [LucideIcon, string, string][]; num
   </div>
 )
 
-export const Faq = () => <CollapsibleGroup>{FAQ.map(([q, a]) => <Collapsible key={q} value={q} defaultIsOpen={false} trigger={<Text weight="semibold" type="large">{q}</Text>}><Text as="p" color="secondary" textWrap="pretty" className="pb-3">{a}</Text></Collapsible>)}</CollapsibleGroup>
+const Faq = () => <CollapsibleGroup>{FAQ.map(([q, a]) => <Collapsible key={q} value={q} defaultIsOpen={false} trigger={<Text weight="semibold" type="large">{q}</Text>}><Text as="p" color="secondary" textWrap="pretty" className="pb-3">{a}</Text></Collapsible>)}</CollapsibleGroup>
 
 export function HowItWorks() {
   return (

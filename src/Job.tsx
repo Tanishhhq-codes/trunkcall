@@ -4,17 +4,14 @@ import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
-import { Divider } from '@astryxdesign/core/Divider'
 import { Heading } from '@astryxdesign/core/Heading'
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout'
-import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { Link } from '@astryxdesign/core/Link'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { MoreMenu } from '@astryxdesign/core/MoreMenu'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { Table } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { Token } from '@astryxdesign/core/Token'
@@ -26,6 +23,7 @@ import { useHealth } from './health.ts'
 import { Practice } from './Practice.tsx'
 import { addTask, editJob, editShop, id, newShop, note, removeJob, setSettings, today, useData } from './store.ts'
 import { Stage } from './Stage.tsx'
+import { Slip } from './Slip.tsx'
 import { Transcript } from './Transcript.tsx'
 import { dayName, go, Group, Page, shortDate } from './ui.tsx'
 import { post } from './voice.ts'
@@ -279,7 +277,6 @@ function Verdict({ j, r, choose }: { j: Job; r: ReturnType<typeof recommend>; ch
 
 export function JobView({ j }: { j: Job }) {
   const { jobs, tasks } = useData()
-  const narrow = useMediaQuery('(max-width: 768px)')
   const [open, setOpen] = useState<{ sid: string; as: 'practice' | 'you' | 'edit' | 'lines' | 'choose' }>()
   const [finding, setFinding] = useState(false)
   const [reading, setReading] = useState(false)
@@ -308,17 +305,6 @@ export function JobView({ j }: { j: Job }) {
     await readCall(j, s, s.lines, { at: s.at, seconds: s.seconds }).catch((e) => editShop(j.id, s.id, { note: `The call finished, but I could not read it. ${(e as Error).message}` }))
     setReading(false)
   }
-  const cell = (s: Shop, q: Question) => {
-    const f = s.answer[q.id]
-    if (!f) return <Text color="secondary">{s.status === 'answered' ? 'Not confirmed' : ''}</Text>
-    return (
-      <VStack>
-        <Text weight="semibold" hasTabularNumbers>{f.by === 'unsure' ? `Maybe ${show(f, q.kind)}` : show(f, q.kind)}</Text>
-        <Text type="supporting" wordBreak="break-word">{f.by === 'you' ? 'Entered by you' : `“${f.quote}”`}</Text>
-      </VStack>
-    )
-  }
-
   const title = (s: Shop) => {
     const back = s.status === 'call_later' ? tasks.find((t) => t.again && !t.done && t.from === j.id && t.shop === s.id) : undefined
     return (
@@ -356,20 +342,11 @@ export function JobView({ j }: { j: Job }) {
 
       {!calling && !queued.length && !j.chosen && <GoAhead job={j} practise={(s) => setOpen({ sid: s.id, as: 'practice' })} />}
 
-      {started && !narrow && (
-        <Table data={rows as (Shop & Record<string, unknown>)[]} idKey="id" verticalAlign="top" columns={[
-          { key: 'name', header: 'Shop', renderCell: title },
-          ...j.questions.map((q) => ({ key: q.id, header: q.label, renderCell: (s: Shop) => cell(s, q) })),
-          { key: 'more', header: '', renderCell: menu },
-        ]} />
+      {started && (
+        <div className="grid items-start gap-4 md:grid-cols-2">
+          {rows.map((s) => <Slip key={s.id} shop={s} questions={j.questions} best={s === r.best} header={<HStack hAlign="between" vAlign="start" gap={2}>{title(s)}{menu(s)}</HStack>} />)}
+        </div>
       )}
-      {started && narrow && rows.map((s) => (
-        <VStack key={s.id} gap={3}>
-          <Divider />
-          <HStack hAlign="between" vAlign="start" gap={2}>{title(s)}{menu(s)}</HStack>
-          {s.status === 'answered' && j.questions.map((q) => <HStack key={q.id} hAlign="between" gap={4}><Text color="secondary">{q.label}</Text><VStack hAlign="end">{cell(s, q)}</VStack></HStack>)}
-        </VStack>
-      ))}
 
       {!j.sample && !j.chosen && !calling && !queued.length && (tried && !finding ? <HStack><Button label="Ask more shops" onClick={() => setFinding(true)} /></HStack> : <Group title={j.shops.length ? 'Choose who to call' : 'Who should trunkcall call?'}><Find job={j} act={(sid, as) => setOpen({ sid, as })} /></Group>)}
 
