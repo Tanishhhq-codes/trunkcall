@@ -48,9 +48,12 @@ export const dateLine = (given: unknown) => {
 export const currencyOf = (c: unknown) => (isCurrency(c) ? c : 'INR')
 export const asked = (raw: unknown): Question[] => (Array.isArray(raw) ? raw : []).slice(0, 6).flatMap((q: any) => (typeof q?.id === 'string' && typeof q?.label === 'string' ? [{ id: q.id.slice(0, 20), label: q.label.slice(0, 40), kind: (['money', 'time', 'yesno'].includes(q.kind) ? q.kind : 'text') as Kind, hi: String(q.hi ?? '').slice(0, 90), en: String(q.en ?? '').slice(0, 90) }] : []))
 
+/** Now and then the model sends back a plan with nothing in it, which is worth asking again. */
+export const hasPlan = (r: any) => Boolean((r?.needsCall !== false && r?.job?.what) || r?.message?.to || r?.tasks?.length)
+
 /** Turns an instruction into a plan. The reply still has to go through cleanPlan(). */
 export const plan = (said: string, today?: unknown, notes: string[] = []): Promise<any> =>
-  askJson(PLAN, `${dateLine(today)}\n${notes.length ? `The user told you earlier (use a note only if it is about this request): ${notes.join('; ')}\n` : ''}Instruction: ${said}`, PLAN_SHAPE, PLAN_EXAMPLES)
+  askJson(PLAN, `${dateLine(today)}\n${notes.length ? `The user told you earlier (use a note only if it is about this request): ${notes.join('; ')}\n` : ''}Instruction: ${said}`, PLAN_SHAPE, PLAN_EXAMPLES, hasPlan)
 
 /** Prism may take a stamp away, or give one where the rules were only being careful. It never adds an answer: the value and the quote have already been found in their words. */
 export const LOWER = 0.3, LIFT = 0.97

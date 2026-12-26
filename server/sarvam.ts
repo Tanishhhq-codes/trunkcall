@@ -76,7 +76,7 @@ const LLM_COST = 0.15
  * Sarvam 105B, reasoning off, JSON mode. The reply's shape is described in the prompt and checked by our own code afterwards.
  * Strict json_schema mode was tried: with nullable fields it answered null for clear requests, and it sometimes looped on blank space until the token limit.
  */
-export function askJson<T>(system: string, user: string, shape: string, examples: [string, object][] = []): Promise<T> {
+export function askJson<T>(system: string, user: string, shape: string, examples: [string, object][] = [], whole: (reply: T) => boolean = () => true): Promise<T> {
   const prompt = `${system}\nReply with one JSON object and nothing else, in exactly this shape:\n${shape}`
   const messages = [{ role: 'system', content: prompt }, ...examples.flatMap(([ask, reply]) => [{ role: 'user', content: ask }, { role: 'assistant', content: JSON.stringify(reply) }]), { role: 'user', content: user }]
   const attempt = async (temperature: number): Promise<{ value: T } | undefined> => {
@@ -90,11 +90,11 @@ export function askJson<T>(system: string, user: string, shape: string, examples
   }
   return cached('llm', prompt + JSON.stringify(examples) + '\n' + user, LLM_COST, async () => {
     let got = await attempt(0)
-    if (!got) {
+    if (!got || !whole(got.value)) {
       // In the live test, 1 reply in 22 was not readable JSON. Ask once more, a little less rigidly so it does not repeat itself, and pay for it like any other call.
-      console.warn('Sarvam 105B: unreadable reply, asking once more')
+      console.warn('Sarvam 105B: unreadable or empty reply, asking once more')
       await charge(LLM_COST)
-      got = await attempt(0.3)
+      got = (await attempt(0.3)) ?? got
     }
     if (!got) throw new UserError('I could not make sense of that. Please say it another way.', 502)
     return got.value
