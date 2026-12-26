@@ -1,7 +1,7 @@
 /** The three Sarvam calls trunkcall makes, each cached in development and counted against a daily cap. */
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { voiced } from '../shared/talk.ts'
 import { VOICED_QUESTIONS } from '../src/hear.ts'
 import { UserError } from './error.ts'
@@ -40,16 +40,26 @@ async function cached<T>(kind: string, input: string | Buffer, cost: number, run
   return out
 }
 
+const PARTS: Record<string, string> = { '/speech-to-text': 'speech-to-text', '/v2/chat/completions': 'model', '/text-to-speech': 'text-to-speech' }
+/** How long each part of a turn took, and nothing about what was said. npm run latency adds these up. */
+async function timed(path: string, ms: number) {
+  const line = JSON.stringify({ at: new Date().toISOString(), part: PARTS[path] ?? path, ms: Math.round(ms) })
+  if (process.env.VERCEL) return console.log(`timing ${line}`)
+  await mkdir('.cache', { recursive: true }).then(() => appendFile('.cache/timings.jsonl', `${line}\n`)).catch(() => {})
+}
 async function call(path: string, init: RequestInit): Promise<any> {
   const key = process.env.SARVAM_API_KEY
   if (!key) throw new UserError('No Sarvam key is set. Type the details in, or try the sample.', 503)
+  const began = performance.now()
   const res = await fetch('https://api.sarvam.ai' + path, { ...init, headers: { 'api-subscription-key': key, ...init.headers }, signal: AbortSignal.timeout(60_000) })
   if (!res.ok) {
     console.error(`Sarvam ${path} -> ${res.status}: ${(await res.text()).slice(0, 300)}`)
     if (res.status === 402) throw new UserError('The Sarvam credit has run out.', 503)
     throw new UserError('The AI service could not finish that. Please try again.', 502)
   }
-  return res.json()
+  const out = await res.json()
+  void timed(path, performance.now() - began)
+  return out
 }
 const json = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 

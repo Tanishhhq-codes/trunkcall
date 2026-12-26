@@ -146,7 +146,9 @@ describe('I2: what is confirmed can be pointed at', () => {
   it('the quote is always in a line the shop spoke', () => {
     let seen = 0
     return Promise.resolve(fc.assert(fc.property(attack(anything), ({ lines, answers }) => {
-      for (const f of confirmed(lines, answers)) { seen++; expect(plain(f.quote).trim()).not.toBe(''); expect(plain(lines[1]!.text)).toContain(plain(f.quote)) }
+      // The right value with a proof the shop never spoke, too.
+      const invented = answers.slice(0, 4).map((a) => ({ ...a, quote: `Pakka ${lines[1]!.text}` }))
+      for (const f of confirmed(lines, [...answers, ...invented])) { seen++; expect(plain(f.quote).trim()).not.toBe(''); expect(plain(lines[1]!.text)).toContain(plain(f.quote)) }
     }), RUNS)).then(() => expect(seen).toBeGreaterThan(20))
   })
   it("the caller's own words prove nothing", () => fc.assert(fc.property(fc.constantFrom(...ASKED, 'Achha ji, 500 rupaye lagenge. 3 ghante lagenge. 2 saal ki warranty. Stock mein hai.'), fc.array(fc.record({ id: fc.constantFrom('p', 't', 'a', 'w'), value, quote: fc.constantFrom('500 rupaye final hai', '500 rupaye lagenge', '3 ghante lagenge', '2 saal ki warranty', 'Stock mein hai', '1TB', ...ASKED) }), { maxLength: 12 }), fc.constantFrom('Hello?', 'Ruko.', 'Haan boliye', 'Achha', 'Hmm'), (asked, answers, shop) => {

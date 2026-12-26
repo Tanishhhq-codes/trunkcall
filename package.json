@@ -12,7 +12,8 @@
     "test": "node scripts/test.mjs",
     "setup": "tsx scripts/setup.ts",
     "check": "tsx scripts/check.ts",
-    "eval": "tsx scripts/eval.ts"
+    "eval": "tsx scripts/eval.ts",
+    "latency": "tsx scripts/latency.ts"
   },
   "dependencies": {
     "@astryxdesign/core": "^0.7.33",
