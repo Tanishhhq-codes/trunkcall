@@ -61,6 +61,15 @@ export const SCENARIOS: Scenario[] = [
   },
 ]
 
+/** More calls to practise. They have no recording: you play the shop. */
+export const PRACTICE: Pick<Scenario, 'id' | 'what' | 'questions'>[] = [...SCENARIOS,
+  { id: 'screen', what: 'Phone screen repair', questions: [q('price', 'Price', 'money', 'screen badalne ka kitna lagega', 'what a new screen costs'), q('time', 'Time', 'time', 'kitni der mein ho jayega', 'how long it takes'), q('original', 'Original part', 'yesno', 'original screen lagate hain kya', 'whether the screen is original')] },
+  { id: 'ac', what: 'AC servicing', questions: [q('price', 'Price', 'money', 'AC servicing ka total kitna hoga', 'what AC servicing costs in total'), q('when', 'When', 'time', 'kab aa sakte hain', 'when someone can come'), q('gas', 'Gas included', 'yesno', 'gas refill isme shamil hai kya', 'whether the gas refill is included')] },
+  { id: 'cake', what: 'Birthday cake', questions: [q('price', 'Price', 'money', 'ek kilo cake kitne ka hai', 'what a one kilo cake costs'), q('today', 'Today', 'yesno', 'aaj shaam tak mil jayega kya', 'whether it can be ready by this evening'), q('delivery', 'Delivery', 'yesno', 'home delivery hai kya', 'whether you deliver')] },
+  { id: 'haircut', what: 'Haircut', questions: [q('price', 'Price', 'money', 'haircut ka kitna lagta hai', 'what a haircut costs'), q('slot', 'Free at', 'time', 'aaj kis time khali hain', 'what time is free today'), q('walkin', 'Walk-in', 'yesno', 'bina appointment ke aa sakte hain kya', 'whether someone can walk in')] },
+  { id: 'tiffin', what: 'Monthly tiffin', questions: [q('price', 'Price', 'money', 'mahine ka kitna lagega', 'what it costs a month'), q('veg', 'Pure veg', 'yesno', 'khana pure veg hai kya', 'whether the food is pure vegetarian'), q('trial', 'Trial', 'yesno', 'ek din ka trial mil sakta hai kya', 'whether there is a one day trial')] },
+]
+
 /** Every phrase of a call in order, with the turn it belongs to. */
 export const phrases = (s: Scenario) => s.turns.flatMap((t, turn) => t.parts.map((p) => ({ turn, who: t.who, caption: p[0], spoken: p[1], english: p[2] })))
 /** The shop's phrase that holds an answer's words. */
@@ -70,5 +79,10 @@ export const proof = (s: Scenario, a: Answer) => phrases(s).findIndex((p) => p.w
 export const VOICED_QUESTIONS = new Map(Object.entries({
   '1TB SSD stock mein hai kya': '1TB SSD stock में है क्या', 'final price kitna hoga': 'final price कितना होगा', 'warranty kitni milegi': 'warranty कितनी मिलेगी',
   'servicing ka total kitna lagega': 'servicing का total कितना लगेगा', 'kitna time lagega': 'कितना time लगेगा', 'pickup service hai kya': 'pickup service है क्या',
+  'screen badalne ka kitna lagega': 'screen बदलने का कितना लगेगा', 'kitni der mein ho jayega': 'कितनी देर में हो जाएगा', 'original screen lagate hain kya': 'original screen लगाते हैं क्या',
+  'AC servicing ka total kitna hoga': 'AC servicing का total कितना होगा', 'kab aa sakte hain': 'कब आ सकते हैं', 'gas refill isme shamil hai kya': 'gas refill इसमें शामिल है क्या',
+  'ek kilo cake kitne ka hai': 'एक किलो cake कितने का है', 'aaj shaam tak mil jayega kya': 'आज शाम तक मिल जाएगा क्या', 'home delivery hai kya': 'home delivery है क्या',
+  'haircut ka kitna lagta hai': 'haircut का कितना लगता है', 'aaj kis time khali hain': 'आज किस time ख़ाली हैं',
+  'mahine ka kitna lagega': 'महीने का कितना लगेगा', 'khana pure veg hai kya': 'खाना pure veg है क्या', 'ek din ka trial mil sakta hai kya': 'एक दिन का trial मिल सकता है क्या',
   'consultation fee kitni hai': 'consultation fee कितनी है', 'kal kis time appointment mil sakta hai': 'कल किस time appointment मिल सकता है', 'bina appointment ke aa sakte hain kya': 'बिना appointment के आ सकते हैं क्या',
 }).map(([k, v]) => [k.toLowerCase(), v]))

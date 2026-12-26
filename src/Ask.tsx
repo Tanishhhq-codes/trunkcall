@@ -3,6 +3,7 @@ import { ChevronLeft, LocateFixed, Mic, Send, Square } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { BASICS, dialable, openingLine, type Plan, type Question } from '../shared/core.ts'
 import { callVoice, spokenBy, voiceOf } from '../shared/voices.ts'
+import { whichShop } from '../shared/pick.ts'
 import { useHealth } from './health.ts'
 import { ask, current, setSettings, today } from './store.ts'
 import { post, useRecorder } from './voice.ts'
@@ -36,6 +37,8 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
   const d = useRef<Draft>(BLANK)
   const shops = useRef<Found[]>([])
   const mine = useRef({ mine: '', otp: '' })
+  /** What a yes does. Unset while real calling is closed. */
+  const go = useRef<() => void>(undefined)
   const alive = useRef(true)
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => (alive.current = true, () => void (alive.current = false)), [])
@@ -49,13 +52,16 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
 
   const search = (where: { near: string } | { at: [number, number] }) => run(async () => {
     const got = await post<{ places: Found[]; around: string }>('places', { what: d.current.search || d.current.what, ...where, km: 8 })
+    const mine = 'at' in where
+    // Shops with a number come first, so nobody has to look one up.
     shops.current = got.places.slice(0, 6)
+    if (!mine && got.places.length) setSettings({ place: where.near })
     if (!shops.current.length) return to('where', `I found nothing for ${d.current.what} near ${got.around}. Try a bigger area name.`)
     to('pick', <>
-      <p>{`Here is what I found near ${got.around}. Which one should I call?`}</p>
+      <p>{`Here is what I found near ${got.around}, with their numbers. Which one should I call?`}</p>
       <ol className="tc-found">{shops.current.map((s, i) => (
         <li key={s.id}>
-          <button type="button" disabled={!dialable(s.phone)} onClick={() => pick(i)}><b>{i + 1}</b><span><strong>{s.name}</strong><small>{[s.km != null && `${s.km} km`, s.rating && `${s.rating}★`, s.phone || 'no number listed'].filter(Boolean).join(' · ')}</small><small>{s.address}</small></span></button>
+          <button type="button" disabled={!dialable(s.phone)} onClick={() => pick(i)}><b>{i + 1}</b><span><strong>{s.name}</strong><small>{[mine && s.km != null && `${s.km} km`, s.rating && `${s.rating}★`, s.phone || 'no number listed'].filter(Boolean).join(' · ')}</small><small>{s.address}</small></span></button>
           {s.map && <a href={s.map} target="_blank" rel="noreferrer">Map</a>}
         </li>
       ))}</ol>
@@ -65,11 +71,11 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     if (!navigator.geolocation) return bot('This browser cannot share a location. Type your area.')
     add({ me: true, body: 'Use my location' })
     setBusy(true)
-    navigator.geolocation.getCurrentPosition((p) => void search({ at: [p.coords.latitude, p.coords.longitude] }), () => (setBusy(false), bot('I could not get your location. Type your area instead.')), { timeout: 10_000 })
+    navigator.geolocation.getCurrentPosition((p) => void search({ at: [p.coords.latitude, p.coords.longitude] }), (e) => (setBusy(false), bot(e.code === 1 ? 'Your browser is blocking my location request. Allow it from the icon beside the web address, or type your area.' : 'Your device could not find where it is. Type your area and city instead.')), { timeout: 20_000, maximumAge: 600_000 })
   }
-  function pick(i: number) {
+  function pick(i: number, typed = false) {
     const s = shops.current[i]!
-    add({ me: true, body: s.name })
+    if (!typed) add({ me: true, body: s.name })
     d.current = { ...d.current, to: s.name, phone: s.phone, ticket: s.ticket }
     if (!dialable(s.phone)) return to('pick', `${s.name} has no number I can ring. Pick another one.`)
     ready()
@@ -85,6 +91,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     const opening = spokenBy(voice, j.kind === 'shop' ? openingLine(j, lang, name, j.to)
       : lang === 'en' ? `Hi, I'm an AI assistant calling for ${name}. Can I give you a message from them?` : `Namaste, main ek AI assistant hoon, ${name} ki taraf se call kar raha hoon. Kya main unka ek message de sakta hoon?`)
     const can = owner || (j.kind === 'shop' ? h?.public?.shops : h?.public?.people)
+    go.current = can ? () => (!owner && j.kind === 'person' ? to('mine', 'First, your own mobile number. I text you a code, so no one can call people anonymously.') : void ring()) : undefined
     to('confirm', <>
       <p>{`I will ring ${j.to} on ${j.phone} and say:`}</p>
       <blockquote>{opening}</blockquote>
@@ -92,7 +99,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
       {can && voice.id !== speaker && <p>{`${voiceOf(speaker).name} is for practice calls only right now. This call uses ${voice.name}’s voice.`}</p>}
       {!can && <p>Real calling is closed right now, so I will not ring.</p>}
       <div className="tc-row-of">
-        {can && <button type="button" className="tc-pill is-main" onClick={() => (owner ? void ring() : j.kind === 'person' ? to('mine', 'First, your own mobile number. I text you a code, so no one can call people anonymously.') : void ring())}>Yes, call now</button>}
+        {can && <button type="button" className="tc-pill is-main" onClick={() => go.current?.()}>Yes, call now</button>}
         {j.kind === 'shop' ? <button type="button" className="tc-pill" onClick={() => onPractise(j.what, j.questions)}>Practise it first</button>
           : !can && <><a className="tc-pill" href={`tel:${dialable(j.phone)}`}>Call them yourself</a><a className="tc-pill" href={`https://wa.me/${dialable(j.phone)!.slice(1)}?text=${encodeURIComponent(j.text)}`} target="_blank" rel="noreferrer">Send on WhatsApp</a></>}
         <button type="button" className="tc-pill" onClick={reset}>Cancel</button>
@@ -134,7 +141,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     d.current = { ...BLANK, what: p.job.what, search: p.search ?? '', questions, to: p.job.business?.name ?? '', phone: p.job.business?.phone ?? '' }
     if (p.job.business && dialable(p.job.business.phone)) return ready()
     if (p.job.place) return search({ near: p.job.place })
-    to('where', <><p>{`Looking for ${p.job.what}. Where are you?`}</p><button type="button" className="tc-pill is-main tc-locate" onClick={locate}><LocateFixed size={18} />Use my location</button></>)
+    to('where', <><p>{`Looking for ${p.job.what}. Where are you?`}</p><button type="button" className="tc-pill is-main tc-locate" onClick={locate}><LocateFixed size={18} />Use my location</button>{current().settings.place && <button type="button" className="tc-pill" onClick={() => send(current().settings.place)}>{current().settings.place}</button>}</>)
   }
   const send = (raw: string) => {
     const said = raw.trim()
@@ -142,9 +149,15 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     add({ me: true, body: step === 'otp' ? '••••' : said })
     const j = d.current
     if (step === 'where') return void search({ near: said })
-    if (step === 'pick') {
-      const i = /^\d$/.test(said) ? Number(said) - 1 : shops.current.findIndex((s) => s.name.toLowerCase().includes(said.toLowerCase()))
-      if (shops.current[i]) return pick(i)
+    if (step === 'pick' || (shops.current.length && step !== 'confirm' && step === 'start' && whichShop(said, shops.current.map((s) => s.name)).length)) {
+      const at = whichShop(said, shops.current.map((s) => s.name))
+      if (at.length === 1) return pick(at[0]!, true)
+      if (at.length) return bot(`Which one: ${at.map((i) => `${i + 1}, ${shops.current[i]!.name}`).join(' or ')}?`)
+      if (/^\d+$/.test(said)) return bot(`Pick a number from 1 to ${shops.current.length}.`)
+    }
+    if (step === 'confirm') {
+      if (/^(no|nahi|nahin|cancel|stop|mat karo|rehne do)\b/i.test(said)) return reset()
+      if (/^(yes|yeah|haan|han|ha|ji|ok|okay|sure|call|go ahead|kar ?do)( (ji|now|please|call|karo|kar|do|it|them))*[.!]*$/i.test(said)) return go.current ? go.current() : bot('Real calling is closed right now. You can practise this call instead.')
     }
     if (step === 'who') return (d.current = { ...j, to: said.slice(0, 40) }, ready())
     if (step === 'number') return dialable(said) ? (d.current = { ...j, phone: dialable(said)! }, ready()) : bot('I need a full 10 digit Indian mobile number.')

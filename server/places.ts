@@ -37,8 +37,8 @@ async function google(what: string, near: string | [number, number], km: number)
   const middle = here ? Promise.resolve(here) : search({ q: String(near), limit: '1' }).then(([p]): [number, number] | undefined => (p ? [Number(p.lat), Number(p.lon)] : undefined), () => undefined)
   const res = await fetch('https://places.googleapis.com/v1/places:searchText', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': process.env.GOOGLE_MAPS_API_KEY!, 'X-Goog-FieldMask': ['id', 'displayName', 'internationalPhoneNumber', 'rating', 'userRatingCount', 'formattedAddress', 'location', 'googleMapsUri'].map((f) => `places.${f}`).join(',') },
-    body: JSON.stringify({ textQuery: here ? what : `${what} in ${near}`, pageSize: 12, ...(here && { locationBias: { circle: { center: { latitude: here[0], longitude: here[1] }, radius: km * 1000 } } }) }),
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': process.env.GOOGLE_MAPS_API_KEY!, 'X-Goog-FieldMask': ['id', 'displayName', 'internationalPhoneNumber', 'nationalPhoneNumber', 'rating', 'userRatingCount', 'formattedAddress', 'location', 'googleMapsUri'].map((f) => `places.${f}`).join(',') },
+    body: JSON.stringify({ textQuery: here ? what : `${what} in ${near}`, pageSize: 20, ...(here && { locationBias: { circle: { center: { latitude: here[0], longitude: here[1] }, radius: km * 1000 } } }) }),
     signal: AbortSignal.timeout(12_000),
   }).catch(() => undefined)
   if (!res?.ok) {
@@ -50,7 +50,7 @@ async function google(what: string, near: string | [number, number], km: number)
   return {
     source: 'google', around: here ? 'your location' : String(near),
     places: places.map((g) => ({
-      id: g.id, name: g.displayName?.text ?? '', phone: g.internationalPhoneNumber ?? '', address: g.formattedAddress ?? '', map: g.googleMapsUri ?? '', rating: g.rating, ratings: g.userRatingCount,
+      id: g.id, name: g.displayName?.text ?? '', phone: g.internationalPhoneNumber ?? g.nationalPhoneNumber ?? '', address: g.formattedAddress ?? '', map: g.googleMapsUri ?? '', rating: g.rating, ratings: g.userRatingCount,
       ...(from && g.location && { km: Math.round(distance(from, [g.location.latitude, g.location.longitude]) * 10) / 10 }),
     })).filter((g) => g.name),
   }

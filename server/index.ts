@@ -139,6 +139,8 @@ app.post('/api/places', async (req, res) => {
   if (!what) throw new UserError('What kind of place are you looking for?')
   if (!here && !String(near ?? '').trim()) throw new UserError('Name an area or city, or use your location.')
   const found = await findPlaces(what, here ?? String(near).trim().slice(0, 80), Math.min(25, Math.max(1, Number(req.body.km) || 5)))
+  // Shops you can ring come first; from where you stand, the nearest of them.
+  found.places.sort((a, b) => Number(!dialable(a.phone)) - Number(!dialable(b.phone)) || (here ? (a.km ?? 99) - (b.km ?? 99) : 0))
   // The ticket proves to open.ts that this number came from a search, not from a visitor's keyboard.
   res.json(callsReady() ? { ...found, places: found.places.map((p) => { const n = dialable(p.phone); return n ? { ...p, ticket: ticket(n) } : p }) } : found)
 })
