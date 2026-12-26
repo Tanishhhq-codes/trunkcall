@@ -10,6 +10,7 @@ import { post } from './voice.ts'
 import type { Lang, Settings as S } from '../shared/core.ts'
 import { CURRENCIES, currencyName } from '../shared/money.ts'
 import { callVoice, voiceOf } from '../shared/voices.ts'
+import { LanguagePicker } from './LanguagePicker.tsx'
 import { VoicePicker } from './VoicePicker.tsx'
 import { useHealth } from './health.ts'
 import { setSettings, useData } from './store.ts'
@@ -31,9 +32,10 @@ export function Settings() {
       <Group title="Calls">
         <VStack gap={4}>
           <TextInput label="Calling on behalf of" value={s.name} onChange={(v) => setSettings({ name: v.slice(0, 40) })} placeholder="Your name" />
-          <Selector label="Language to start in" value={s.lang} onChange={(v) => setSettings({ lang: v as Lang })} options={[{ value: 'hinglish', label: 'Hinglish' }, { value: 'en', label: 'English' }]} />
+          <Selector label="Real calls start in" value={s.lang} onChange={(v) => setSettings({ lang: v as Lang })} options={[{ value: 'hinglish', label: 'Hinglish' }, { value: 'en', label: 'English' }]} />
           <Selector label="Currency" value={s.currency} onChange={(v) => setSettings({ currency: v })} options={CURRENCIES.map((c) => ({ value: c, label: `${currencyName(c)} (${c})` }))} />
           <Selector label="Voice in practice calls" value={s.voice} onChange={(v) => setSettings({ voice: v as S['voice'] })} options={[{ value: 'sarvam', label: 'Natural (Sarvam Bulbul)' }, { value: 'device', label: 'This device (robotic, free)' }, { value: 'off', label: 'Text only' }]} />
+          <VStack gap={1}><Text type="label">Language of practice calls</Text><LanguagePicker /></VStack>
           <VStack gap={1}><Text type="label">Who it sounds like</Text><VoicePicker />{h?.calls && !h.voices?.shop.includes(s.speaker) && <Text type="supporting" color="secondary">{`${voiceOf(s.speaker).name} is in practice calls only. Real calls use ${callVoice(s.speaker, h.voices?.shop).name}.`}</Text>}</VStack>
           <Switch label="Keep transcripts" description="When off, only the answers and the words that prove them are kept." value={s.keepTranscripts} onChange={(v) => setSettings({ keepTranscripts: v })} />
           <Switch label="Remind me of follow-ups" description="Works while trunkcall is open in a tab." value={s.notify} onChange={(v) => void notify(v)} />

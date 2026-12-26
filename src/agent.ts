@@ -7,6 +7,7 @@ import { post } from './voice.ts'
 export async function instruct(text: string): Promise<string> {
   const { job, tasks, search, message, currency } = await post<Plan & { currency?: string; search: string; message?: Pick<Message, 'to' | 'text' | 'kind' | 'answer'> | null }>('plan', { text, currency: current().settings.currency, today: today(), notes: current().memories.slice(0, 12).map((m) => m.text) })
   for (const t of tasks) addTask(t)
+  if (message && !message.text) throw new Error(`What should I tell ${message.to}? Say it in one line, such as “Tell ${message.to} I’ll be late”.`)
   if (message) {
     const m: Message = { ...message, id: id(), createdAt: new Date().toISOString(), status: 'new', lines: [] }
     addMessage(m)
@@ -14,7 +15,7 @@ export async function instruct(text: string): Promise<string> {
   }
   if (job) {
     const { business, ...rest } = job
-    const j = newJob({ ...rest, ...(currency && { currency }), search, place: job.place || (business ? '' : current().settings.place), questions: ask(job.questions), shops: business ? [newShop(business)] : [] })
+    const j = newJob({ ...rest, ...(currency && { currency }), search: business && !business.phone ? business.name : search, place: job.place || (business?.phone ? '' : current().settings.place), questions: ask(job.questions), shops: business?.phone ? [newShop(business)] : [] })
     addJob(j)
     return `requests/${j.id}`
   }

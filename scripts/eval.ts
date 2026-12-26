@@ -20,6 +20,19 @@ const REQUESTS: [string, (p: any) => unknown][] = [
   ['Bike servicing ka rate pata karo, Shastri Nagar Jaipur', (p) => /servic/i.test(p.job?.what) && /shastri/i.test(p.job.place)],
   ['Find a dentist in Jaipur who can see me tomorrow', (p) => /dentist/i.test(p.search) && /jaipur/i.test(p.job?.place)],
   ['Sharma Sweets 9876543210 se poocho 2 kilo kaju katli kitne ki hai', (p) => /9876543210/.test(p.job?.business?.phone)],
+  ['call mummy', (p) => p.message?.to && p.message.text === '' && !p.job],
+  ['Call my landlord and ask when the plumber is coming', (p) => p.message?.kind === 'ask' && p.message.answer === 'text' && /when/i.test(p.message.text)],
+  ['mere doctor ko phone karke appointment le lo kal shaam ka', (p) => /appointment/i.test(p.message?.text ?? JSON.stringify(p.job?.questions)) && /kal|tomorrow/i.test(p.message?.text ?? JSON.stringify(p.job))],
+  ['Find a good biryani place near me and ask if they deliver', (p) => p.job?.questions.some((q: any) => /deliver/i.test(q.en))],
+  ['book a table for 4 at Barbeque Nation Meerut tonight', (p) => /barbeque nation/i.test(p.job?.business?.name) && /meerut/i.test(p.job.place)],
+  // Written after the five above were fixed, to see whether the fixes carry over.
+  ['bhai ko call lagao', (p) => p.message?.to && p.message.text === ''],
+  ['Didi se poocho train kitne baje pahunchegi', (p) => p.message?.kind === 'ask' && p.message.answer === 'text' && /train/i.test(p.message.text)],
+  ['Tell my boss I am sick and not coming today', (p) => p.message?.kind === 'tell' && /sick/i.test(p.message.text)],
+  ['Ask Priya if she wants to come for a movie on Saturday', (p) => p.message?.kind === 'ask' && p.message.answer === 'yesno' && /movie/i.test(p.message.text)],
+  ['AC repair wala chahiye Meerut mein, poochna aaj aa sakte hain kya', (p) => /meerut/i.test(p.job?.place) && p.job.questions.some((q: any) => /today|aaj/i.test(q.en + q.hi))],
+  ['Call Apollo Pharmacy Lajpat Nagar and check if they have insulin', (p) => /apollo/i.test(p.job?.business?.name) && p.job.questions.some((q: any) => q.kind === 'yesno' && /insulin/i.test(q.en + q.hi))],
+  ['Find a gym in Noida and ask about the monthly fee and if there is a trial', (p) => /noida/i.test(p.job?.place) && p.job.questions.some((q: any) => /trial/i.test(q.en)) && p.job.questions.some((q: any) => q.kind === 'money')],
   ['Remind me to pay rent on Friday', (p) => !p.job && p.tasks[0]?.due === '2026-12-25'],
 ]
 

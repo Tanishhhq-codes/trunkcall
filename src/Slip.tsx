@@ -55,7 +55,7 @@ export function Slip({ shop, questions, header, best, quotes = true, currency, o
         if (f.by === 'you' || !f.quote) return <SlipRow key={q.id} label={q.label} value={value} words={f.by === 'you' ? 'Entered by you' : undefined} />
         return (
           <SlipRow key={q.id} label={q.label} value={value} sure={f.by === 'shop'} expanded={open === q.id}
-            words={open === q.id && line ? <Marked text={line.text} quote={f.quote} /> : quotes ? `“${f.quote}”` : audio ? 'Tap to hear it' : 'Tap for the words'}
+            words={open === q.id && line ? <>{line.own && <>“{line.own}” </>}<Marked text={line.text} quote={f.quote} />{f.p !== undefined && ` Prism: ${Math.round(f.p * 100)}% sure it was a firm answer.`}</> : quotes ? `“${f.quote}”` : audio ? 'Tap to hear it' : 'Tap for the words'}
             onTap={() => {
               setOpen(open === q.id ? '' : q.id)
               if (open !== q.id && audio && line) (onHear?.(), void say(line.text, 'device', 'hinglish', 'shop', audio))

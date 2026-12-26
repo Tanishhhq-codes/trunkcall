@@ -41,7 +41,7 @@ async function cached<T>(kind: string, input: string | Buffer, cost: number, run
   return out
 }
 
-const PARTS: Record<string, string> = { '/speech-to-text': 'speech-to-text', '/v2/chat/completions': 'model', '/text-to-speech': 'text-to-speech' }
+const PARTS: Record<string, string> = { '/v2/systemone': 'prism', '/translate': 'translate', '/speech-to-text': 'speech-to-text', '/v2/chat/completions': 'model', '/text-to-speech': 'text-to-speech' }
 /** How long each part of a turn took, and nothing about what was said. npm run latency adds these up. */
 async function timed(path: string, ms: number) {
   const line = JSON.stringify({ at: new Date().toISOString(), part: PARTS[path] ?? path, ms: Math.round(ms) })
@@ -101,6 +101,20 @@ export function askJson<T>(system: string, user: string, shape: string, examples
   })
 }
 
+/** Sarvam Prism: how likely each statement is, 0 to 1. A second opinion only, so when it cannot answer the caller goes on without it. */
+export async function decide(state: string, asks: Record<string, string>): Promise<Record<string, number> | undefined> {
+  const questions = Object.fromEntries(Object.entries(asks).map(([id, instructions]) => [id, { type: 'noul', instructions }]))
+  const body = { model: 'sarvam-prism', state, questions }
+  const answers = await cached('prism', JSON.stringify(body), 0.01, async () => (await call('/v2/systemone', json(body), 1)).answers as Record<string, { noul?: number }>).catch(() => undefined)
+  return answers && Object.fromEntries(Object.entries(answers).flatMap(([id, a]) => (typeof a?.noul === 'number' ? [[id, a.noul] as const] : [])))
+}
+
+/** Mayura: one spoken line from one language to another, the way people talk. */
+export function translate(text: string, from: string, to: string, her: boolean): Promise<string> {
+  const body = { input: text, source_language_code: from, target_language_code: to, model: 'mayura:v1', mode: 'modern-colloquial', speaker_gender: her ? 'Female' : 'Male', numerals_format: 'international' }
+  return cached('translate', JSON.stringify(body), (text.length / 1000) * 2, async () => String((await call('/translate', json(body))).translated_text ?? '').trim())
+}
+
 /** Saaras: speech to text, under 30 seconds. */
 export function transcribe(bytes: Buffer, type: string): Promise<string> {
   return cached('stt', bytes, 0.25, async () => {
@@ -141,10 +155,10 @@ prime('Theek hai, baad mein baat karte hain. Dhanyavaad.', 'ठीक है, �
 prime('Maaf kijiye, galat number lag gaya.', 'माफ़ कीजिए, ग़लत number लग गया।')
 
 /** Bulbul v4: text to speech, base64 MP3. The voices are conversational ones, not announcers. */
-const voiceFor = (l: 'hi-IN' | 'en-IN', v: Voice) => (v.id !== KABIR ? (l === 'hi-IN' ? v.hi : v.en) : l === 'hi-IN' ? process.env.TRUNKCALL_VOICE_HI?.trim() || process.env.ROVA_VOICE_HI?.trim() || 'kabir_hi_conversational' : process.env.TRUNKCALL_VOICE_EN?.trim() || process.env.ROVA_VOICE_EN?.trim() || 'dev_en_conversational')
+const voiceFor = (l: string, v: Voice) => (l !== 'hi-IN' && l !== 'en-IN' ? v.hi : v.id !== KABIR ? (l === 'hi-IN' ? v.hi : v.en) : l === 'hi-IN' ? process.env.TRUNKCALL_VOICE_HI?.trim() || process.env.ROVA_VOICE_HI?.trim() || 'kabir_hi_conversational' : process.env.TRUNKCALL_VOICE_EN?.trim() || process.env.ROVA_VOICE_EN?.trim() || 'dev_en_conversational')
 /** Lines trunkcall has already said since it started, so a greeting is paid for once. Kept in memory only. */
 const heard = new Map<string, Promise<string>>()
-export function speak(text: string, language: 'hi-IN' | 'en-IN', voice = voiceOf(KABIR)): Promise<string> {
+export function speak(text: string, language: string, voice = voiceOf(KABIR)): Promise<string> {
   const key = `${voice.id} ${language} ${text}`
   const again = heard.get(key)
   if (again) return again
@@ -154,7 +168,7 @@ export function speak(text: string, language: 'hi-IN' | 'en-IN', voice = voiceOf
   audio.catch(() => heard.delete(key))
   return audio
 }
-async function record(text: string, language: 'hi-IN' | 'en-IN', voice: Voice): Promise<string> {
+async function record(text: string, language: string, voice: Voice): Promise<string> {
   const clipped = text.slice(0, 400)
   const line = language === 'hi-IN' ? spokenBy(voice, await spoken(his(clipped))) : clipped
   return cached('tts', voiceFor(language, voice) + line, (line.length / 1000) * 3, async () =>

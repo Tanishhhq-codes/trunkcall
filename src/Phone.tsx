@@ -8,14 +8,16 @@ import { Paper } from './Paper.tsx'
 import { Ascii } from './scenes/Ascii.tsx'
 import { SlipRow } from './Slip.tsx'
 import { ring } from './sounds.ts'
-import { addJob, current, newJob, newShop, removeJob, setSettings, useData } from './store.ts'
+import { addJob, current, newJob, newShop, removeJob, useData } from './store.ts'
 import { go } from './ui.tsx'
 import { useConversation } from './useConversation.ts'
 import { voiceOf } from '../shared/voices.ts'
+import { tongueOf } from '../shared/tongues.ts'
+import { LanguagePicker, languageName } from './LanguagePicker.tsx'
 import { VoicePicker } from './VoicePicker.tsx'
 import { hush, useRecorder } from './voice.ts'
 
-type Screen = 'home' | 'practice' | 'voices' | 'ask' | 'plan' | 'ringing' | 'call'
+type Screen = 'home' | 'languages' | 'practice' | 'voices' | 'ask' | 'plan' | 'ringing' | 'call'
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 const TRIP = { hinglish: ['Robot ho kya?', 'Ek minute, dekhta hoon', 'Kitne piece chahiye?'], en: ['Are you a robot?', 'One minute, let me check', 'How many do you need?'] }
 
@@ -26,7 +28,7 @@ function useTime() {
 
 /** The call itself. */
 function Call({ job, onAgain }: { job: Job; onAgain: () => void }) {
-  const { lang } = useData().settings
+  const { settings } = useData(), { lang } = settings
   const [chat, setChat] = useState(false)
   const [muted, setMuted] = useState(false)
   const listen = useRef(() => {})
@@ -48,7 +50,7 @@ function Call({ job, onAgain }: { job: Job; onAgain: () => void }) {
       <h2>{got.length ? 'Here’s what it understood' : 'Nothing written down'}</h2>
       {got.length ? (
         <Paper className="tc-phone-slip">
-          {job.questions.map((q) => { const f = c.so?.answer[q.id]; return <SlipRow key={q.id} label={q.label} value={f && show(f, q.kind, job.currency)} words={f && `“${f.quote}”`} sure={f && f.by === 'shop'} fresh /> })}
+          {job.questions.map((q) => { const f = c.so?.answer[q.id]; return <SlipRow key={q.id} label={q.label} value={f && show(f, q.kind, job.currency)} words={f && `“${c.lines.findLast((l) => l.who === 'shop' && l.own && l.text.toLowerCase().includes(f.quote.toLowerCase()))?.own ?? f.quote}”`} sure={f && f.by === 'shop'} fresh /> })}
         </Paper>
       ) : <p>You hung up before it had an answer, so it filled in nothing.</p>}
       {got.length > 0 && <p>PAKKA means your own words prove it. Anything else is MAYBE.</p>}
@@ -63,16 +65,16 @@ function Call({ job, onAgain }: { job: Job; onAgain: () => void }) {
       <div className="tc-call-head"><strong>trunkcall AI</strong><span className="tc-timer" aria-label="Call time">{clock(ended.current || c.seconds())}</span></div>
       {chat ? (
         <div className="tc-chat" role="log" aria-label="The call so far">
-          {c.lines.map((l, i) => <p key={i} className={l.who === 'shop' ? 'is-you' : ''}>{l.text}</p>)}
+          {c.lines.map((l, i) => <p key={i} className={l.who === 'shop' ? 'is-you' : ''}>{l.own ?? l.text}{l.own && l.own !== '…' && <small>{l.text}</small>}</p>)}
           {c.busy && <p aria-label="trunkcall is thinking">…</p>}
-          {c.lines.length === 1 && <div className="tc-ideas">{TRIP[lang].map((t) => <button key={t} type="button" onClick={() => void send(t)}>{t}</button>)}</div>}
+          {c.lines.length === 1 && !settings.tongue && <div className="tc-ideas">{TRIP[lang].map((t) => <button key={t} type="button" onClick={() => void send(t)}>{t}</button>)}</div>}
           <div ref={foot} />
         </div>
       ) : (
         <>
           <Ascii shape="ball" live={on} className="tc-ball" />
           <p className="tc-state" role="status">{state}</p>
-          <p className={`tc-now ${said.who === 'shop' ? 'is-you' : ''}`}>{said.text}</p>
+          <p className={`tc-now ${said.who === 'shop' ? 'is-you' : ''}`}>{said.own ?? said.text}</p>
         </>
       )}
       {c.error && <p className="tc-oops" role="alert">{c.error}</p>}
@@ -137,8 +139,15 @@ export function Phone() {
         <div className="tc-keys">
           <button type="button" className="tc-key" aria-pressed={typing} aria-label={typing ? 'Hide the keyboard' : 'Type instead'} onClick={() => (rec.cancel(), setTyping(!typing))}><Keyboard /></button>
           <button type="button" className={`tc-key is-mic ${on ? 'is-on' : ''}`} disabled={rec.state === 'writing'} aria-label={on ? 'Done talking' : 'Say what to ask'} onClick={() => (setError(''), void rec.toggle())}>{on ? <Square /> : <Mic />}</button>
-          <button type="button" className="tc-key is-lang" aria-label={`Speaks ${settings.lang === 'en' ? 'English' : 'Hinglish'}. Change language`} onClick={() => setSettings({ lang: settings.lang === 'en' ? 'hinglish' : 'en' })}>{settings.lang === 'en' ? 'EN' : 'हि'}</button>
+          <button type="button" className="tc-key is-lang" aria-label={`Speaks ${languageName(settings)}. Change language`} onClick={() => (rec.cancel(), setScreen('languages'))}>{tongueOf(settings.tongue)?.key ?? (settings.lang === 'en' ? 'EN' : 'हि')}</button>
         </div>
+      </div>
+    ),
+    languages: (
+      <div className="tc-app is-voices">
+        <h2>Which language?</h2>
+        <LanguagePicker />
+        <div className="tc-app-end"><button type="button" className="tc-pill is-main" onClick={() => setScreen('home')}>Use {languageName(settings)}</button></div>
       </div>
     ),
     practice: (

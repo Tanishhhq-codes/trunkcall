@@ -60,7 +60,7 @@ async function pick(lang: CallLang, role: Role) {
 }
 
 /** Says one line and resolves when it is finished, whatever the browser does. */
-export async function say(text: string, voice: Voice, lang: CallLang, role: Role = 'rova', recording?: string): Promise<void> {
+export async function say(text: string, voice: Voice, lang: CallLang, role: Role = 'rova', recording?: string, tongue?: string): Promise<void> {
   hush()
   spoken(text, 0)
   const words = [...text.matchAll(/\S+/g)].map((m) => m.index + m[0].length)
@@ -82,7 +82,7 @@ export async function say(text: string, voice: Voice, lang: CallLang, role: Role
       let cut = false
       stop = () => (cut = true)
       // If Bulbul is unreachable or over budget, the device voice takes over instead of silence.
-      const src = recording ?? (await post<{ audio: string }>('speak', { text, lang, voice: current().settings.speaker }).then((r) => `data:audio/mpeg;base64,${r.audio}`, () => ''))
+      const src = recording ?? (await post<{ audio: string }>('speak', { text, lang: tongue ?? lang, voice: current().settings.speaker }).then((r) => `data:audio/mpeg;base64,${r.audio}`, () => ''))
       if (cut) return
       if (src) {
         const p = (player = new Audio(src))
@@ -96,7 +96,8 @@ export async function say(text: string, voice: Voice, lang: CallLang, role: Role
     const chosen = await pick(lang, role)
     const u = new SpeechSynthesisUtterance(text)
     if (chosen) u.voice = chosen
-    u.lang = chosen?.lang ?? 'en-IN'
+    u.lang = tongue ?? chosen?.lang ?? 'en-IN'
+    if (tongue) u.voice = window.speechSynthesis.getVoices().find((v) => v.lang.replace('_', '-') === tongue) ?? null
     u.pitch = role === 'rova' ? 0.95 : 1.05
     await new Promise<void>((done) => {
       const t = setTimeout(done, text.length * 130 + 4000)

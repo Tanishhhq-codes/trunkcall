@@ -7,9 +7,9 @@ export type Kind = 'money' | 'time' | 'yesno' | 'text'
 export type Lang = 'hinglish' | 'en'
 /** One thing to find out. `hi` and `en` are how trunkcall says it out loud. */
 export interface Question { id: string; label: string; kind: Kind; hi: string; en: string }
-export interface Line { who: 'rova' | 'shop'; text: string }
+export interface Line { who: 'rova' | 'shop'; text: string; /** What was really said, when the call was in another language and `text` is its English translation. */ own?: string }
 /** "unsure" means the model heard it, but the shop's words do not prove it. */
-export interface Fact { value: string | number; quote: string; by: 'shop' | 'you' | 'unsure' }
+export interface Fact { value: string | number; quote: string; by: 'shop' | 'you' | 'unsure'; /** How likely Sarvam Prism finds it that they stated this firmly, 0 to 1. */ p?: number }
 export type Status = 'new' | 'queued' | 'calling' | 'answered' | 'no_answer' | 'call_later' | 'wrong_number' | 'refused' | 'failed'
 export interface Shop {
   id: string; name: string; phone: string; picked: boolean; status: Status; lines: Line[]; answer: Record<string, Fact>
@@ -21,7 +21,7 @@ export interface Task { id: string; title: string; who: string; due: string | nu
   /** A call the shop asked for later. `at` is India time, such as 2026-12-24T17:00:00+05:30, when they named one. */
   again?: boolean; at?: string }
 export interface Memory { id: string; text: string; at: string }
-export interface Settings { mode: 'dark' | 'light'; name: string; lang: Lang; voice: 'device' | 'sarvam' | 'off'; /** Who trunkcall sounds like: an id in voices.ts. */ speaker: string; place: string; currency: string; keepTranscripts: boolean; notify: boolean; code: string }
+export interface Settings { mode: 'dark' | 'light'; name: string; lang: Lang; /** A code from tongues.ts, or empty for Hindi and English. Practice calls only. */ tongue: string; voice: 'device' | 'sarvam' | 'off'; /** Who trunkcall sounds like: an id in voices.ts. */ speaker: string; place: string; currency: string; keepTranscripts: boolean; notify: boolean; code: string }
 export interface Data { jobs: Job[]; tasks: Task[]; memories: Memory[]; log: { at: string; text: string }[]; contacts: Contact[]; messages: Message[]; settings: Settings }
 export interface Plan {
   job: { what: string; place: string; budget: number | null; count: number; questions: Omit<Question, 'id'>[]; business: { name: string; phone: string } | null } | null
@@ -51,6 +51,19 @@ const words = (s: string) => new Set(s.toLowerCase().split(/[^\p{L}\p{N}]+/u).fi
 const overlap = (a: string, b: string) => {
   const [x, y] = [words(a), words(b)]
   return x.size ? [...x].filter((w) => y.has(w)).length / x.size : 0
+}
+
+// "When is the plumber coming?" cannot be answered yes or no, whatever the model says.
+const OPEN_ASK = / (when|what|where|who|whom|which|why|how|kab|kahan|kaha|kaun|kon|kyun|kyu|kaise|kitn\p{L}*|kis|kiska|kya (time|rate|price|plan)|कब|कहाँ|कहां|कौन|क्यों|कैसे|कितन[\p{L}\p{M}]*|किस) /u
+const ORDER_TO_CALL = /^(please |pls )?(call|phone|ring|dial)( up)?( to)? .{1,40}$|^.{1,40} (ko )?(call|phone|fon|कॉल) (kar|karo|kar do|kardo|lagao|laga do|karna)$/i
+/** A message to pass on. The text is empty when the user has not said what to say, so that they are asked instead of the command being read out. */
+export function cleanMessage(raw: any, said: string): { to: string; text: string; kind: 'tell' | 'ask'; answer: 'yesno' | 'text' } | null {
+  const to = clip(raw?.to, 40)
+  if (!to) return null
+  let text = clip(raw?.text, 240)
+  if (norm(text) === norm(said) || norm(text) === norm(to) || ORDER_TO_CALL.test(norm(text))) text = ''
+  const kind = raw?.kind === 'ask' ? 'ask' as const : 'tell' as const
+  return { to, text, kind, answer: kind === 'ask' && raw?.answer === 'yesno' && !OPEN_ASK.test(` ${norm(text)} `) ? 'yesno' : 'text' }
 }
 
 export function cleanPlan(raw: any): Plan {

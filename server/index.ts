@@ -1,7 +1,8 @@
 import compression from 'compression'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { existsSync, readFileSync } from 'node:fs'
-import { cleanPlan, dialable, onlyHeardBack, type Line } from '../shared/core.ts'
+import { cleanMessage, cleanPlan, dialable, onlyHeardBack, type Line } from '../shared/core.ts'
+import { tongueOf } from '../shared/tongues.ts'
 import { voiceOf } from '../shared/voices.ts'
 import { isCurrency } from '../shared/money.ts'
 import { personResult } from '../shared/person.ts'
@@ -11,7 +12,7 @@ import { join, leave, look, open, ring, sendCode, tryMode } from './party.ts'
 import { publicState, ringNow, sendCallerCode, setOpen, ticket, watch } from './open.ts'
 import { findPlaces } from './places.ts'
 import { asked, currencyOf, plan, readTalk } from './read.ts'
-import { cap, prime, speak, spent, transcribe, UserError, visitor } from './sarvam.ts'
+import { cap, prime, speak, spent, transcribe, translate, UserError, visitor } from './sarvam.ts'
 import { addWithin, hidden, lasting } from './store.ts'
 
 // trunkcall can share the key of the project it sits inside.
@@ -50,8 +51,7 @@ app.post('/api/plan', async (req, res) => {
   const notes = (Array.isArray(req.body.notes) ? req.body.notes : []).slice(0, 12).map((n: unknown) => String(n).slice(0, 200))
   const raw = await plan(said, req.body.today, notes)
   if (raw && raw.needsCall === false) raw.job = null
-  const m = raw?.message, to = String(m?.to ?? '').trim().slice(0, 40), text = String(m?.text ?? '').trim().slice(0, 240)
-  const message = to && text ? { to, text, kind: m.kind === 'ask' ? 'ask' : 'tell', answer: m.answer === 'yesno' ? 'yesno' : 'text' } : null
+  const message = cleanMessage(raw?.message, said)
   // A personal message is never also a call to a shop.
   if (message) raw.job = null
   const named = String(raw?.job?.currency ?? '').toUpperCase()
@@ -151,10 +151,17 @@ app.post('/api/transcribe', async (req, res) => {
   res.json({ text: await transcribe(Buffer.from(f.data, 'base64'), f.type) })
 })
 
+/** One line of a call in another Indian language, to English or from it. */
+app.post('/api/translate', async (req, res) => {
+  const text = String(req.body.text ?? '').trim().slice(0, 500), from = tongueOf(req.body.from), to = tongueOf(req.body.to)
+  if (!text || !from === !to) throw new UserError('Nothing to translate.')
+  res.json({ text: await translate(text, from?.code ?? 'en-IN', to?.code ?? 'en-IN', voiceOf(req.body.voice).her) })
+})
+
 app.post('/api/speak', async (req, res) => {
   const said = String(req.body.text ?? '').trim()
   if (!said) throw new UserError('Nothing to say.')
-  res.json({ audio: await speak(said, req.body.lang === 'en' ? 'en-IN' : 'hi-IN', voiceOf(req.body.voice)) })
+  res.json({ audio: await speak(said, tongueOf(req.body.lang)?.code ?? (req.body.lang === 'en' ? 'en-IN' : 'hi-IN'), voiceOf(req.body.voice)) })
 })
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }))

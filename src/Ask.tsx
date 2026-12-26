@@ -96,6 +96,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
       <p>{`I will ring ${j.to} on ${j.phone} and say:`}</p>
       <blockquote>{opening}</blockquote>
       <p>{j.kind === 'shop' ? `Then I ask about: ${j.questions.map((q) => q.label.toLowerCase()).join(', ')}.` : `Your message: “${j.text}”`}</p>
+      {can && current().settings.tongue && <p>{`Real calls are in Hindi or English for now. This one starts in ${lang === 'en' ? 'English' : 'Hindi'}.`}</p>}
       {can && voice.id !== speaker && <p>{`${voiceOf(speaker).name} is for practice calls only right now. This call uses ${voice.name}’s voice.`}</p>}
       {!can && <p>Real calling is closed right now, so I will not ring.</p>}
       <div className="tc-row-of">
@@ -138,10 +139,10 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     if (!p.job && known) return (d.current = { ...BLANK, kind: 'person', to: known[0] }, ready())
     if (!p.job) return to('start', 'Tell me what you need from a shop, or who to call and what to say.')
     const questions = ask(p.job.questions.length ? p.job.questions : BASICS)
-    d.current = { ...BLANK, what: p.job.what, search: p.search ?? '', questions, to: p.job.business?.name ?? '', phone: p.job.business?.phone ?? '' }
+    d.current = { ...BLANK, what: p.job.what, search: p.job.business && !p.job.business.phone ? p.job.business.name : p.search ?? '', questions, to: p.job.business?.name ?? '', phone: p.job.business?.phone ?? '' }
     if (p.job.business && dialable(p.job.business.phone)) return ready()
     if (p.job.place) return search({ near: p.job.place })
-    to('where', <><p>{`Looking for ${p.job.what}. Where are you?`}</p><button type="button" className="tc-pill is-main tc-locate" onClick={locate}><LocateFixed size={18} />Use my location</button>{current().settings.place && <button type="button" className="tc-pill" onClick={() => send(current().settings.place)}>{current().settings.place}</button>}</>)
+    to('where', <><p>{`Looking for ${p.job.business?.name ?? p.job.what}. Where are you?`}</p><button type="button" className="tc-pill is-main tc-locate" onClick={locate}><LocateFixed size={18} />Use my location</button>{current().settings.place && <button type="button" className="tc-pill" onClick={() => send(current().settings.place)}>{current().settings.place}</button>}</>)
   }
   const send = (raw: string) => {
     const said = raw.trim()
