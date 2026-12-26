@@ -206,7 +206,7 @@ function GoAhead({ job, practise }: { job: Job; practise: (s: Shop) => void }) {
         )}
         <VStack gap={1}>
           <Text type="label">It starts every call with</Text>
-          <Text as="p" type="large" weight="semibold" color="accent" textWrap="pretty" className="rounded-container border border-[var(--color-border)] p-4">{`“${openingLine(job, job.sample ? 'hinglish' : s.lang, job.sample ? '' : s.name)}”`}</Text>
+          <Text as="p" type="large" weight="semibold" color="accent" textWrap="pretty" className="rounded-container border border-[var(--color-border)] p-4">{`“${openingLine(job, job.sample ? 'hinglish' : s.lang, job.sample ? '' : s.name, job.sample ? '' : names[0])}”`}</Text>
         </VStack>
         {job.sample ? <HStack><Button size="lg" label="Approve and hear the calls" variant="primary" onClick={start} /></HStack>
           : live ? (

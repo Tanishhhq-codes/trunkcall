@@ -26,7 +26,7 @@ export function askAgain(jid: string, sid: string) {
   }))
 }
 export async function readCall(j: Job, s: Shop, lines: Line[], extra: Partial<Shop> = {}) {
-  finish(j, s, lines, await post<Found>('read', { what: j.what, questions: j.questions, lines, today: today() }), extra)
+  finish(j, s, lines, await post<Found>('read', { what: j.what, questions: j.questions, lines, today: today(), real: true }), extra)
 }
 
 async function play(j: Job, s: Shop) {
@@ -52,7 +52,7 @@ async function live(j: Job, s: Shop) {
     at = now()
     editShop(j.id, s.id, { status: 'calling', mode: 'live', at, callId: undefined, note: undefined, lines: [] })
     try {
-      callId = (await post<{ id: string }>('call', { phone: s.phone, what: j.what, questions: j.questions, lang, name, code })).id
+      callId = (await post<{ id: string }>('call', { phone: s.phone, shop: s.name, what: j.what, questions: j.questions, lang, name, code })).id
       editShop(j.id, s.id, { callId })
     } catch (e) {
       // Whatever stopped this call would stop the rest too.

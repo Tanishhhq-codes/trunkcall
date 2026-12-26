@@ -1,7 +1,7 @@
 import compression from 'compression'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { existsSync, readFileSync } from 'node:fs'
-import { cleanPlan, verify, type Kind, type Line, type Question } from '../shared/core.ts'
+import { cleanPlan, onlyHeardBack, verify, type Kind, type Line, type Question } from '../shared/core.ts'
 import { EXAMPLES } from '../shared/read-examples.ts'
 import { callCap, callsReady, callState, guard, NEED, placeCall, placedToday } from './calls.ts'
 import { findPlaces } from './places.ts'
@@ -84,7 +84,8 @@ app.post('/api/read', async (req, res) => {
     .flatMap((l: any) => ((l?.who === 'rova' || l?.who === 'shop') && typeof l.text === 'string' ? [{ who: l.who, text: l.text.slice(0, 500) }] : []))
   if (!questions.length || !lines.some((l) => l.who === 'shop')) throw new UserError('Add what the shop said.')
   const raw: any = await askJson(READ, `${dateLine(req.body.today)}\nAbout: ${String(req.body.what ?? '').slice(0, 120)}\nQuestions:\n${questions.map((q) => `${q.id} (${q.kind}) ${q.label}: ${q.en}`).join('\n')}\n\n${lines.map((l) => `${l.who === 'shop' ? 'SHOP' : 'CALLER'}: ${l.text}`).join('\n')}`, READ_SHAPE, EXAMPLES)
-  const found = verify(raw, questions, lines, String(req.body.what ?? '').trim().slice(0, 120))
+  const read = verify(raw, questions, lines, String(req.body.what ?? '').trim().slice(0, 120))
+  const found = req.body.real === true ? onlyHeardBack(read, questions, lines) : read
   // When our own words replaced the model's, its voice version must not be spoken in their place.
   if (found.lang !== 'en' && !found.asked) prime(found.say, raw?.sayVoice)
   res.json(found)
@@ -95,7 +96,7 @@ app.post('/api/call', async (req, res) => {
   const questions = asked(req.body.questions)
   const what = String(req.body.what ?? '').trim().slice(0, 120)
   if (!questions.length || !what) throw new UserError('There is nothing to ask yet.')
-  res.json({ id: await placeCall({ phone: String(req.body.phone ?? ''), what, questions, lang: req.body.lang === 'en' ? 'en' : 'hinglish', name: String(req.body.name ?? '').trim().slice(0, 40) }) })
+  res.json({ id: await placeCall({ phone: String(req.body.phone ?? ''), what, questions, lang: req.body.lang === 'en' ? 'en' : 'hinglish', name: String(req.body.name ?? '').trim().slice(0, 40), shop: String(req.body.shop ?? '').slice(0, 120) }) })
 })
 app.post('/api/call/status', async (req, res) => {
   guard(req.body.code)

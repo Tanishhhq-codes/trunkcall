@@ -37,7 +37,7 @@ async function api(base: string, path: string, init: RequestInit = {}) {
   return res.json() as Promise<any>
 }
 
-export async function placeCall(o: { phone: string; what: string; questions: Question[]; lang: Lang; name: string }): Promise<string> {
+export async function placeCall(o: { phone: string; what: string; questions: Question[]; lang: Lang; name: string; shop?: string }): Promise<string> {
   const to = dialable(o.phone)
   if (!to) throw new UserError('That is not a full Indian phone number.')
   const listed = process.env.CALL_ONLY?.trim() ?? ''
@@ -46,7 +46,7 @@ export async function placeCall(o: { phone: string; what: string; questions: Que
   if (listed && !only.length) throw new UserError('CALL_ONLY has no full Indian phone number in it. Correct it before calling.', 403)
   if (only.length && !only.includes(to)) throw new UserError('This server may only call its test numbers.', 403)
   if (!callingHours()) throw new UserError('trunkcall only calls between 9 am and 8 pm.')
-  const opening = openingLine(o, o.lang, o.name)
+  const opening = openingLine(o, o.lang, o.name, o.shop)
   const firstLine = o.lang === 'en' ? opening : await spoken(opening)
   const count = placedToday()
   if (count >= callCap()) throw new UserError(`Today's limit of ${callCap()} calls is used up.`, 429)

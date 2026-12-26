@@ -315,6 +315,28 @@ export function verify(raw: any, questions: Question[], lines: Line[], what = ''
   }
 }
 
+const AGREES = / (haan|haa|han|ha|ji|yes|yeah|right|correct|sahi|theek|bilkul|ok|okay|हाँ|हां|जी|सही|ठीक|बिल्कुल|बिलकुल|यस|ओके|hmm|hm|हम्म|हम्|हूँ|हूं) /
+/** The number and its question mark share a sentence, and that sentence asks for nothing new. */
+const checks = (text: string) => text.split(/(?<=[.?!।])\s+/).some((s) => numbersIn(s).length > 0 && /\?\s*$/.test(s) && !/ (kis|kitn\p{L}*|kab|kaun\p{L}*|what|when|which|how|किस|कितन[\p{L}\p{M}]*|कब|कौन[\p{L}\p{M}]*) /u.test(` ${norm(s)} `))
+/** Was this number said back to them as a question, and did they agree? A phone line can turn "paanch sau" into 1300, and the transcript cannot show it. */
+export function heardBack(quote: string, lines: Line[]): boolean {
+  const said = numbersIn(quote)
+  if (!said.length) return true
+  const at = lines.findIndex((l) => l.who === 'shop' && norm(l.text).includes(norm(quote)))
+  return lines.some((l, i) => {
+    const reply = lines[i + 1]
+    if (i <= at || l.who !== 'rova' || reply?.who !== 'shop' || !checks(l.text)) return false
+    const back = numbersIn(l.text)
+    const yes = ` ${norm(reply.text)} `
+    return said.every((n) => back.includes(n)) && back.every((n) => n === 1 || said.includes(n)) && AGREES.test(yes) && !NO.test(yes) && numbersIn(reply.text).every((n) => said.includes(n))
+  })
+}
+/** After a real call, a price or time nobody agreed to is only a Maybe. */
+export const onlyHeardBack = (f: Found, questions: Question[], lines: Line[]): Found => ({
+  ...f,
+  answer: Object.fromEntries(Object.entries(f.answer).map(([id, a]) => [id, a.by === 'shop' && ['money', 'time'].includes(questions.find((q) => q.id === id)?.kind ?? '') && !heardBack(a.quote, lines) ? { ...a, by: 'unsure' as const } : a])),
+})
+
 const priceQ = (j: Job) => j.questions.find((q) => q.kind === 'money')
 const timeQ = (j: Job) => j.questions.find((q) => q.kind === 'time')
 /** A flat "no" to being available ends the questions. */
@@ -322,8 +344,14 @@ export const unavailable = (j: Pick<Job, 'questions'>, s: Pick<Shop, 'answer'>) 
 export const missing = (j: Pick<Job, 'questions'>, s: Pick<Shop, 'answer'>) => (unavailable(j, s) ? [] : j.questions.filter((q) => !s.answer[q.id] || s.answer[q.id]!.by === 'unsure'))
 
 const list = (items: string[], and: string) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} ${and} ${items.at(-1)}` : (items[0] ?? ''))
-/** The first line always says that this is an AI, and for whom it is calling. */
-export function openingLine(j: Pick<Job, 'what' | 'questions'>, lang: Lang, name: string) {
+/** A map listing's name as a person would say it: "Gupta Digital | Best Laptop Shop" is "Gupta Digital". */
+export const spokenName = (shop: string) => shop.split(/\s*(?:[|,(\[:]|\s[-–—]\s)/)[0]!.replace(/[.?!।]+/g, '').trim().slice(0, 50)
+/** The first line always says that this is an AI, and for whom it is calling. With a shop it only checks who has answered; the questions wait for a yes. */
+export function openingLine(j: Pick<Job, 'what' | 'questions'>, lang: Lang, name: string, shop = '') {
+  const who = spokenName(shop)
+  if (who) return lang === 'en'
+    ? `Hello, this is an AI assistant from the Trunk Call app, calling for ${name || 'a customer'}. Am I speaking with ${who}?`
+    : `Namaste, main Trunk Call app se ek AI assistant bol raha hoon, ${name || 'ek customer'} ki taraf se. Kya meri baat ${who} se ho rahi hai?`
   const first = j.questions[0]!
   return lang === 'en'
     ? `Hello, this is an AI assistant from the Trunk Call app, calling for ${name || 'a customer'}. I am asking about ${j.what}. Could you tell me ${first.en}?`

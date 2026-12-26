@@ -141,6 +141,7 @@ function ask(q: Question, lang: Lang, said: string[]) {
 const split = (s: string) => s.split(/(?<=[.?!।])\s+/)
 const plain: Say[] = [...INTENTS.flatMap((i) => i.hi), ...NOD, ...SHAME, ALL_DONE,
   ['Namaste, main Trunk Call app se ek AI assistant bol raha hoon, {for} ki taraf se.', 'नमस्ते, मैं Trunk Call app से एक AI assistant बोल रहा हूँ, {for} की तरफ़ से।'],
+  ['Kya meri baat {what} se ho rahi hai?', 'क्या मेरी बात {what} से हो रही है?'],
   ['{what} ke baare mein poochna tha.', '{what} के बारे में पूछना था।'],
   ['Ye main customer se pooch kar bataunga.', 'ये मैं customer से पूछ कर बताऊँगा।'],
   ['Ye bhi customer se hi poochna padega ji.', 'ये भी customer से ही पूछना पड़ेगा जी।'],
