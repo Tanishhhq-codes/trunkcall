@@ -101,7 +101,7 @@ To host it: `npx vercel deploy --prod`. Vercel runs several copies of the server
 
 ## Not proven yet
 - “Try it” lines are tested with the phone and text services faked. No real call has been placed through one yet.
-- No shop has been called. The only real calls so far went to the developer's own phone and to one friend who agreed.
+- No shop has been called. The only real calls so far went to the developer's own phone and two friends' phones.
 - Once a call starts, what the agent says follows its instructions. Our code cannot stop it mid-sentence.
 - Nothing syncs: your data stays in one browser.
 

@@ -39,7 +39,7 @@ const FAQ: [string, string][] = [
 /** Keep this in step with "Measured" and "Not proven yet" in README.md. */
 const TODAY: [LucideIcon, string, string][] = [
   [BadgeCheck, 'Works now', 'Asking in Hindi, Hinglish or English, finding shops with phone numbers, practice calls by voice or typing in ten Indian languages and English, comparing answers, and follow-ups.'],
-  [PhoneCall, 'Tested on two phones', 'Real calls have only gone to TJ’s own phone and one friend who agreed. No shop has been called yet, so calling is not open to visitors by default.'],
+  [PhoneCall, 'Tested on three phones', 'Real calls have only gone to TJ’s own phone and two friends’ phones. No shop has been called yet, so calling is not open to visitors by default.'],
   [Scale, 'Still learning to listen', 'In a test of 106 typed replies it read 72 fully right. Most misses were shown as Maybe. It wrongly confirmed none of 79.'],
 ]
 const NEXT: [LucideIcon, string, string][] = [
