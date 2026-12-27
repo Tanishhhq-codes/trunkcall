@@ -232,10 +232,10 @@ export function MessageView({ m }: { m: Message }) {
             ) : <Text type="supporting">{!m.text.trim() ? 'Write the message first.' : 'Add your name. The call has to say who it is from.'}</Text>}
             {error && <Banner status="warning" title={error} endContent={/contacts you saved/.test(error) ? <Button size="sm" label="Save for real calls" onClick={() => void saveForCalls()} /> : undefined} />}
             <HStack gap={2} wrap="wrap">
-              {real && <Button size="lg" variant="primary" label="Approve this call" isLoading={busy} isDisabled={!ready || !dialable(contact.phone) || !callingHours() || !s.code || m.status === 'refused'} onClick={() => void approve()} />}
+              {real && <Button size="lg" variant="primary" label="Approve this call" isLoading={busy} isDisabled={!ready || !dialable(contact.phone) || !callingHours(new Date(), health?.until) || !s.code || m.status === 'refused'} onClick={() => void approve()} />}
               <Button size="lg" variant={real ? 'ghost' : 'primary'} label="Practise this call" isDisabled={!ready} onClick={() => setPractising(true)} />
             </HStack>
-            <Text type="supporting">{!real ? 'Real personal calls work only when you run trunkcall on your own computer. In practice, you answer as them.' : !callingHours() ? 'trunkcall calls between 10 am and 7 pm India time only.' : !s.code ? 'Enter your calling code in Settings first.' : !dialable(contact.phone) ? 'This contact needs a full Indian phone number.' : 'A real call. It says these words and nothing else on your behalf.'}</Text>
+            <Text type="supporting">{!real ? 'Real personal calls work only when you run trunkcall on your own computer. In practice, you answer as them.' : !callingHours(new Date(), health?.until) ? `trunkcall calls between 10 am and ${(health?.until ?? 19) - 12} pm India time only.` : !s.code ? 'Enter your calling code in Settings first.' : !dialable(contact.phone) ? 'This contact needs a full Indian phone number.' : 'A real call. It says these words and nothing else on your behalf.'}</Text>
           </VStack>
         </Card>
       )}

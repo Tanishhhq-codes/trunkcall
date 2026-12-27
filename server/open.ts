@@ -1,7 +1,7 @@
 /**
  * Public calling: anyone using the site may place a call while the owner keeps it open.
  * Every rule in calls.ts still applies. On top of it, for visitors: the owner's switch, a daily share each,
- * three public calls a day to any number, shops only from our own search, and people, or the visitor's own phone, only from a proven caller.
+ * five public calls a day to any number, shops only from our own search, and people, or the visitor's own phone, only from a proven caller.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { dialable, onlyHeardBack, type Lang } from '../shared/core.ts'
@@ -15,7 +15,7 @@ import { addWithin, day, get, hidden, lasting, set } from './store.ts'
 import { botLink, codeRight, telegramReady } from './telegram.ts'
 
 const env = (k: string) => process.env[k]?.trim() ?? ''
-const PER_VISITOR = 3, PER_NUMBER = 3
+const PER_VISITOR = 5, PER_NUMBER = 5
 const flag = async () => (await get<boolean>('public:open')) ?? env('PUBLIC_CALLS') === 'open'
 /** What visitors may do right now. Closed unless calling is set up, limits are kept, and the owner has it open. */
 export async function publicState() {

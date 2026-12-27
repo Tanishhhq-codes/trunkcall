@@ -8,7 +8,7 @@ import { objects, voiced } from '../shared/talk.ts'
 import { callVoice, his, KABIR, spokenBy, voiceOf, VOICES } from '../shared/voices.ts'
 import { contacts } from './contacts.ts'
 import { UserError } from './error.ts'
-import { addWithin, claim, day, get, hidden, remove, set } from './store.ts'
+import { addWithin, claim, day, get, hidden, limit, remove, set } from './store.ts'
 
 export const NEED = ['SARVAM_AGENT_KEY', 'SARVAM_ORG_ID', 'SARVAM_WORKSPACE_ID', 'SARVAM_APP_ID', 'SARVAM_APP_VERSION', 'SARVAM_CONNECTION_ID', 'SARVAM_AGENT_PHONE', 'CALL_CODE'] as const
 const env = (k: (typeof NEED)[number]) => process.env[k]?.trim() ?? ''
@@ -24,7 +24,9 @@ export function agentVoices(kind: 'shop' | 'person'): Record<string, number> {
   const extra = (more ?? '').split(',').flatMap((x) => { const [id = '', n] = x.trim().split(':'); return VOICES.some((v) => v.id === id) && Number.isInteger(Number(n)) && Number(n) > 0 ? [[id, Number(n)] as const] : [] })
   return { [KABIR]: main, ...Object.fromEntries(extra) }
 }
-export const callCap = () => Number(process.env.CALLS_PER_DAY ?? 6)
+export const callCap = () => limit(process.env.CALLS_PER_DAY, 6)
+/** The hour, in India, when calling stops. */
+export const callUntil = () => limit(process.env.CALL_UNTIL, 19)
 export const placedToday = async () => (await get<number>(`calls:${day()}`)) ?? 0
 
 /** Calls cost money and ring real people, so the owner's code is always required. */
@@ -46,7 +48,7 @@ const WHY: Record<Refusal, [string, number]> = {
   hours: ['trunkcall only calls between 10 am and 7 pm India time.', 403],
   cap: ["Today's limit on calls is used up.", 429],
 }
-const refuse = (r: Refusal): never => { throw new UserError(...WHY[r]) }
+const refuse = (r: Refusal): never => { const [why, status] = WHY[r]; throw new UserError(why.replace('7 pm', `${callUntil() - 12} pm`), status) }
 
 /** While testing, the server may be held to a list of numbers. A mistyped list must stop every call, not lift the limit. */
 function listed(to: string) {
@@ -121,7 +123,7 @@ async function api(base: string, path: string, init: RequestInit = {}) {
 }
 
 /** Places the approved call. What is said comes from the saved approval, so nothing sent along with this request can change it. */
-export async function placeCall(approval: string, until?: number): Promise<string> {
+export async function placeCall(approval: string, until = callUntil()): Promise<string> {
   const a = /^[\w-]{36}$/.test(approval) ? await get<Saved>(`approval:${approval}`) : undefined
   if (!a) return refuse('not_approved')
   const { draft, phone } = a

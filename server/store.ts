@@ -101,5 +101,7 @@ export async function addWithin(k: string, n: number, limit: number, seconds = 2
 
 /** Today's date in India, where the calls are made. Limits start afresh at midnight there. */
 export const day = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10)
+/** A daily limit from the settings. "5 2026-12-27:15" is 5, but 15 on that one day in India. */
+export const limit = (text = '', usual: number) => { const [n, date, once] = text.trim().split(/[ :]+/); return Number(date === day() ? once : n || usual) }
 /** So that numbers and addresses are not lying about in plain sight. It hides them from a glance, not from someone determined to test every number. */
 export const hidden = (s: string) => createHash('sha256').update(`trunkcall ${s}`).digest('hex').slice(0, 32)

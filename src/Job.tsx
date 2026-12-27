@@ -233,11 +233,11 @@ function GoAhead({ job, practise }: { job: Job; practise: (s: Shop) => void }) {
           : live ? (
             <VStack gap={2}>
               <HStack gap={2} wrap="wrap">
-                {reachable.length > 0 && <Button label={`Approve ${reachable.length === 1 ? 'this call' : `these ${reachable.length} calls`}`} size="lg" variant="primary" isLoading={busy} isDisabled={!reachable.length || !callingHours() || !s.code || !s.name.trim()} onClick={() => void start()} />}
+                {reachable.length > 0 && <Button label={`Approve ${reachable.length === 1 ? 'this call' : `these ${reachable.length} calls`}`} size="lg" variant="primary" isLoading={busy} isDisabled={!reachable.length || !callingHours(new Date(), health?.until) || !s.code || !s.name.trim()} onClick={() => void start()} />}
                 <Button label={`Practise with ${names[0]}`} size="lg" variant={reachable.length ? 'ghost' : 'primary'} onClick={() => practise(picked[0]!)} />
               </HStack>
               {error && <Banner status="warning" title={error} />}
-              <Text type="supporting">{!callingHours() ? 'trunkcall calls between 10 am and 7 pm India time only.' : !s.name.trim() ? 'Add your name above. trunkcall tells every shop who it is calling for.' : !s.code ? 'Enter your calling code in Settings first.' : !reachable.length ? 'trunkcall can ring full Indian phone numbers only, and none of these has one. You can still practise, or call them yourself.' : `Real calls. About ${money(4)} a minute each, before tax. ${health!.callsToday} of ${health!.callCap} used today.`}</Text>
+              <Text type="supporting">{!callingHours(new Date(), health?.until) ? `trunkcall calls between 10 am and ${(health?.until ?? 19) - 12} pm India time only.` : !s.name.trim() ? 'Add your name above. trunkcall tells every shop who it is calling for.' : !s.code ? 'Enter your calling code in Settings first.' : !reachable.length ? 'trunkcall can ring full Indian phone numbers only, and none of these has one. You can still practise, or call them yourself.' : `Real calls. About ${money(4)} a minute each, before tax. ${health!.callsToday} of ${health!.callCap} used today.`}</Text>
             </VStack>
           ) : (
             <VStack gap={2}>

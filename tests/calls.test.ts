@@ -123,6 +123,16 @@ describe('limits', () => {
       else await expect(r).rejects.toThrow(/10 am and 7 pm/)
     }
   })
+  it('calls until 11 pm on the one day the owner names, and not the next', async () => {
+    vi.stubEnv('CALL_UNTIL', '19 2026-12-23:23')
+    for (const [at, no] of [['23T17:29', ''], ['23T17:30', '11 pm'], ['24T13:30', '7 pm']] as const) {
+      files = {}
+      vi.setSystemTime(new Date(`2026-12-${at}:00Z`))
+      const r = placeCall(await yes())
+      if (no) await expect(r).rejects.toThrow(`10 am and ${no}`)
+      else await r
+    }
+  })
   it('never dials a short code, or a number outside the test list', async () => {
     await expect(yes({ phone: '112' })).rejects.toThrow(/full Indian/)
     const id = await yes()

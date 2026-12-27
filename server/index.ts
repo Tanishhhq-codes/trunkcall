@@ -6,7 +6,7 @@ import { tongueOf } from '../shared/tongues.ts'
 import { voiceOf } from '../shared/voices.ts'
 import { isCurrency } from '../shared/money.ts'
 import { personResult } from '../shared/person.ts'
-import { agentVoices, approve, approvePerson, callCap, callsReady, checkCall, guard, NEED, personReady, placeCall, placedToday } from './calls.ts'
+import { agentVoices, approve, approvePerson, callCap, callsReady, callUntil, checkCall, guard, NEED, personReady, placeCall, placedToday } from './calls.ts'
 import { contacts, removeContact, saveContact } from './contacts.ts'
 import { join, leave, look, open, ring, sendCode, tryMode } from './party.ts'
 import { proveCaller, publicState, ringNow, sendCallerCode, setOpen, ticket, watch } from './open.ts'
@@ -43,7 +43,7 @@ app.use('/api', async (req, res, next) => {
 })
 
 app.get('/api/health', async (_req, res) => {
-  res.json({ ok: true, live: !!process.env.SARVAM_API_KEY, spentToday: await spent(), cap: cap(), calls: callsReady(), callsMissing: NEED.filter((k) => !process.env[k]?.trim()).length, callsToday: await placedToday(), callCap: callCap(), lasting: lasting(), personal: personReady(), voices: { shop: Object.keys(agentVoices('shop')), person: Object.keys(agentVoices('person')) }, public: await publicState(), try: tryMode(), places: process.env.GOOGLE_MAPS_API_KEY ? 'google' : process.env.TOMTOM_API_KEY ? 'tomtom' : 'osm' })
+  res.json({ ok: true, live: !!process.env.SARVAM_API_KEY, spentToday: await spent(), cap: cap(), calls: callsReady(), callsMissing: NEED.filter((k) => !process.env[k]?.trim()).length, callsToday: await placedToday(), callCap: callCap(), until: callUntil(), lasting: lasting(), personal: personReady(), voices: { shop: Object.keys(agentVoices('shop')), person: Object.keys(agentVoices('person')) }, public: await publicState(), try: tryMode(), places: process.env.GOOGLE_MAPS_API_KEY ? 'google' : process.env.TOMTOM_API_KEY ? 'tomtom' : 'osm' })
 })
 
 app.post('/api/plan', async (req, res) => {

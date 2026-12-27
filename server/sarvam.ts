@@ -6,11 +6,11 @@ import { voiced } from '../shared/talk.ts'
 import { VOICED_QUESTIONS } from '../src/hear.ts'
 import { his, KABIR, spokenBy, voiceOf, type Voice } from '../shared/voices.ts'
 import { UserError } from './error.ts'
-import { addWithin, day, get } from './store.ts'
+import { addWithin, day, get, limit } from './store.ts'
 
 export { UserError }
 
-export const cap = () => Number(process.env.DAILY_BUDGET_INR ?? 8)
+export const cap = () => limit(process.env.DAILY_BUDGET_INR, 8)
 /** One visitor's share of the day, so a single person cannot use up everyone's. */
 export const visitorCap = () => Number(process.env.VISITOR_BUDGET_INR ?? cap())
 /** Who the current request is for. Set once in index.ts; empty in scripts. */

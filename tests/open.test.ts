@@ -30,10 +30,10 @@ beforeEach(async () => {
 })
 afterEach(() => (vi.unstubAllEnvs(), vi.unstubAllGlobals(), vi.useRealTimers()))
 
-it('rings one number three times a day, whoever asks', async () => {
-  for (const ip of ['1', '2', '3']) await ask(ip)
-  await expect(ask('4')).rejects.toThrow('rung this number enough')
-  expect(dialled).toBe(3)
+it('rings one number five times a day, whoever asks', async () => {
+  for (const ip of ['1', '2', '3', '4', '5']) await ask(ip)
+  await expect(ask('6')).rejects.toThrow('rung this number enough')
+  expect(dialled).toBe(5)
 })
 it('never dials a shop with abusive words, an unproven number, or while closed', async () => {
   bad = 0.9
@@ -60,15 +60,15 @@ it('rings a friend only for someone who proved their own number on Telegram, onc
   await expect(tell(c)).rejects.toThrow('code is not right')
   expect(dialled).toBe(1)
 })
-it('rings again without a new code once a number is proven, up to three calls a day', async () => {
+it('rings again without a new code once a number is proven, up to five calls a day', async () => {
   const again = (proof: string, mine = ME, ip = '1') => ringNow({ kind: 'person', phone: FRIEND, to: 'Rahul', name: 'TJ', text: 'I will be late', mine, proof }, ip)
   await expect(proveCaller({ mine: ME, otp: '123456' })).rejects.toThrow('code is not right')
   const { proof } = await proveCaller({ mine: ME, otp: await code() })
   await expect(again('made-up')).rejects.toThrow('code is not right')
   await expect(again(proof, '9800000000')).rejects.toThrow('code is not right')
-  for (const ip of ['1', '2', '3']) await again(proof, ME, ip)
-  await expect(again(proof, ME, '4')).rejects.toThrow('3 calls a day')
-  expect(dialled).toBe(3)
+  for (const ip of ['1', '2', '3', '4', '5']) await again(proof, ME, ip)
+  await expect(again(proof, ME, '6')).rejects.toThrow('5 calls a day')
+  expect(dialled).toBe(5)
   vi.setSystemTime(new Date('2026-12-24T06:00:00Z'))
   await expect(again(proof)).rejects.toThrow('code is not right')
 })

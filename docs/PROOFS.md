@@ -76,13 +76,14 @@ On real calls `onlyHeardBack` also needs each price or time with a number to be 
 ### I7. A personal call goes only to a saved contact, with the approved message
 **Claim.** The contact is saved, with that number, when the call is dialled. The message given is the approved one, and only after they say yes.
 **Assumptions.** The contact list is the user's own.
-**Exception.** While public calling is open, a visitor may ring a person who is not a saved contact. Instead, the visitor must prove their own number with a code, the message is screened for abuse, and each number can be rung three times a day (`tests/open.test.ts`). The screening is a model's judgement and can be wrong.
+**Exception.** While public calling is open, a visitor may ring a person who is not a saved contact. Instead, the visitor must prove their own number with a code, the message is screened for abuse, and each number can be rung five times a day (`tests/open.test.ts`). The screening is a model's judgement and can be wrong.
 **Argument.** `mayDial()` checks the contact at dial time, so removing a contact stops the call. The message comes from the approved script. "No" ends the call.
 **Test.** Rule I7. Four broken machines are caught. `tests/calls.test.ts` checks the request sent to Sarvam word for word.
 **Not proven.** That the hosted agent reads the message word for word or waits for the yes; it receives the message when the call starts. If the exact words are missing from the transcript, the report says so. That the person who answers is the contact.
 
 ### Hours, daily limit and one call at a time
 **Claim.** No call starts outside 10 am to 7 pm India time, past the daily limit, or to a number already on a call.
+**Exception.** The owner can set a later stop for one named day (`CALL_UNTIL`). The next day it is 7 pm again.
 **Assumptions.** The server's clock is right. When several copies of the server run, they share one database.
 **Argument.** `mayDial()` checks all three. The limit is counted before dialling and the number is claimed in one indivisible step, so two requests at once cannot both pass.
 **Test.** One broken machine each for hours, limit and one call per number, plus `tests/calls.test.ts`.
