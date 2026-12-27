@@ -7,7 +7,8 @@ vi.mock('node:fs', () => ({
   renameSync: (a: string, b: string) => { files[b] = files[a]!; delete files[a] },
 }))
 vi.mock('node:fs/promises', () => ({ appendFile: async () => {}, mkdir: async () => {}, writeFile: async () => {}, readFile: async () => { throw new Error('none') } }))
-const { ringNow, setOpen, ticket } = await import('../server/open.ts')
+const { publicState, ringNow, sendCallerCode, setOpen, ticket } = await import('../server/open.ts')
+const { hook, hookSecret } = await import('../server/telegram.ts')
 
 const json = (body: unknown) => new Response(JSON.stringify(body))
 const SHOP = '+919876543210'
@@ -16,9 +17,10 @@ const ask = (ip: string, o = {}) => ringNow({ kind: 'shop', phone: SHOP, ticket:
 
 beforeEach(async () => {
   files = {}; dialled = 0; bad = 0
-  for (const [k, v] of Object.entries({ SARVAM_API_KEY: 'k', DAILY_BUDGET_INR: '25', SARVAM_AGENT_KEY: 'k', SARVAM_ORG_ID: 'org', SARVAM_WORKSPACE_ID: 'ws', SARVAM_APP_ID: 'app', SARVAM_APP_VERSION: '2', SARVAM_CONNECTION_ID: 'conn', SARVAM_AGENT_PHONE: '+918000000000', CALL_CODE: 'secret', CALLS_PER_DAY: '20', CALL_ONLY: '', PUBLIC_CALLS: '', VERCEL: '', UPSTASH_REDIS_REST_URL: '', UPSTASH_REDIS_REST_TOKEN: '', KV_REST_API_URL: '', KV_REST_API_TOKEN: '' })) vi.stubEnv(k, v)
+  for (const [k, v] of Object.entries({ SARVAM_API_KEY: 'k', DAILY_BUDGET_INR: '25', SARVAM_AGENT_KEY: 'k', SARVAM_ORG_ID: 'org', SARVAM_WORKSPACE_ID: 'ws', SARVAM_APP_ID: 'app', SARVAM_APP_VERSION: '2', SARVAM_CONNECTION_ID: 'conn', SARVAM_AGENT_PHONE: '+918000000000', CALL_CODE: 'secret', CALLS_PER_DAY: '20', CALL_ONLY: '', PUBLIC_CALLS: '', SARVAM_PERSON_APP_ID: 'papp', SARVAM_PERSON_APP_VERSION: '1', TELEGRAM_BOT_TOKEN: 'tok', TWILIO_ACCOUNT_SID: '', TWILIO_AUTH_TOKEN: '', TWILIO_VERIFY_SID: '', VERCEL: '', UPSTASH_REDIS_REST_URL: '', UPSTASH_REDIS_REST_TOKEN: '', KV_REST_API_URL: '', KV_REST_API_TOKEN: '' })) vi.stubEnv(k, v)
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T06:00:00Z') })
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.endsWith('/getMe')) return json({ ok: true, result: { username: 'trunk_bot' } })
     if (url.includes('/v2/systemone')) return json({ answers: { bad: { noul: bad } } })
     if (url.includes('/outbounds/')) return json({ attempt_id: `a${++dialled}` })
     // Every earlier call rang out, so the number is free again.
@@ -41,4 +43,36 @@ it('never dials a shop with abusive words, an unproven number, or while closed',
   await setOpen('secret', false)
   await expect(ask('1')).rejects.toThrow('closed')
   expect(dialled).toBe(0)
+})
+
+const ME = '919812345678', FRIEND = '+919811111111'
+const share = async (contact: object, secret = hookSecret()) => ((await hook(secret, { message: { chat: { id: 7, type: 'private' }, from: { id: 7 }, contact } })) as { text: string }).text
+const code = async () => /\d{6}/.exec(await share({ phone_number: ME, user_id: 7 }))![0]
+const tell = (otp: string, mine = ME) => ringNow({ kind: 'person', phone: FRIEND, to: 'Rahul', name: 'TJ', text: 'I will be late', mine, otp }, '1')
+
+it('rings a friend only for someone who proved their own number on Telegram, once per code', async () => {
+  expect((await publicState()).people).toBe(true)
+  expect(await sendCallerCode({ mine: ME })).toEqual({ bot: 'https://t.me/trunk_bot?start=code' })
+  await expect(tell('123456')).rejects.toThrow('code is not right')
+  const c = await code()
+  await expect(tell(c, '9800000000')).rejects.toThrow('code is not right')
+  await tell(c)
+  await expect(tell(c)).rejects.toThrow('code is not right')
+  expect(dialled).toBe(1)
+})
+it('gives no code for a forwarded contact, a foreign number or a message not from Telegram', async () => {
+  expect(await share({ phone_number: ME, user_id: 8 })).toContain('someone else')
+  expect(await share({ phone_number: ME })).toContain('someone else')
+  expect(await share({ phone_number: '6561234567', user_id: 7 })).toContain('Indian mobile numbers only')
+  await expect(share({ phone_number: ME, user_id: 7 }, 'guess')).rejects.toThrow('Not found')
+})
+it('stops guessing after five tries', async () => {
+  const c = await code(), wrong = c === '111111' ? '222222' : '111111'
+  for (let i = 0; i < 5; i++) await expect(tell(wrong)).rejects.toThrow('code is not right')
+  await expect(tell(c)).rejects.toThrow('code is not right')
+  expect(dialled).toBe(0)
+})
+it('keeps calls to people off without a way to check the caller', async () => {
+  vi.stubEnv('TELEGRAM_BOT_TOKEN', '')
+  expect(await publicState()).toEqual({ open: true, people: false, shops: true })
 })

@@ -15,7 +15,7 @@ interface Turn { me?: boolean; body: ReactNode }
 
 const BLANK: Draft = { kind: 'shop', what: '', search: '', questions: [], to: '', phone: '', text: '' }
 const PEOPLE = /\b(friend|mom|mum|mummy|dad|papa|brother|sister|wife|husband|dost|yaar|bhaiya|didi|uncle|aunty)\b/i
-const HINT: Partial<Record<Step, string>> = { where: 'Your area and city', pick: 'Or say its number', who: 'Their name', number: 'Their mobile number', text: 'What should I tell them?', name: 'Your name', mine: 'Your own mobile number', otp: 'Code from the text message' }
+const HINT: Partial<Record<Step, string>> = { where: 'Your area and city', pick: 'Or say its number', who: 'Their name', number: 'Their mobile number', text: 'What should I tell them?', name: 'Your name', mine: 'Your own mobile number', otp: 'Your 6 digit code' }
 
 export function Typing({ label, placeholder, busy, onSend }: { label: string; placeholder: string; busy: boolean; onSend: (t: string) => Promise<boolean> | boolean }) {
   const [text, setText] = useState('')
@@ -93,7 +93,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     const allowed = (x = h) => (j.kind === 'shop' ? x?.public?.shops : x?.public?.people)
     // What the page learned when it opened may be old, so ask again before saying no.
     const can = owner || allowed() || allowed(await getHealth())
-    go.current = can ? () => (!owner && j.kind === 'person' ? to('mine', 'First, your own mobile number. I text you a code, so no one can call people anonymously.') : void ring()) : undefined
+    go.current = can ? () => (!owner && j.kind === 'person' ? to('mine', 'First, your own mobile number. I check it with a code, so no one can call people anonymously.') : void ring()) : undefined
     to('confirm', <>
       <p>{`I will ring ${j.to} on ${j.phone} and say:`}</p>
       <blockquote>{opening}</blockquote>
@@ -167,7 +167,11 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     if (step === 'number') return dialable(said) ? (d.current = { ...j, phone: dialable(said)! }, ready()) : bot('I need a full 10 digit Indian mobile number.')
     if (step === 'text') return (d.current = { ...j, text: said.slice(0, 240) }, ready())
     if (step === 'name') return (setSettings({ name: said.slice(0, 30) }), ready())
-    if (step === 'mine') return void run(async () => { await post('public/code', { mine: said }); mine.current.mine = said; to('otp', 'I texted you a code. Type it here.') })
+    if (step === 'mine') return void run(async () => {
+      const { bot: at } = await post<{ bot?: string }>('public/code', { mine: said })
+      mine.current.mine = said
+      to('otp', at ? <><p>Share this same number with my Telegram bot. It gives you a code to type here.</p><a className="tc-pill is-main" href={at} target="_blank" rel="noreferrer">Get my code on Telegram</a></> : 'I texted you a code. Type it here.')
+    })
     if (step === 'otp') return (mine.current.otp = said, void ring())
     void run(() => understand(said))
   }

@@ -12,6 +12,7 @@ import { twilio, verifying } from './party.ts'
 import { asked, readTalk } from './read.ts'
 import { askJson, decide } from './sarvam.ts'
 import { addWithin, day, get, hidden, lasting, set } from './store.ts'
+import { botLink, codeRight, telegramReady } from './telegram.ts'
 
 const env = (k: string) => process.env[k]?.trim() ?? ''
 const PER_VISITOR = 3, PER_NUMBER = 3
@@ -19,7 +20,7 @@ const flag = async () => (await get<boolean>('public:open')) ?? env('PUBLIC_CALL
 /** What visitors may do right now. Closed unless calling is set up, limits are kept, and the owner has it open. */
 export async function publicState() {
   const open = callsReady() && lasting() && (await flag())
-  return { open, people: open && personAgent() && verifying(), shops: open }
+  return { open, people: open && personAgent() && (telegramReady() || verifying()), shops: open }
 }
 export async function setOpen(code: unknown, open: unknown) {
   guard(code)
@@ -46,13 +47,16 @@ async function screen(text: string, person: boolean) {
   if (got.ok !== true) no()
 }
 
-export async function sendCallerCode(o: { mine: unknown }) {
+/** With a Telegram bot, the bot gives the code and this returns where to find it. Otherwise the code is texted. */
+export async function sendCallerCode(o: { mine: unknown }): Promise<{ bot?: string }> {
   if (!(await publicState()).people) throw new UserError('Calling people is closed right now.', 403)
   const phone = dialable(String(o.mine ?? ''))
   if (!phone) throw new UserError('Enter your full Indian mobile number.')
+  if (telegramReady()) return { bot: await botLink() }
   if (!(await addWithin(`codes:${day()}:${hidden(phone)}`, 1, 3))) throw new UserError('That is enough codes for this number today.', 429)
   if (!(await addWithin(`codes:${day()}`, 1, callCap() * 3))) throw new UserError('No more codes can be sent today.', 429)
   await twilio('Verifications', { To: phone, Channel: 'sms' })
+  return {}
 }
 
 export async function ringNow(b: Record<string, any>, ip: string) {
@@ -70,7 +74,8 @@ export async function ringNow(b: Record<string, any>, ip: string) {
     if (person) {
       if (!state.people) throw new UserError('Calling people is closed right now.', 403)
       const own = dialable(String(b.mine ?? ''))
-      if (!own || (await twilio('VerificationCheck', { To: own, Code: String(b.otp ?? '') })).status !== 'approved') throw new UserError('That code is not right. Check the message and try again.', 403)
+      const otp = String(b.otp ?? '')
+      if (!own || !(telegramReady() ? await codeRight(own, otp) : (await twilio('VerificationCheck', { To: own, Code: otp })).status === 'approved')) throw new UserError('That code is not right. Check the message and try again.', 403)
     }
     await screen(person ? `${name}: ${String(b.text ?? '')}` : `${name}: ${String(b.what ?? '').slice(0, 120)}. ${asked(b.questions).map((q) => `${q.label}: ${q.hi} / ${q.en}`).join(' ')}`, person)
     if (!(await addWithin(`public:${day()}:${hidden(ip)}`, 1, PER_VISITOR))) throw new UserError(`You can place ${PER_VISITOR} calls a day.`, 429)
