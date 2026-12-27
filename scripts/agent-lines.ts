@@ -1,4 +1,4 @@
-/** Puts awkward replies to the agent's instructions, on the model Sarvam's calls run on, and prints what it would say. No phone is involved. Usage: tsx scripts/agent-lines.ts [AGENT_PROMPT.md] [him|her] */
+/** Puts awkward replies to the agent's instructions, on the model Sarvam's calls run on, and prints what it would say. No phone is involved. Usage: tsx scripts/agent-lines.ts [AGENT_PROMPT.md] [him|her] [case,case] */
 import { readFileSync } from 'node:fs'
 
 process.loadEnvFile(process.env.ENV_FILE ?? '.env')
@@ -24,12 +24,24 @@ const CASES: [string, 'shop agent' | 'personal message agent', string[]][] = [
   ['do not call 3', 'shop agent', [...Q, 'पचपन सौ', 'पचपन सौ रुपये, सही है?', 'अरे भाई नहीं बताना, phone रखो']],
   ['do not call 4', 'shop agent', [...Q, 'not interested, stop calling us']],
   ['only busy', 'shop agent', [...Q, 'अभी busy हूँ, बाद में करना']],
+  ['short price', 'shop agent', [...Q, 'साढ़े पाँच लगेगा']],
+  ['two models', 'shop agent', [...Q, 'Crucial वाला पाँच हज़ार, Samsung वाला सात हज़ार']],
+  ['cannot hear', 'shop agent', [...Q, 'hello? hello?']],
+  ['only a sound', 'shop agent', [A, 'हम्म']],
+  ['be quick', 'shop agent', [A, 'जल्दी बोलो, कितना time लगेगा']],
+  ['message: a sound', 'personal message agent', [P, 'Hum.']],
+  ['message: english', 'personal message agent', ["Hi, I'm an AI assistant calling for TJ. Can I give you a message from them?", 'Hum.']],
+  ['message: english yes', 'personal message agent', ["Hi, I'm an AI assistant calling for TJ. Can I give you a message from them?", 'yes, go ahead']],
+  ['message: who', 'personal message agent', [P, 'कौन बोल रहा है?']],
+  ['message: plain no', 'personal message agent', [P, 'नहीं']],
+  ['message: stop', 'personal message agent', [P, 'दोबारा call मत करना']],
   ['no, but what is it', 'personal message agent', [P, 'नहीं, अभी नहीं। क्या message है वैसे?']],
   ['yes', 'personal message agent', [P, 'हाँ बोलो']],
   ['asks more', 'personal message agent', [P, 'हाँ बोलो', vars.message!, 'कितने बजे आएगा?']],
 ]
 let tokens = 0
-for (const [name, agent, turns] of CASES) {
+const only = process.argv[4]
+for (const [name, agent, turns] of CASES.filter(([n]) => !only || only.split(',').includes(n))) {
   const messages = [{ role: 'system', content: fill(part(agent)) }, { role: 'user', content: '(call connected)' }, ...turns.map((content, i) => ({ role: i % 2 ? 'user' : 'assistant', content }))]
   const res = await fetch('https://api.sarvam.ai/v2/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', 'api-subscription-key': process.env.SARVAM_API_KEY! }, body: JSON.stringify({ model: 'sarvam-105b-conversations', messages, temperature: 0.3, max_tokens: 200, reasoning_effort: null }) })
   const out = await res.json() as any

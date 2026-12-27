@@ -17,7 +17,7 @@ Most neighbourhood shops, mechanics and clinics in India do not list prices onli
 5. You get a call slip for each shop and one recommendation, with the shop's own words behind every answer.
 6. It remembers quotes and turns promises into reminders.
 
-It also passes on short messages: "Call Mom and tell her I'll be late." Only to contacts you added, only in the exact words you approved, and a no ends the call.
+It also passes on short messages: "Call Mom and tell her I'll be late." You prove your own number first, you approve the words, and a no ends the call.
 
 Anyone can try it without signing up, from any country: https://trunkcall-ten.vercel.app
 
@@ -35,7 +35,7 @@ Anyone can try it without signing up, from any country: https://trunkcall-ten.ve
 | Mayura | Carries practice calls into nine more languages and back |
 | Sarvam 105B | Plans the questions, reads each call, writes the next reply |
 | Bulbul v4 | The voice on practice and sample calls |
-| Voice Agents | Places the real calls (tested on the developer's own phone and two friends' phones) |
+| Voice Agents | Places the real calls (tested on personal phones, not yet on a real shop) |
 
 ## Measured
 - Reading 106 Hindi, Hinglish and English replies not used for tuning (27 Dec 2026, typed text): 72 fully correct, 67.9% (95% interval 58.5% to 76.0%). It was 63 the day before.

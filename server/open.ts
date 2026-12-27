@@ -1,7 +1,7 @@
 /**
  * Public calling: anyone using the site may place a call while the owner keeps it open.
  * Every rule in calls.ts still applies. On top of it, for visitors: the owner's switch, a daily share each,
- * three public calls a day to any number, shops only from our own search, and people only from a proven caller.
+ * three public calls a day to any number, shops only from our own search, and people, or the visitor's own phone, only from a proven caller.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { dialable, onlyHeardBack, type Lang } from '../shared/core.ts'
@@ -67,13 +67,15 @@ export async function ringNow(b: Record<string, any>, ip: string) {
   const phone = dialable(String(b.phone ?? ''))
   if (!phone) throw new UserError('That is not a full Indian phone number.')
   if (await blocked(phone)) throw new UserError('They asked not to be called, so trunkcall will not ring this number.', 403)
-  const person = b.kind === 'person'
+  const person = b.kind === 'person', self = !person && b.self === true
   const name = String(b.name ?? '').trim().slice(0, 40), lang: Lang = b.lang === 'en' ? 'en' : 'hinglish', voice = String(b.voice ?? '')
   if (!mine) {
-    if (!person && !signed(phone, b.ticket)) throw new UserError('Pick the shop from a fresh search.', 403)
-    if (person) {
+    if (!person && !self && !signed(phone, b.ticket)) throw new UserError('Pick the shop from a fresh search.', 403)
+    if (person || self) {
       if (!state.people) throw new UserError('Calling people is closed right now.', 403)
       const own = dialable(String(b.mine ?? ''))
+      // Checked before the code is used up: "my own phone" must be the number that was proven.
+      if (self && own !== phone) throw new UserError('That is not the number you proved is yours.', 403)
       const otp = String(b.otp ?? '')
       if (!own || !(telegramReady() ? await codeRight(own, otp) : (await twilio('VerificationCheck', { To: own, Code: otp })).status === 'approved')) throw new UserError('That code is not right. Check the message and try again.', 403)
     }

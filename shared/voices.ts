@@ -8,10 +8,10 @@ export const VOICES: Voice[] = [
   { id: 'aarti', name: 'Aarti', her: true, tone: 'Customer care', hi: 'aarti_hi_customer', en: 'aarti_hi_customer' },
   { id: 'simran', name: 'Simran', her: true, tone: 'Everyday conversation', hi: 'simran_hi_conversation', en: 'simran_en_conversation' },
 ]
-export const KABIR = 'kabir'
+export const KABIR = 'kabir', SIMRAN = 'simran'
 export const voiceOf = (id: unknown): Voice => VOICES.find((v) => v.id === id) ?? VOICES[0]!
-/** The voice a real call will have: the chosen one if the calling agent has it, else the agent's own. */
-export const callVoice = (chosen: string, real: string[] = []) => voiceOf(real.includes(chosen) ? chosen : (real[0] ?? KABIR))
+/** The voice a real call will have: the chosen one if the calling agent has it, else Simran, else the agent's own. */
+export const callVoice = (chosen: string, real: string[] = []) => voiceOf([chosen, SIMRAN].find((v) => real.includes(v)) ?? real[0] ?? KABIR)
 
 // [his, hers, only when followed by]. "Kya kal ho sakta hai?" is about the thing asked for, not the speaker, so it stays.
 const PAIRS: [string, string, string?][] = [

@@ -32,7 +32,7 @@ This is an exhaustive check of a small model, not a proof for every number, text
 **Assumptions.** Numbers are in +91 form, and the approval store works.
 **Argument.** Dialling happens only when `mayDial()` returns null. Any edit removes the yes. A dial uses it up, so a retry needs a new one. The server dials from the saved approval, so a later request cannot change the words.
 **Test.** Rule I1 in the flow tests, where six broken machines are caught. `tests/calls.test.ts` checks the server itself: made-up, used, stale and altered approvals are refused, and two taps make one call.
-**Not proven.** That the hosted agent asks only the approved questions. That the person tapping approve is the account owner: whoever holds the calling code can approve.
+**Not proven.** That the hosted agent asks only the approved questions. That the person tapping approve is the account owner: whoever holds the calling code can approve, and so can any visitor while public calling is open.
 
 ### I2. "Confirmed" needs their own words
 **Claim.** An answer is marked confirmed (`by: 'shop'`) only if its quote is, word for word, in a line the other person spoke, and those words support that value. Whatever the model returns, the rules in `verify()` do not confirm a reply if it is negated, taken back or about the past; a guess, a range or conditional; a question, or a request to call later; an order to the system; in another currency, or for another size.
@@ -76,6 +76,7 @@ On real calls `onlyHeardBack` also needs each price or time with a number to be 
 ### I7. A personal call goes only to a saved contact, with the approved message
 **Claim.** The contact is saved, with that number, when the call is dialled. The message given is the approved one, and only after they say yes.
 **Assumptions.** The contact list is the user's own.
+**Exception.** While public calling is open, a visitor may ring a person who is not a saved contact. Instead, the visitor must prove their own number with a code, the message is screened for abuse, and each number can be rung three times a day (`tests/open.test.ts`). The screening is a model's judgement and can be wrong.
 **Argument.** `mayDial()` checks the contact at dial time, so removing a contact stops the call. The message comes from the approved script. "No" ends the call.
 **Test.** Rule I7. Four broken machines are caught. `tests/calls.test.ts` checks the request sent to Sarvam word for word.
 **Not proven.** That the hosted agent reads the message word for word or waits for the yes; it receives the message when the call starts. If the exact words are missing from the transcript, the report says so. That the person who answers is the contact.

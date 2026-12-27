@@ -37,6 +37,7 @@ describe('voices', () => {
   it('falls back to a voice the agent really has', () => {
     expect(callVoice('aparna', ['kabir', 'aparna']).id).toBe('aparna')
     expect(callVoice('aparna', ['kabir']).id).toBe('kabir')
+    expect(callVoice('aparna', ['kabir', 'simran']).id).toBe('simran')
     expect(voiceOf('nobody').id).toBe('kabir')
     expect(new Set(VOICES.map((v) => v.id)).size).toBe(VOICES.length)
   })

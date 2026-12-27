@@ -39,7 +39,7 @@ const FAQ: [string, string][] = [
 /** Keep this in step with "Measured" and "Not proven yet" in README.md. */
 const TODAY: [LucideIcon, string, string][] = [
   [BadgeCheck, 'Works now', 'Asking in Hindi, Hinglish or English, finding shops with phone numbers, practice calls by voice or typing in ten Indian languages and English, comparing answers, and follow-ups.'],
-  [PhoneCall, 'Tested on three phones', 'Real calls have only gone to TJ’s own phone and two friends’ phones. No shop has been called yet, so calling is not open to visitors by default.'],
+  [PhoneCall, 'Real calls, early days', 'The real calls we know of were a few short ones to personal phones. We have not tested one with a real shop yet. When public calling is open, all visitors share a small number of calls a day.'],
   [Scale, 'Still learning to listen', 'In a test of 106 typed replies it read 72 fully right. Most misses were shown as Maybe. It wrongly confirmed none of 79.'],
 ]
 const NEXT: [LucideIcon, string, string][] = [
@@ -103,8 +103,8 @@ export function Privacy() {
       <VStack gap={3}>
         <Heading level={2}>What the server keeps</Heading>
         <Text as="p" color="secondary" textWrap="pretty">For everyone: a scrambled form of your internet address, for up to two days, so that limits are fair. The server has no accounts, adverts or tracking.</Text>
-        <Text as="p" color="secondary" textWrap="pretty">For a real call: your approval, with the number and the words, for one hour. Then the questions or message and a scrambled form of the number, for 30 days, so the result can be read. If someone asks not to be called, the scrambled number is kept so that they are never rung again.</Text>
-        <Text as="p" color="secondary" textWrap="pretty">When you try it on your own phone: your number, for one hour, and your name, shop name and the words of the call, for one day. Anyone with the link can read those words, but never your number. You can remove them sooner. A scrambled form of the number is kept for up to two days, for the daily limit. Twilio receives your number to text you a code, and keeps its own records. To call a friend or family, you may instead share your number with our Telegram bot. trunkcall keeps only a scrambled form of it, for up to two days, and Telegram keeps its own records.</Text>
+        <Text as="p" color="secondary" textWrap="pretty">For a real call: your approval, with the number and the words, for one hour. Then the questions or message and a scrambled form of the number, for 30 days, so the result can be read. When you place a call from the phone on Try it, the words of the call are also kept for one day. If someone asks not to be called, the scrambled number is kept so that they are never rung again.</Text>
+        <Text as="p" color="secondary" textWrap="pretty">When you try it on your own phone: your number, for one hour, and your name, shop name and the words of the call, for one day. Anyone with the link can read those words, but never your number. You can remove them sooner. A scrambled form of the number is kept for up to two days, for the daily limit. Twilio receives your number to text you a code, and keeps its own records. To call yourself, a friend or family, you may instead share your number with our Telegram bot. trunkcall keeps only a scrambled form of it, for up to two days, and Telegram keeps its own records.</Text>
         <Text as="p" color="secondary" textWrap="pretty">Contacts and messages to people are never sent to be stored on this public site. The host, Vercel, keeps its own short-lived technical logs.</Text>
         <Text as="p" color="secondary" textWrap="pretty">Questions, or something of yours to remove? <Link href={ISSUES} isExternalLink>Open an issue on GitHub</Link>. Issues are public, so leave out personal details.</Text>
       </VStack>
@@ -116,7 +116,7 @@ const TERMS: [string, string][] = [
   ['A free prototype', 'trunkcall is a hackathon prototype by TJ, offered free so that people can try it. It may change, pause or stop at any time, and it comes with no guarantee.'],
   ['Check before you act', 'The AI can mishear or misread. Look at the exact words under each answer, and check a price or a time with the shop before you spend money or travel. Do not use trunkcall for emergencies, or for medical, legal or financial decisions.'],
   ['Use it honestly', 'Ask real questions of real businesses, and send messages only to people who would expect to hear from you. No selling, threats, pranks, harassment or pretending to be someone else.'],
-  ['Real calls', 'Calls to shops are open only to people who hold the calling code. On a “Try it” line you may join only with your own number. Calls ring Indian numbers between 10 am and 7 pm India time, or until 10 pm on a “Try it” line, always say that an AI is calling, and never ring anyone who asked not to be called.'],
+  ['Real calls', 'Visitors can place a few calls a day while public calling is open. To ring yourself or someone you know, you first prove your own number with a code. On a “Try it” line you may join only with your own number. Calls ring Indian numbers between 10 am and 7 pm India time, or until 10 pm on a “Try it” line, always say that an AI is calling, and never ring anyone who asked not to be called.'],
   ['What you type', 'Do not enter passwords, card numbers, one-time codes or other people’s private details. What you type stays yours.'],
   ['Limits', 'Each visitor shares a daily allowance. Trying to get around it, or overloading the site, may get an address blocked.'],
 ]

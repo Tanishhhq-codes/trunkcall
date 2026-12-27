@@ -76,3 +76,11 @@ it('keeps calls to people off without a way to check the caller', async () => {
   vi.stubEnv('TELEGRAM_BOT_TOKEN', '')
   expect(await publicState()).toEqual({ open: true, people: false, shops: true })
 })
+it('rings a visitor’s own phone only when it is the number they proved', async () => {
+  const self = (phone: string, otp: string) => ringNow({ kind: 'shop', self: true, phone, to: 'Sharma Store (you)', name: 'TJ', what: 'bike servicing', questions: [{ id: 'p', label: 'Price', kind: 'money', hi: 'kitna', en: 'price' }], mine: ME, otp }, '1')
+  await expect(self(ME, '123456')).rejects.toThrow('code is not right')
+  const c = await code()
+  await expect(self(FRIEND, c)).rejects.toThrow('not the number you proved')
+  await self(ME, c)
+  expect(dialled).toBe(1)
+})

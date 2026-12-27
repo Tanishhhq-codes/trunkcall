@@ -9,13 +9,13 @@ import { ask, current, setSettings, today } from './store.ts'
 import { post, useRecorder } from './voice.ts'
 
 interface Found { id: string; name: string; phone: string; address: string; km?: number; map: string; rating?: number; ticket?: string }
-interface Draft { kind: 'shop' | 'person'; what: string; search: string; questions: Question[]; to: string; phone: string; ticket?: string; text: string }
+interface Draft { kind: 'shop' | 'person'; what: string; search: string; questions: Question[]; to: string; phone: string; ticket?: string; text: string; /** The visitor's own phone: they play the shop. */ self?: boolean }
 type Step = 'start' | 'where' | 'pick' | 'who' | 'number' | 'text' | 'name' | 'confirm' | 'mine' | 'otp' | 'calling'
 interface Turn { me?: boolean; body: ReactNode }
 
 const BLANK: Draft = { kind: 'shop', what: '', search: '', questions: [], to: '', phone: '', text: '' }
 const PEOPLE = /\b(friend|mom|mum|mummy|dad|papa|brother|sister|wife|husband|dost|yaar|bhaiya|didi|uncle|aunty)\b/i
-const HINT: Partial<Record<Step, string>> = { where: 'Your area and city', pick: 'Or say its number', who: 'Their name', number: 'Their mobile number', text: 'What should I tell them?', name: 'Your name', mine: 'Your own mobile number', otp: 'Your 6 digit code' }
+const HINT: Partial<Record<Step, string>> = { where: 'Your area and city', pick: 'Or say its number', who: 'Their name', number: '10 digit mobile number', text: 'What should I tell them?', name: 'Your name', mine: 'Your own mobile number', otp: 'Your 6 digit code' }
 
 export function Typing({ label, placeholder, busy, onSend }: { label: string; placeholder: string; busy: boolean; onSend: (t: string) => Promise<boolean> | boolean }) {
   const [text, setText] = useState('')
@@ -84,19 +84,21 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
   const ready = async () => {
     const j = d.current
     if (!current().settings.name.trim()) return to('name', 'What is your name? The call says who it is for.')
+    if (j.self && !j.phone) return to('number', 'What is your mobile number? It rings only after you prove it is yours.')
     if (j.kind === 'person' && !j.phone) return to('number', `What is ${j.to}’s mobile number?`)
     if (j.kind === 'person' && !j.text) return to('text', `What should I tell ${j.to}?`)
     const { name, lang } = current().settings
     const { speaker } = current().settings, voice = callVoice(speaker, h?.voices?.[j.kind])
     const opening = spokenBy(voice, j.kind === 'shop' ? openingLine(j, lang, name, j.to)
       : lang === 'en' ? `Hi, I'm an AI assistant calling for ${name}. Can I give you a message from them?` : `Namaste, main ek AI assistant hoon, ${name} ki taraf se call kar raha hoon. Kya main unka ek message de sakta hoon?`)
-    const allowed = (x = h) => (j.kind === 'shop' ? x?.public?.shops : x?.public?.people)
+    const allowed = (x = h) => (j.kind === 'shop' && !j.self ? x?.public?.shops : x?.public?.people)
     // What the page learned when it opened may be old, so ask again before saying no.
     const can = owner || allowed() || allowed(await getHealth())
-    go.current = can ? () => (!owner && j.kind === 'person' ? to('mine', 'First, your own mobile number. I check it with a code, so no one can call people anonymously.') : void ring()) : undefined
+    go.current = can ? () => (!owner && j.self ? prove(j.phone) : !owner && j.kind === 'person' ? to('mine', 'First, your own mobile number. I check it with a code, so no one can call people anonymously.') : void ring()) : undefined
     to('confirm', <>
       <p>{`I will ring ${j.to} on ${j.phone} and say:`}</p>
       <blockquote>{opening}</blockquote>
+      {j.self && <p>You play the shopkeeper. Make up the answers.</p>}
       <p>{j.kind === 'shop' ? `Then I ask about: ${j.questions.map((q) => q.label.toLowerCase()).join(', ')}.` : `Your message: “${j.text}”`}</p>
       {can && current().settings.tongue && <p>{`Real calls are in Hindi or English for now. This one starts in ${lang === 'en' ? 'English' : 'Hindi'}.`}</p>}
       {can && voice.id !== speaker && <p>{`${voiceOf(speaker).name} is for practice calls only right now. This call uses ${voice.name}’s voice.`}</p>}
@@ -109,7 +111,13 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
       </div>
     </>)
   }
-  const shut = () => d.current.kind === 'person' ? 'I can ring shops, but not friends or family yet. You can call or message them yourself.' : 'Real calling is closed right now, so I will not ring. You can practise this call instead.'
+  /** Gets a code to the visitor, so that they can show a number is theirs. */
+  const prove = (number: string) => void run(async () => {
+    const { bot: at } = await post<{ bot?: string }>('public/code', { mine: number })
+    mine.current.mine = number
+    to('otp', at ? <><p>Share this same number with my Telegram bot. It gives you a code to type here.</p><a className="tc-pill is-main" href={at} target="_blank" rel="noreferrer">Get my code on Telegram</a></> : 'I texted you a code. Type it here.')
+  })
+  const shut = () => d.current.self ? 'I cannot ring your own phone yet. You can practise this call here instead.' : d.current.kind === 'person' ? 'I can ring shops, but not friends or family yet. You can call or message them yourself.' : 'Real calling is closed right now, so I will not ring. You can practise this call instead.'
   const reset = () => { d.current = BLANK; to('start', 'Cancelled. Nothing was rung. What next?') }
   const ring = () => run(async () => {
     const j = d.current, { name, lang, code, speaker } = current().settings
@@ -135,6 +143,8 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
   }
 
   const understand = async (said: string) => {
+    if (/^call my (own )?(phone|number)$/i.test(said)) return (d.current = { ...BLANK, self: true, what: 'bike servicing', questions: ask(BASICS), to: 'Sharma Store (you)' }, ready())
+    if (/^call a business$/i.test(said)) return to('start', 'What do you need, and where? For example: bike servicing in Jaipur.')
     if (/call (a |my )?(friend|family)( or family)?$/i.test(said)) return (d.current = { ...BLANK, kind: 'person' }, to('who', 'Sure. Who should I call?'))
     const p = await post<Plan & { message?: { to: string; text: string } | null; search?: string }>('plan', { text: said, today: today(), currency: 'INR', notes: [] })
     if (p.message) return (d.current = { ...BLANK, kind: 'person', to: p.message.to, text: p.message.text }, ready())
@@ -167,11 +177,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     if (step === 'number') return dialable(said) ? (d.current = { ...j, phone: dialable(said)! }, ready()) : bot('I need a full 10 digit Indian mobile number.')
     if (step === 'text') return (d.current = { ...j, text: said.slice(0, 240) }, ready())
     if (step === 'name') return (setSettings({ name: said.slice(0, 30) }), ready())
-    if (step === 'mine') return void run(async () => {
-      const { bot: at } = await post<{ bot?: string }>('public/code', { mine: said })
-      mine.current.mine = said
-      to('otp', at ? <><p>Share this same number with my Telegram bot. It gives you a code to type here.</p><a className="tc-pill is-main" href={at} target="_blank" rel="noreferrer">Get my code on Telegram</a></> : 'I texted you a code. Type it here.')
-    })
+    if (step === 'mine') return prove(said)
     if (step === 'otp') return (mine.current.otp = said, void ring())
     void run(() => understand(said))
   }

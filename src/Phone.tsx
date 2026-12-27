@@ -132,7 +132,7 @@ export function Phone() {
         {error && <p className="tc-oops" role="alert">{error}</p>}
         <button type="button" className="tc-voice-now" onClick={() => (rec.cancel(), setScreen('voices'))}>{`Voice: ${voiceOf(settings.speaker).name}`}<ChevronRight size={16} /></button>
         <div className="tc-ideas">
-          {['Bike servicing near me', 'Call a friend or family'].map((t) => <button key={t} type="button" onClick={() => (rec.cancel(), need(t))}>{t}</button>)}
+          {['Call my phone', 'Call a friend or family', 'Call a business'].map((t) => <button key={t} type="button" onClick={() => (rec.cancel(), need(t))}>{t}</button>)}
           <button type="button" onClick={() => (rec.cancel(), setError(''), setScreen('practice'))}>Practise a call</button>
         </div>
         {typing && <Typing label="What should trunkcall ask about?" placeholder="Phone repair near me" busy={false} onSend={need} />}
