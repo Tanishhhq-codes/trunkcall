@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { BASICS, dialable, openingLine, type Plan, type Question } from '../shared/core.ts'
 import { callVoice, spokenBy, voiceOf } from '../shared/voices.ts'
 import { whichShop } from '../shared/pick.ts'
-import { useHealth } from './health.ts'
+import { getHealth, useHealth } from './health.ts'
 import { ask, current, setSettings, today } from './store.ts'
 import { post, useRecorder } from './voice.ts'
 
@@ -81,7 +81,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     ready()
   }
   /** Asks for whatever is still missing, then shows exactly what will be said. */
-  const ready = () => {
+  const ready = async () => {
     const j = d.current
     if (!current().settings.name.trim()) return to('name', 'What is your name? The call says who it is for.')
     if (j.kind === 'person' && !j.phone) return to('number', `What is ${j.to}’s mobile number?`)
@@ -90,7 +90,9 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     const { speaker } = current().settings, voice = callVoice(speaker, h?.voices?.[j.kind])
     const opening = spokenBy(voice, j.kind === 'shop' ? openingLine(j, lang, name, j.to)
       : lang === 'en' ? `Hi, I'm an AI assistant calling for ${name}. Can I give you a message from them?` : `Namaste, main ek AI assistant hoon, ${name} ki taraf se call kar raha hoon. Kya main unka ek message de sakta hoon?`)
-    const can = owner || (j.kind === 'shop' ? h?.public?.shops : h?.public?.people)
+    const allowed = (x = h) => (j.kind === 'shop' ? x?.public?.shops : x?.public?.people)
+    // What the page learned when it opened may be old, so ask again before saying no.
+    const can = owner || allowed() || allowed(await getHealth())
     go.current = can ? () => (!owner && j.kind === 'person' ? to('mine', 'First, your own mobile number. I text you a code, so no one can call people anonymously.') : void ring()) : undefined
     to('confirm', <>
       <p>{`I will ring ${j.to} on ${j.phone} and say:`}</p>
@@ -98,7 +100,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
       <p>{j.kind === 'shop' ? `Then I ask about: ${j.questions.map((q) => q.label.toLowerCase()).join(', ')}.` : `Your message: “${j.text}”`}</p>
       {can && current().settings.tongue && <p>{`Real calls are in Hindi or English for now. This one starts in ${lang === 'en' ? 'English' : 'Hindi'}.`}</p>}
       {can && voice.id !== speaker && <p>{`${voiceOf(speaker).name} is for practice calls only right now. This call uses ${voice.name}’s voice.`}</p>}
-      {!can && <p>Real calling is closed right now, so I will not ring.</p>}
+      {!can && <p>{shut()}</p>}
       <div className="tc-row-of">
         {can && <button type="button" className="tc-pill is-main" onClick={() => go.current?.()}>Yes, call now</button>}
         {j.kind === 'shop' ? <button type="button" className="tc-pill" onClick={() => onPractise(j.what, j.questions)}>Practise it first</button>
@@ -107,6 +109,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
       </div>
     </>)
   }
+  const shut = () => d.current.kind === 'person' ? 'I can ring shops, but not friends or family yet. You can call or message them yourself.' : 'Real calling is closed right now, so I will not ring. You can practise this call instead.'
   const reset = () => { d.current = BLANK; to('start', 'Cancelled. Nothing was rung. What next?') }
   const ring = () => run(async () => {
     const j = d.current, { name, lang, code, speaker } = current().settings
@@ -158,7 +161,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     }
     if (step === 'confirm') {
       if (/^(no|nahi|nahin|cancel|stop|mat karo|rehne do)\b/i.test(said)) return reset()
-      if (/^(yes|yeah|haan|han|ha|ji|ok|okay|sure|call|go ahead|kar ?do)( (ji|now|please|call|karo|kar|do|it|them))*[.!]*$/i.test(said)) return go.current ? go.current() : bot('Real calling is closed right now. You can practise this call instead.')
+      if (/^(yes|yeah|haan|han|ha|ji|ok|okay|sure|call|go ahead|kar ?do)( (ji|now|please|call|karo|kar|do|it|them))*[.!]*$/i.test(said)) return go.current ? go.current() : bot(shut())
     }
     if (step === 'who') return (d.current = { ...j, to: said.slice(0, 40) }, ready())
     if (step === 'number') return dialable(said) ? (d.current = { ...j, phone: dialable(said)! }, ready()) : bot('I need a full 10 digit Indian mobile number.')
