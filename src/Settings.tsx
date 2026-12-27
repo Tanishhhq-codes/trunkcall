@@ -5,14 +5,14 @@ import { Switch } from '@astryxdesign/core/Switch'
 import { Text } from '@astryxdesign/core/Text'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { useToast } from '@astryxdesign/core/Toast'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { post } from './voice.ts'
 import type { Lang, Settings as S } from '../shared/core.ts'
 import { CURRENCIES, currencyName } from '../shared/money.ts'
 import { callVoice, voiceOf } from '../shared/voices.ts'
 import { LanguagePicker } from './LanguagePicker.tsx'
 import { VoicePicker } from './VoicePicker.tsx'
-import { useHealth } from './health.ts'
+import { useHealth, type Usage } from './health.ts'
 import { setSettings, useData } from './store.ts'
 import { Group, Page } from './ui.tsx'
 
@@ -23,6 +23,17 @@ export function Settings() {
   const h = useHealth()
   const toast = useToast()
   const [isOpen, setIsOpen] = useState<boolean>()
+  const [unlocked, setUnlocked] = useState<Usage>()
+  const [wrong, setWrong] = useState('')
+  const u = h?.callCap === undefined ? unlocked : (h as Usage)
+  useEffect(() => {
+    setUnlocked(undefined); setWrong('')
+    if (!s.code || !h?.calls) return
+    let live = true
+    // Waits for the typing to stop, so half a code is not sent.
+    const t = setTimeout(() => void post<Usage>('usage', { code: s.code }).then((x) => live && setUnlocked(x), (e) => live && setWrong((e as Error).message)), 600)
+    return () => { live = false; clearTimeout(t) }
+  }, [s.code, h?.calls])
   const notify = async (on: boolean) => {
     if (on && (!('Notification' in window) || (await Notification.requestPermission()) !== 'granted')) return toast({ body: 'The browser is blocking notifications. Allow them in its site settings.', type: 'error' })
     setSettings({ notify: on })
@@ -41,17 +52,18 @@ export function Settings() {
           <Switch label="Remind me of follow-ups" description="Works while trunkcall is open in a tab." value={s.notify} onChange={(v) => void notify(v)} />
         </VStack>
       </Group>
-      <Group title="Connected">
-        {h ? (
+      {h && (h.calls || u) && (
+        <Group title="Site admin">
           <VStack gap={3}>
-            <State ok={h.live}>{h.live ? `Sarvam AI. About ₹${h.spentToday.toFixed(2)} of today’s ₹${h.cap} limit used.` : 'Sarvam AI is off. No key is set.'}</State>
-            <State ok>{h.places === 'google' ? 'Shop search uses Google Places.' : h.places === 'tomtom' ? 'Shop search uses TomTom.' : 'Shop search uses OpenStreetMap. Add a TomTom key (free) or a Google key for more phone numbers.'}</State>
-            <State ok={h.calls}>{h.calls ? `Real calls are on. ${h.callsToday} of ${h.callCap} used today.` : `Real calls are off. ${h.callsMissing ? `${h.callsMissing} Voice Agents setting${h.callsMissing === 1 ? ' is' : 's are'} missing; see AGENT_PROMPT.md.` : 'They need a rented Sarvam number.'} Practice calls still work.`}</State>
-            {h.calls && <TextInput label="Calling code" type="password" value={s.code} onChange={(v) => setSettings({ code: v })} description="Set by whoever runs this server, so nobody else can place calls." />}
-            {h.calls && <Switch label="Public calling" description="On: any visitor can place a few calls a day. Off: only you, with the code." value={isOpen ?? !!h.public?.open} onChange={(v) => void post<{ open: boolean }>('public/switch', { code: s.code, open: v }).then((x) => setIsOpen(x.open), (e) => toast({ body: (e as Error).message, type: 'error' }))} />}
+            {h.calls && <TextInput label="Calling code" type="password" value={s.code} onChange={(v) => setSettings({ code: v })} description="For the site admin only." />}
+            {wrong && <Text role="status" color="secondary">{wrong}</Text>}
+            {u && <State ok={h.live}>{h.live ? `Sarvam AI. About ₹${u.spentToday.toFixed(2)} of today’s ₹${u.cap} limit used.` : 'Sarvam AI is off. No key is set.'}</State>}
+            {u && <State ok>{u.places === 'google' ? 'Shop search uses Google Places.' : u.places === 'tomtom' ? 'Shop search uses TomTom.' : 'Shop search uses OpenStreetMap. Add a TomTom key (free) or a Google key for more phone numbers.'}</State>}
+            {u && <State ok={h.calls}>{h.calls ? `Real calls are on. ${u.callsToday} of ${u.callCap} used today.` : `Real calls are off. ${u.callsMissing ? `${u.callsMissing} Voice Agents setting${u.callsMissing === 1 ? ' is' : 's are'} missing; see AGENT_PROMPT.md.` : 'They need a rented Sarvam number.'} Practice calls still work.`}</State>}
+            {u && h.calls && <Switch label="Public calling" description="On: any visitor can place a few calls a day. Off: only you, with the code." value={isOpen ?? !!h.public?.open} onChange={(v) => void post<{ open: boolean }>('public/switch', { code: s.code, open: v }).then((x) => setIsOpen(x.open), (e) => toast({ body: (e as Error).message, type: 'error' }))} />}
           </VStack>
-        ) : <Text color="secondary">Checking…</Text>}
-      </Group>
+        </Group>
+      )}
     </Page>
   )
 }

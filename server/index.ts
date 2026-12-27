@@ -42,8 +42,15 @@ app.use('/api', async (req, res, next) => {
   visitor.run(who, next)
 })
 
+/** What the site has used and how it is set up. For the site admin only. */
+const usage = async () => ({ spentToday: await spent(), cap: cap(), callsMissing: NEED.filter((k) => !process.env[k]?.trim()).length, callsToday: await placedToday(), callCap: callCap(), places: process.env.GOOGLE_MAPS_API_KEY ? 'google' : process.env.TOMTOM_API_KEY ? 'tomtom' : 'osm' })
+app.post('/api/usage', async (req, res) => {
+  guard(req.body.code)
+  res.json(await usage())
+})
+// Anyone can read this on the public site, so usage is added only on the admin's own computer.
 app.get('/api/health', async (_req, res) => {
-  res.json({ ok: true, live: !!process.env.SARVAM_API_KEY, spentToday: await spent(), cap: cap(), calls: callsReady(), callsMissing: NEED.filter((k) => !process.env[k]?.trim()).length, callsToday: await placedToday(), callCap: callCap(), until: callUntil(), lasting: lasting(), personal: personReady(), voices: { shop: Object.keys(agentVoices('shop')), person: Object.keys(agentVoices('person')) }, public: await publicState(), try: tryMode(), places: process.env.GOOGLE_MAPS_API_KEY ? 'google' : process.env.TOMTOM_API_KEY ? 'tomtom' : 'osm' })
+  res.json({ ok: true, live: !!process.env.SARVAM_API_KEY, calls: callsReady(), until: callUntil(), lasting: lasting(), personal: personReady(), voices: { shop: Object.keys(agentVoices('shop')), person: Object.keys(agentVoices('person')) }, public: await publicState(), try: tryMode(), ...(process.env.VERCEL ? {} : await usage()) })
 })
 
 app.post('/api/plan', async (req, res) => {
