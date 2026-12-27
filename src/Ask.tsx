@@ -3,9 +3,11 @@ import { ChevronLeft, LocateFixed, Mic, Send, Square } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { BASICS, dialable, openingLine, type Plan, type Question } from '../shared/core.ts'
 import { callVoice, spokenBy, voiceOf } from '../shared/voices.ts'
+import { isThem, nextOf, numberIn } from '../shared/next.ts'
+import { matches } from '../shared/person.ts'
 import { whichShop } from '../shared/pick.ts'
 import { getHealth, useHealth } from './health.ts'
-import { ask, current, setSettings, today } from './store.ts'
+import { ask, current, id, saveContact, setSettings, today } from './store.ts'
 import { post, useRecorder } from './voice.ts'
 
 interface Found { id: string; name: string; phone: string; address: string; km?: number; map: string; rating?: number; ticket?: string }
@@ -16,6 +18,11 @@ interface Turn { me?: boolean; body: ReactNode }
 const BLANK: Draft = { kind: 'shop', what: '', search: '', questions: [], to: '', phone: '', text: '' }
 const PEOPLE = /\b(friend|mom|mum|mummy|dad|papa|brother|sister|wife|husband|dost|yaar|bhaiya|didi|uncle|aunty)\b/i
 const HINT: Partial<Record<Step, string>> = { where: 'Your area and city', pick: 'Or say its number', who: 'Their name', number: '10 digit mobile number', text: 'What should I tell them?', name: 'Your name', mine: 'Your own mobile number', otp: 'Your 6 digit code' }
+
+const YES = /^(yes|yeah|haan|han|ha|ji|ok|okay|sure|call|go ahead|kar ?do)( (ji|now|please|call|karo|kar|do|it|them))*[.!]*$/i
+const HELP = 'I can ring a shop and ask its price, or pass a message to someone you know. Try “bike servicing near me”, “call Mom and tell her I’ll be late”, or “call my phone”. After a call you can say “try again”, “change the message” or “what did they say”.'
+/** Kept until the page is closed, so that going back does not forget the last call or who was proven. Numbers are kept for longer, in contacts and settings. */
+const kept: { last?: Draft; heard?: ReactNode; /** The last call was not answered, so a plain yes means again. */ offered?: boolean; /** The number being corrected, so that its contact is changed and not added twice. */ was: string; proof: string } = { was: '', proof: '' }
 
 export function Typing({ label, placeholder, busy, onSend }: { label: string; placeholder: string; busy: boolean; onSend: (t: string) => Promise<boolean> | boolean }) {
   const [text, setText] = useState('')
@@ -36,7 +43,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
   const [busy, setBusy] = useState(false)
   const d = useRef<Draft>(BLANK)
   const shops = useRef<Found[]>([])
-  const mine = useRef({ mine: '', otp: '' })
+  const near = useRef(false)
   /** What a yes does. Unset while real calling is closed. */
   const go = useRef<() => void>(undefined)
   const alive = useRef(true)
@@ -55,18 +62,20 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     const mine = 'at' in where
     // Shops with a number come first, so nobody has to look one up.
     shops.current = got.places.slice(0, 6)
+    near.current = mine
     if (!mine && got.places.length) setSettings({ place: where.near })
     if (!shops.current.length) return to('where', `I found nothing for ${d.current.what} near ${got.around}. Try a bigger area name.`)
-    to('pick', <>
-      <p>{`Here is what I found near ${got.around}, with their numbers. Which one should I call?`}</p>
+    list(`Here is what I found near ${got.around}, with their numbers. Which one should I call?`)
+  })
+  const list = (lead: string) => to('pick', <>
+      <p>{lead}</p>
       <ol className="tc-found">{shops.current.map((s, i) => (
         <li key={s.id}>
-          <button type="button" disabled={!dialable(s.phone)} onClick={() => pick(i)}><b>{i + 1}</b><span><strong>{s.name}</strong><small>{[mine && s.km != null && `${s.km} km`, s.rating && `${s.rating}★`, s.phone || 'no number listed'].filter(Boolean).join(' · ')}</small><small>{s.address}</small></span></button>
+          <button type="button" disabled={!dialable(s.phone)} onClick={() => pick(i)}><b>{i + 1}</b><span><strong>{s.name}</strong><small>{[near.current && s.km != null && `${s.km} km`, s.rating && `${s.rating}★`, s.phone || 'no number listed'].filter(Boolean).join(' · ')}</small><small>{s.address}</small></span></button>
           {s.map && <a href={s.map} target="_blank" rel="noreferrer">Map</a>}
         </li>
       ))}</ol>
     </>)
-  })
   const locate = () => {
     if (!navigator.geolocation) return bot('This browser cannot share a location. Type your area.')
     add({ me: true, body: 'Use my location' })
@@ -93,8 +102,17 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
       : lang === 'en' ? `Hi, I'm an AI assistant calling for ${name}. Can I give you a message from them?` : `Namaste, main ek AI assistant hoon, ${name} ki taraf se call kar raha hoon. Kya main unka ek message de sakta hoon?`)
     const allowed = (x = h) => (j.kind === 'shop' && !j.self ? x?.public?.shops : x?.public?.people)
     // What the page learned when it opened may be old, so ask again before saying no.
-    const can = owner || allowed() || allowed(await getHealth())
-    go.current = can ? () => (!owner && j.self ? prove(j.phone) : !owner && j.kind === 'person' ? to('mine', 'First, your own mobile number. I check it with a code, so no one can call people anonymously.') : void ring()) : undefined
+    let can = owner || allowed()
+    if (!can) {
+      // Nothing typed meanwhile may slip in before the plan is shown.
+      setBusy(true)
+      can = allowed(await getHealth())
+      setBusy(false)
+    }
+    const proven = !!kept.proof && (!j.self || current().settings.mine === j.phone)
+    kept.last = j
+    const saved = j.kind === 'person' && remember(j.to, j.phone)
+    go.current = can ? () => (owner || proven ? void ring() : j.self ? prove(j.phone) : j.kind === 'person' ? current().settings.mine ? prove(current().settings.mine) : to('mine', 'First, your own mobile number. I check it with a code, so no one can call people anonymously.') : void ring()) : undefined
     to('confirm', <>
       <p>{`I will ring ${j.to} on ${j.phone} and say:`}</p>
       <blockquote>{opening}</blockquote>
@@ -102,6 +120,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
       <p>{j.kind === 'shop' ? `Then I ask about: ${j.questions.map((q) => q.label.toLowerCase()).join(', ')}.` : `Your message: “${j.text}”`}</p>
       {can && current().settings.tongue && <p>{`Real calls are in Hindi or English for now. This one starts in ${lang === 'en' ? 'English' : 'Hindi'}.`}</p>}
       {can && voice.id !== speaker && <p>{`${voiceOf(speaker).name} is for practice calls only right now. This call uses ${voice.name}’s voice.`}</p>}
+      {saved && <p>I saved this number under <a href="#/people">People</a>, in this browser only. Next time, just say the name.</p>}
       {!can && <p>{shut()}</p>}
       <div className="tc-row-of">
         {can && <button type="button" className="tc-pill is-main" onClick={() => go.current?.()}>Yes, call now</button>}
@@ -114,15 +133,21 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
   /** Gets a code to the visitor, so that they can show a number is theirs. */
   const prove = (number: string) => void run(async () => {
     const { bot: at } = await post<{ bot?: string }>('public/code', { mine: number })
-    mine.current.mine = number
-    to('otp', at ? <><p>Share this same number with my Telegram bot. It gives you a code to type here.</p><a className="tc-pill is-main" href={at} target="_blank" rel="noreferrer">Get my code on Telegram</a></> : 'I texted you a code. Type it here.')
+    setSettings({ mine: number })
+    kept.proof = ''
+    to('otp', at ? <><p>{`Share ${number} with my Telegram bot. It gives you a code to type here. Not your number? Say “wrong number”.`}</p><a className="tc-pill is-main" href={at} target="_blank" rel="noreferrer">Get my code on Telegram</a></> : 'I texted you a code. Type it here.')
   })
   const shut = () => d.current.self ? 'I cannot ring your own phone yet. You can practise this call here instead.' : d.current.kind === 'person' ? 'I can ring shops, but not friends or family yet. You can call or message them yourself.' : 'Real calling is closed right now, so I will not ring. You can practise this call instead.'
-  const reset = () => { d.current = BLANK; to('start', 'Cancelled. Nothing was rung. What next?') }
+  const reset = () => { d.current = BLANK; kept.offered = false; kept.was = ''; to('start', 'Cancelled. Nothing was rung. What next?') }
   const ring = () => run(async () => {
     const j = d.current, { name, lang, code, speaker } = current().settings
     setStep('calling')
-    const call = await post<{ id: string; watch: string }>('public/ring', { ...j, name, lang, voice: speaker, ...mine.current, ...(owner && { code }) }).catch((e) => void bot((e as Error).message))
+    kept.offered = false
+    const call = await post<{ id: string; watch: string }>('public/ring', { ...j, name, lang, voice: speaker, mine: current().settings.mine, proof: kept.proof, ...(owner && { code }) }).catch((e: Error) => {
+      // Proof lasts one day.
+      if (/code is not right/.test(e.message)) kept.proof = ''
+      bot(e.message)
+    })
     // The plan is shown again, so a second try is a second yes.
     if (!call) return ready()
     bot(`Ringing ${j.to} now. I will write here what they say, about a minute after the call ends.`)
@@ -133,35 +158,104 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
       await new Promise((r) => setTimeout(r, 8000))
       const r = await post<{ state: string; say?: string; lines?: { who: string; text: string }[]; facts?: { label: string; value?: string | number; quote?: string }[] }>('public/watch', call).catch(() => undefined)
       if (!r || r.state === 'calling') continue
-      return to('start', r.state !== 'ended' ? (r.state === 'no_answer' ? `${who} did not pick up.` : r.state === 'refused' ? `${who} did not want the call.` : 'The call did not go through.') : <>
+      kept.offered = r.state === 'no_answer' || r.state === 'failed'
+      kept.heard = r.state !== 'ended' ? <p>{r.state === 'no_answer' ? `${who} did not pick up.` : r.state === 'refused' ? `${who} did not want the call.` : 'The call did not go through.'}</p> : <>
         <p>{r.say ?? `Here is what ${who} said.`}</p>
         {r.facts && <ul>{r.facts.map((f) => <li key={f.label}><strong>{f.label}:</strong> {f.value ?? 'not said'}{f.quote && ` (“${f.quote}”)`}</li>)}</ul>}
         <details><summary>The whole call</summary>{r.lines?.map((l, i) => <p key={i}>{`${l.who === 'shop' ? who : 'trunkcall'}: ${l.text}`}</p>)}</details>
-      </>)
+      </>
+      return to('start', <>{kept.heard}{r.state !== 'refused' && after()}</>)
     }
     if (alive.current) to('start', 'I could not get the result of that call.')
   }
 
+  /** What can be done next with the last call. */
+  const after = () => <div className="tc-row-of">
+    {kept.offered && <button type="button" className="tc-pill is-main" onClick={again}>Call again</button>}
+    {kept.last?.kind === 'person' && <button type="button" className="tc-pill" onClick={newText}>{kept.offered ? 'Change the message' : 'Send another message'}</button>}
+    {kept.last?.kind === 'shop' && shops.current.length > 1 && <button type="button" className="tc-pill" onClick={other}>Call another shop</button>}
+  </div>
+  // Each of these shows the plan again, so nothing rings without a new yes.
+  const again = () => (d.current = kept.last!, void ready())
+  const newText = () => (d.current = { ...kept.last!, text: '' }, void ready())
+  const other = () => (d.current = { ...kept.last!, to: '', phone: '', ticket: undefined }, list('Which one should I call instead?'))
+  /** Saves a number given here to contacts. True when it is new. */
+  const remember = (name: string, phone: string) => {
+    const all = current().contacts, same = (n: string) => all.find((c) => dialable(c.phone) === n), old = kept.was ? same(kept.was) : undefined
+    kept.was = ''
+    if (same(phone)) return false
+    saveContact(old ? { ...old, phone } : { id: id(), name, phone, relation: '' })
+    return true
+  }
+  const askWho = (lead: string) => to('who', <><p>{lead}</p>{current().contacts.length > 0 && <div className="tc-row-of">{current().contacts.slice(0, 5).map((c) => <button key={c.id} type="button" className="tc-pill" onClick={() => (add({ me: true, body: c.name }), void someone(c.name, dialable(c.phone) ?? '', d.current.text))}>{c.name}</button>)}</div>}</>)
+  /** The number of someone saved in contacts. Two people with one name are asked about. */
+  const numberOf = (who: string) => {
+    const got = matches(current().contacts, who)
+    const all = new Set(got.map((c) => dialable(c.phone)).filter(Boolean))
+    return all.size === 1 ? [...all][0]! : ''
+  }
+  const someone = (to: string, phone: string, text = '') => (d.current = { ...BLANK, kind: 'person', to: to.slice(0, 40), phone: phone || numberOf(to), text }, ready())
+  /** Short follow-ups. False when this is a new request. */
+  const follows = (said: string): boolean => {
+    const n = nextOf(said), last = kept.last, person = last?.kind === 'person'
+    if (step === 'start' && kept.offered && last && YES.test(said)) return (again(), true)
+    if (!n) return false
+    if (n.do === 'cancel') return (step === 'start' ? (kept.offered = false, bot('Okay. Nothing is waiting. What next?')) : reset(), true)
+    if (n.do === 'help') return (bot(HELP), true)
+    if (n.do === 'thanks') return (bot('Happy to help. Anyone else I should call?'), true)
+    if (n.do === 'repeat') return (bot(kept.heard ?? 'I have not finished a call for you yet.'), true)
+    if (!last) return n.do === 'again' && !n.who ? (bot('There is no earlier call to repeat. Who should I call?'), true) : false
+    if (n.do === 'again') {
+      if (!n.who || matches([{ id: '', name: last.to, phone: last.phone, relation: '' }], n.who).length) return (again(), true)
+      return numberOf(n.who) ? (void someone(n.who, ''), true) : false
+    }
+    if (n.do === 'text' && person) return (newText(), true)
+    if (n.do === 'number' && (person || last.self)) return (kept.was = last.phone, d.current = { ...last, phone: '' }, void ready(), true)
+    if ((n.do === 'other' || n.do === 'number') && last.kind === 'shop' && !last.self && shops.current.length) return (other(), true)
+    return false
+  }
+
   const understand = async (said: string) => {
-    if (/^call my (own )?(phone|number)$/i.test(said)) return (d.current = { ...BLANK, self: true, what: 'bike servicing', questions: ask(BASICS), to: 'Sharma Store (you)' }, ready())
+    if (/^(call me|(call|ring) my (own )?(phone|number)|mujhe (call|phone) karo)$/i.test(said)) return (d.current = { ...BLANK, self: true, phone: current().settings.mine, what: 'bike servicing', questions: ask(BASICS), to: 'Sharma Store (you)' }, ready())
     if (/^call a business$/i.test(said)) return to('start', 'What do you need, and where? For example: bike servicing in Jaipur.')
-    if (/call (a |my )?(friend|family)( or family)?$/i.test(said)) return (d.current = { ...BLANK, kind: 'person' }, to('who', 'Sure. Who should I call?'))
+    const { phone: typed, rest } = numberIn(said)
+    if (typed && /^((please|call|ring|phone|dial|this|number|on|ko|karo|lagao)\b\s*)*$/i.test(rest)) return (d.current = { ...BLANK, kind: 'person', phone: typed }, to('who', 'Whose number is that?'))
+    if (/call (a |my )?(friend|family)( or family)?$/i.test(said)) return (d.current = { ...BLANK, kind: 'person' }, askWho('Sure. Who should I call?'))
     const p = await post<Plan & { message?: { to: string; text: string } | null; search?: string }>('plan', { text: said, today: today(), currency: 'INR', notes: [] })
-    if (p.message) return (d.current = { ...BLANK, kind: 'person', to: p.message.to, text: p.message.text }, ready())
+    const last = kept.last?.kind === 'person' ? kept.last : undefined
+    if (p.message) return isThem(p.message.to) ? (last ? someone(last.to, last.phone, p.message.text) : (d.current = { ...BLANK, kind: 'person', text: p.message.text }, askWho('Who should I call?'))) : someone(p.message.to, typed, p.message.text)
     const known = PEOPLE.exec(said)
-    if (!p.job && known) return (d.current = { ...BLANK, kind: 'person', to: known[0] }, ready())
-    if (!p.job) return to('start', 'Tell me what you need from a shop, or who to call and what to say.')
+    if (!p.job && known) return someone(known[0], typed)
+    if (!p.job) return to('start', `I did not get that. ${HELP}`)
     const questions = ask(p.job.questions.length ? p.job.questions : BASICS)
     d.current = { ...BLANK, what: p.job.what, search: p.job.business && !p.job.business.phone ? p.job.business.name : p.search ?? '', questions, to: p.job.business?.name ?? '', phone: p.job.business?.phone ?? '' }
-    if (p.job.business && dialable(p.job.business.phone)) return ready()
+    if (p.job.business && dialable(p.job.business.phone)) {
+      if (owner) return ready()
+      // A visitor's shop calls go only to numbers from our own search.
+      d.current = { ...d.current, to: '', phone: '', search: p.job.business.name || d.current.search }
+      bot('I only ring shop numbers that I find myself, so let me look it up.')
+    }
     if (p.job.place) return search({ near: p.job.place })
-    to('where', <><p>{`Looking for ${p.job.business?.name ?? p.job.what}. Where are you?`}</p><button type="button" className="tc-pill is-main tc-locate" onClick={locate}><LocateFixed size={18} />Use my location</button>{current().settings.place && <button type="button" className="tc-pill" onClick={() => send(current().settings.place)}>{current().settings.place}</button>}</>)
+    to('where', <><p>{`Looking for ${p.job.business?.name ?? p.job.what}. Where are you?`}</p><button type="button" className="tc-pill is-main tc-locate" onClick={locate}><LocateFixed size={18} />Use my location</button>{current().settings.place && <button type="button" className="tc-pill" onClick={() => (add({ me: true, body: current().settings.place }), void search({ near: current().settings.place }))}>{current().settings.place}</button>}</>)
   }
   const send = (raw: string) => {
     const said = raw.trim()
     if (!said || busy || step === 'calling') return
     add({ me: true, body: step === 'otp' ? '••••' : said })
-    const j = d.current
+    const j = d.current, n = nextOf(said)
+    if (step === 'otp') {
+      const otp = said.replace(/\D/g, '')
+      if (n?.do === 'cancel') return reset()
+      if (n?.do === 'code' || n?.do === 'again') return prove(current().settings.mine)
+      if (n?.do === 'number') return j.self ? void follows(said) : to('mine', 'What is your own mobile number?')
+      if (otp.length < 4) return bot('Type the code you were given. To get another one, say “new code”.')
+      return void run(async () => {
+        kept.proof = (await post<{ proof: string }>('public/prove', { mine: current().settings.mine, otp })).proof
+        await ring()
+      })
+    }
+    // While it waits for a name, a number or a message, only a cancel is not the answer.
+    if (step !== 'start' && step !== 'confirm' && step !== 'pick' ? n?.do === 'cancel' && follows(said) : follows(said)) return
     if (step === 'where') return void search({ near: said })
     if (step === 'pick' || (shops.current.length && step !== 'confirm' && step === 'start' && whichShop(said, shops.current.map((s) => s.name)).length)) {
       const at = whichShop(said, shops.current.map((s) => s.name))
@@ -171,14 +265,16 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     }
     if (step === 'confirm') {
       if (/^(no|nahi|nahin|cancel|stop|mat karo|rehne do)\b/i.test(said)) return reset()
-      if (/^(yes|yeah|haan|han|ha|ji|ok|okay|sure|call|go ahead|kar ?do)( (ji|now|please|call|karo|kar|do|it|them))*[.!]*$/i.test(said)) return go.current ? go.current() : bot(shut())
+      if (YES.test(said)) return go.current ? go.current() : bot(shut())
     }
-    if (step === 'who') return (d.current = { ...j, to: said.slice(0, 40) }, ready())
+    if (step === 'who') {
+      const { phone, rest } = numberIn(said)
+      return rest ? void someone(rest, phone || j.phone, j.text) : (d.current = { ...j, phone }, bot('And their name?'))
+    }
     if (step === 'number') return dialable(said) ? (d.current = { ...j, phone: dialable(said)! }, ready()) : bot('I need a full 10 digit Indian mobile number.')
     if (step === 'text') return (d.current = { ...j, text: said.slice(0, 240) }, ready())
     if (step === 'name') return (setSettings({ name: said.slice(0, 30) }), ready())
-    if (step === 'mine') return prove(said)
-    if (step === 'otp') return (mine.current.otp = said, void ring())
+    if (step === 'mine') return dialable(said) ? prove(dialable(said)!) : bot('I need a full 10 digit Indian mobile number.')
     void run(() => understand(said))
   }
   const rec = useRecorder((t) => send(t), (m) => bot(m), true)

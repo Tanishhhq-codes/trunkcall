@@ -59,6 +59,17 @@ export async function sendCallerCode(o: { mine: unknown }): Promise<{ bot?: stri
   return {}
 }
 
+/** Whether this code was given to this number. A right code works once. */
+const otpRight = async (own: string, otp: string) => telegramReady() ? codeRight(own, otp) : (await twilio('VerificationCheck', { To: own, Code: otp })).status === 'approved'
+const WRONG_CODE = 'That code is not right. Check it and try again.'
+/** Swaps a right code for proof that lasts the day, so that a second try needs no second code. */
+export async function proveCaller(o: { mine: unknown; otp: unknown }) {
+  if (!(await publicState()).people) throw new UserError('Calling people is closed right now.', 403)
+  const own = dialable(String(o.mine ?? ''))
+  if (!own || !(await otpRight(own, String(o.otp ?? '')))) throw new UserError(WRONG_CODE, 403)
+  return { proof: ticket(`own:${own}`) }
+}
+
 export async function ringNow(b: Record<string, any>, ip: string) {
   if (!callsReady()) throw new UserError('Real calling is not set up on this server yet.', 503)
   const mine = owner(b.code)
@@ -76,8 +87,9 @@ export async function ringNow(b: Record<string, any>, ip: string) {
       const own = dialable(String(b.mine ?? ''))
       // Checked before the code is used up: "my own phone" must be the number that was proven.
       if (self && own !== phone) throw new UserError('That is not the number you proved is yours.', 403)
-      const otp = String(b.otp ?? '')
-      if (!own || !(telegramReady() ? await codeRight(own, otp) : (await twilio('VerificationCheck', { To: own, Code: otp })).status === 'approved')) throw new UserError('That code is not right. Check the message and try again.', 403)
+      if (!own || !(signed(`own:${own}`, b.proof) || (await otpRight(own, String(b.otp ?? ''))))) throw new UserError(WRONG_CODE, 403)
+      // Counted by number as well as by address, since the proof can be used from anywhere.
+      if (!(await addWithin(`publicby:${day()}:${hidden(own)}`, 1, PER_VISITOR))) throw new UserError(`You can place ${PER_VISITOR} calls a day.`, 429)
     }
     await screen(person ? `${name}: ${String(b.text ?? '')}` : `${name}: ${String(b.what ?? '').slice(0, 120)}. ${asked(b.questions).map((q) => `${q.label}: ${q.hi} / ${q.en}`).join(' ')}`, person)
     if (!(await addWithin(`public:${day()}:${hidden(ip)}`, 1, PER_VISITOR))) throw new UserError(`You can place ${PER_VISITOR} calls a day.`, 429)

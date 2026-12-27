@@ -9,7 +9,7 @@ import { personResult } from '../shared/person.ts'
 import { agentVoices, approve, approvePerson, callCap, callsReady, checkCall, guard, NEED, personReady, placeCall, placedToday } from './calls.ts'
 import { contacts, removeContact, saveContact } from './contacts.ts'
 import { join, leave, look, open, ring, sendCode, tryMode } from './party.ts'
-import { publicState, ringNow, sendCallerCode, setOpen, ticket, watch } from './open.ts'
+import { proveCaller, publicState, ringNow, sendCallerCode, setOpen, ticket, watch } from './open.ts'
 import { findPlaces } from './places.ts'
 import { asked, currencyOf, plan, readTalk } from './read.ts'
 import { cap, prime, speak, spent, transcribe, translate, UserError, visitor } from './sarvam.ts'
@@ -130,6 +130,7 @@ app.post('/api/try/leave', async (req, res) => { await leave(req.body); res.json
 /** Public calling, and the owner's switch for it. */
 app.post('/api/public/switch', async (req, res) => void res.json(await setOpen(req.body.code, req.body.open)))
 app.post('/api/public/code', async (req, res) => { res.json({ sent: true, ...(await sendCallerCode(req.body)) }) })
+app.post('/api/public/prove', async (req, res) => void res.json(await proveCaller(req.body)))
 app.post('/api/public/ring', async (req, res) => void res.json(await ringNow(req.body, req.ip ?? '')))
 app.post('/api/public/telegram', async (req, res) => void res.json(await hook(req.get('x-telegram-bot-api-secret-token'), req.body)))
 app.post('/api/public/watch', async (req, res) => void res.json(await watch(req.body)))

@@ -90,7 +90,7 @@ The prices we would charge are not set, and we have no paying customers yet.
 - Most misses were a correct answer shown as MAYBE.
 - We did not tune on these replies, but we did not write them blind either. They are typed text, so speech recognition errors are not included.
 - The nine extra practice languages passed 27 of 27 simple spoken round trips, in a computer voice. Native speakers have not checked them.
-- 577 automated tests pass. They include visiting every state of a small model of the call flow: 201,698 states with two calls at once.
+- 582 automated tests pass. They include visiting every state of a small model of the call flow: 201,698 states with two calls at once.
 
 ## Not proven yet
 - We have not tested a call with a real shop. The real calls we know of were a few short ones to personal phones.

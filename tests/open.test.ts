@@ -7,7 +7,7 @@ vi.mock('node:fs', () => ({
   renameSync: (a: string, b: string) => { files[b] = files[a]!; delete files[a] },
 }))
 vi.mock('node:fs/promises', () => ({ appendFile: async () => {}, mkdir: async () => {}, writeFile: async () => {}, readFile: async () => { throw new Error('none') } }))
-const { publicState, ringNow, sendCallerCode, setOpen, ticket } = await import('../server/open.ts')
+const { proveCaller, publicState, ringNow, sendCallerCode, setOpen, ticket } = await import('../server/open.ts')
 const { hook, hookSecret } = await import('../server/telegram.ts')
 
 const json = (body: unknown) => new Response(JSON.stringify(body))
@@ -59,6 +59,18 @@ it('rings a friend only for someone who proved their own number on Telegram, onc
   await tell(c)
   await expect(tell(c)).rejects.toThrow('code is not right')
   expect(dialled).toBe(1)
+})
+it('rings again without a new code once a number is proven, up to three calls a day', async () => {
+  const again = (proof: string, mine = ME, ip = '1') => ringNow({ kind: 'person', phone: FRIEND, to: 'Rahul', name: 'TJ', text: 'I will be late', mine, proof }, ip)
+  await expect(proveCaller({ mine: ME, otp: '123456' })).rejects.toThrow('code is not right')
+  const { proof } = await proveCaller({ mine: ME, otp: await code() })
+  await expect(again('made-up')).rejects.toThrow('code is not right')
+  await expect(again(proof, '9800000000')).rejects.toThrow('code is not right')
+  for (const ip of ['1', '2', '3']) await again(proof, ME, ip)
+  await expect(again(proof, ME, '4')).rejects.toThrow('3 calls a day')
+  expect(dialled).toBe(3)
+  vi.setSystemTime(new Date('2026-12-24T06:00:00Z'))
+  await expect(again(proof)).rejects.toThrow('code is not right')
 })
 it('gives no code for a forwarded contact, a foreign number or a message not from Telegram', async () => {
   expect(await share({ phone_number: ME, user_id: 8 })).toContain('someone else')
