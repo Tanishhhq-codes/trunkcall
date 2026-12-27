@@ -27,7 +27,7 @@ const RULES: [LucideIcon, string, string][] = [
   [Compass, 'Instructions inside a call are ignored', 'If someone on the line tries to change what trunkcall records, the words are kept as data and nothing changes.'],
 ]
 const FAQ: [string, string][] = [
-  ['Does a real phone ring?', 'Yes, your own, if this server has “Try it” switched on. Shops are rung only when the owner has set up Sarvam Voice Agents and you approve the calls. Otherwise you can practise, where you answer as the shop, or ring the shop yourself and tell trunkcall what it said.'],
+  ['Does a real phone ring?', 'Yes, while public calling is open. On Try it you can ring your own phone, someone you know, or a shop it finds, and only after you approve the call. Otherwise you can practise, where you answer as the shop, or ring the shop yourself and tell trunkcall what it said.'],
   ['Can I use it outside India?', 'Yes, except for real phone calls, which ring Indian numbers only. You can search for shops in any country, practise calls in English, note what a shop told you, compare in your own currency and set follow-ups. Change the currency in Settings.'],
   ['Which languages work?', 'Practice calls work in Hindi, Hinglish, English, Tamil, Bengali, Marathi, Telugu, Gujarati, Kannada, Malayalam, Punjabi and Odia. You see what was said in that language, with the English under it. Real calls start in Hindi or English for now. The other nine languages are new, and native speakers have not checked them yet.'],
   ['What can it call about?', 'Anything you would ring a business to ask: a price, a free slot, whether something is in stock, how long a job takes. For now it only asks. It does not answer your phone, book or pay.'],
@@ -65,6 +65,10 @@ export function HowItWorks() {
   return (
     <Page title="How trunkcall works" sub="One sentence from you. A few honest phone calls. One answer you can check." width={1080}>
       <Steps items={FLOW} numbered />
+      <VStack gap={2} id="telegram" className="scroll-mt-24">
+        <Heading level={2}>Why it asks for Telegram</Heading>
+        <Text as="p" color="secondary" textWrap="pretty">Before trunkcall rings you or someone you know, you share your number with <Link href="https://t.me/Trunkcallbot" isExternalLink>our Telegram bot</Link> and type the code it gives you. This proves the number is yours, so nobody can prank people from behind a stranger’s number. It is free, and one code covers your calls for the day while the page stays open. Practice calls and calls to shops do not need it.</Text>
+      </VStack>
       <HStack gap={2} wrap="wrap"><Button size="lg" variant="primary" label="Make a request" onClick={() => go('home')} /><Button size="lg" label="Hear a sample call" onClick={openSample} /></HStack>
       <VStack gap={4} id="today" className="scroll-mt-24 pt-8">
         <Heading level={2} type="display-3">What works today</Heading>
