@@ -29,7 +29,7 @@ const codec = () => createRequestStateCodec({ key: createHash('sha256').update(`
 /** Said before asking for a yes, so nobody approves a call that cannot be placed. placeCall() checks it all again. */
 async function mayStart(t: Tester, phone: string, person: boolean) {
   const open = await publicState()
-  if (!open.open) throw new UserError('The owner has switched real calling off for now.', 403)
+  if (!open.open) throw new UserError('The site admin has switched real calling off for now.', 403)
   if (person && !open.people) throw new UserError('Calling people is not set up on this server.', 403)
   if (!callingHours(new Date(), callUntil())) throw new UserError(`trunkcall only rings phones between 10 am and ${callUntil() - 12} pm India time.`, 403)
   if ((await placedToday()) >= callCap()) throw new UserError("Today's shared limit on calls is used up. It starts again at midnight India time.", 429)
@@ -48,7 +48,7 @@ async function dial(t: Tester, id: string): Promise<string> {
   if (!w || w.user !== t.id) throw new UserError('That call is no longer waiting. Prepare it again.', 404)
   const before = await get<string>(`mcpplaced:${id}`)
   if (before) return before
-  if (!(await publicState()).open) throw new UserError('The owner has switched real calling off for now.', 403)
+  if (!(await publicState()).open) throw new UserError('The site admin has switched real calling off for now.', 403)
   if (!(await claim(`mcpdial:${id}`, true, 60))) throw new UserError('That call is being placed already. Check on it in a moment.', 409)
   const mine = `publicby:${day()}:${t.id}`, theirs = `publicto:${day()}:${hidden(w.phone)}`, spent: string[] = []
   const count = async (k: string, most: number, why: string) => { if (!(await addWithin(k, 1, most))) throw new UserError(why, 429); spent.push(k) }
@@ -137,7 +137,7 @@ function build(t: Tester, site: string) {
   }))
 
   server.registerTool('call_business', {
-    title: 'Call a business', description: 'Rings one business from find_businesses and asks your questions. The person approves the number and the words before anything is dialled. Costs the owner money.',
+    title: 'Call a business', description: 'Rings one business from find_businesses and asks your questions. The person approves the number and the words before anything is dialled. Costs the site admin money.',
     inputSchema: z.object({ ref: z.string().max(20).describe('From find_businesses'), what: WHAT, questions: QUESTIONS, language: LANG, voice: voices('shop') }), annotations: RING,
   }, safely(async (a, ctx) => withYes(t, site, ctx, async () => {
     const [list = '', n] = a.ref.split('-'), found = /^[0-9a-f]{12}$/.test(list) ? await get<{ user: string; shops: { name: string; phone: string }[] }>(`mcpfound:${list}`) : undefined
