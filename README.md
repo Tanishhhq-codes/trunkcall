@@ -91,6 +91,9 @@ trunkcall lets a visitor ring another person without signing up. Without a check
 
 The code is in [server/telegram.ts](server/telegram.ts), with tests in [tests/open.test.ts](tests/open.test.ts).
 
+## Use it from Claude or Codex
+trunkcall is also an MCP server, so an AI app can call a business, a friend or your own phone for you. It is an invited test, and nothing rings until you say yes to the number and the words. [How to set it up](docs/MCP.md).
+
 ## Who it is for, and the business
 - **Now, people:** anyone comparing prices, stock or timings across local shops.
 - **Next, small businesses** that ring several suppliers every day for rates and stock. They have the same problem, more often.
@@ -150,6 +153,7 @@ React and Vite in front, Express behind, hosted on Vercel with Upstash Redis for
 | `tests/` | Run with `npm test`. Free, and no phone rings |
 | [.env.example](.env.example) | Every setting, explained |
 | [AGENT_PROMPT.md](AGENT_PROMPT.md) | Setting up real calls and voices |
+| [docs/MCP.md](docs/MCP.md) | Using trunkcall from Claude, Codex and other AI apps |
 | [docs/PROOFS.md](docs/PROOFS.md) | Each safety rule, its test, and what is not proven |
 
 <details>

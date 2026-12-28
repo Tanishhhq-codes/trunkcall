@@ -10,5 +10,5 @@ export default defineConfig({
     { name: 'start', tags: ['$initial'], priority: 2 },
     { name: 'more', minShareCount: 2, priority: 1 },
   ] } } } },
-  server: { port: 5180, proxy: { '/api': 'http://localhost:8790' } },
+  server: { port: 5180, proxy: { '/api': 'http://localhost:8790', '/mcp': 'http://localhost:8790', '/oauth': 'http://localhost:8790', '/.well-known': 'http://localhost:8790' } },
 })
