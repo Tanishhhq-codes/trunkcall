@@ -1,57 +1,8 @@
 /** The hero: a marigold field under the telephone wires at the blue hour. Every flower is drawn here, sways, and leans away from the pointer. The wires carry a voice. */
 import { mic } from '../voice.ts'
+import { paint } from './paint.ts'
 import { dice, sheet, soften, useScene } from './stage.ts'
 
-type Hue = [base: string, mid: string, tip: string, edge: string]
-const HUES: Hue[] = [['#8a3200', '#f07800', '#ffa31a', '#ffd27a'], ['#a85a00', '#ffae00', '#ffd21f', '#fff0a0'], ['#6b1a00', '#d94a00', '#ff7a1c', '#ffb566']]
-
-/** One marigold head: rings of ruffled petals, the outer ones first. `tilt` flattens it, as seen from the side. */
-function marigold(size: number, hue: Hue, seed: number, tilt: number) {
-  const [c, g] = sheet(size, size)
-  const r = dice(seed), R = size * 0.46
-  g.translate(size / 2, size / 2)
-  g.rotate((r() - 0.5) * 0.5)
-  g.scale(1, tilt)
-  const rings = 11
-  for (let k = 0; k < rings; k++) {
-    const f = 1 - k / rings, n = Math.round(9 + f * 15), out = R * (0.16 + 0.84 * f ** 0.9), wide = (out * Math.PI * 1.5) / n
-    const lift = -R * 0.16 * (1 - f)
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + k * 0.7 + (r() - 0.5) * 0.22, L = out * (0.86 + r() * 0.2), w = wide * (0.8 + r() * 0.5)
-      g.save()
-      g.translate(0, lift)
-      g.rotate(a)
-      const petal = new Path2D()
-      petal.moveTo(L * 0.1, 0)
-      petal.bezierCurveTo(L * 0.4, -w * 0.5, L * 0.72, -w * 0.85, L * 0.9, -w * 0.62)
-      const lobes = 5
-      for (let j = 1; j <= lobes; j++) {
-        const y = -w * 0.62 + (w * 1.24 * j) / lobes, x = L * (0.93 + 0.07 * Math.sin((j / lobes) * Math.PI) + (r() - 0.5) * 0.05)
-        petal.quadraticCurveTo(x + L * 0.07, y - (w * 0.62) / lobes, x, y)
-      }
-      petal.bezierCurveTo(L * 0.72, w * 0.85, L * 0.4, w * 0.5, L * 0.1, 0)
-      const light = 0.5 - 0.5 * Math.sin(a + 0.5)
-      const fill = g.createRadialGradient(0, 0, L * 0.25, 0, 0, L)
-      fill.addColorStop(0, hue[0])
-      fill.addColorStop(0.5, hue[1])
-      fill.addColorStop(1, hue[2])
-      g.shadowColor = 'rgba(70,18,0,.55)'
-      g.shadowBlur = size * 0.022
-      g.fillStyle = fill
-      g.fill(petal)
-      g.shadowBlur = 0
-      g.globalAlpha = 0.18 + light * 0.5
-      g.strokeStyle = hue[3]
-      g.lineWidth = Math.max(0.6, size * 0.0045)
-      g.stroke(petal)
-      g.globalAlpha = 0.2 * (1 - light)
-      g.fillStyle = '#3a0c00'
-      g.fill(petal)
-      g.restore()
-    }
-  }
-  return c
-}
 /** A strip of feathery marigold leaves, dark at the foot. */
 function leaves(w: number, h: number, seed: number, tone: [string, string, string], n: number, big: number) {
   const [c, g] = sheet(w, h)
@@ -86,18 +37,18 @@ function leaves(w: number, h: number, seed: number, tone: [string, string, strin
   return c
 }
 
-interface Bloom { x: number; y: number; len: number; size: number; img: HTMLCanvasElement; lean: number; phase: number; soft: number; bend: number; v: number }
+interface Bloom { x: number; y: number; len: number; size: number; img: CanvasImageSource; lean: number; phase: number; soft: number; bend: number; v: number }
 interface Bird { x: number; wire: number; gone: number; dx: number; phase: number }
 
+const unitOf = (W: number, H: number) => Math.min(W * (W < 700 ? 0.3 : 0.135), H * 0.27)
+
 export function Field({ className = '' }: { className?: string }) {
-  const ref = useScene((c, W, H, dpr) => {
+  const ref = useScene((c, W, H, dpr, heads: (ImageBitmap | HTMLCanvasElement)[]) => {
     const g = c.getContext('2d')!
-    const r = dice(27), small = W < 700, unit = Math.min(W * (small ? 0.3 : 0.135), H * 0.27)
-    const px = Math.min(420, unit * dpr * 1.1)
-    const heads = HUES.flatMap((h, i) => [0.94, 0.74].map((tilt, j) => marigold(px, h, 11 + i * 7 + j, tilt)))
+    const r = dice(27), small = W < 700, unit = unitOf(W, H)
     const soft = heads.map((h) => soften(h, 5)), softer = heads.map((h) => soften(h, 16))
-    const pick = (from: HTMLCanvasElement[]) => from[Math.floor(r() * from.length)]!
-    const bloom = (x: number, top: number, size: number, img: HTMLCanvasElement, s: number): Bloom => {
+    const pick = (from: CanvasImageSource[]) => from[Math.floor(r() * from.length)]!
+    const bloom = (x: number, top: number, size: number, img: CanvasImageSource, s: number): Bloom => {
       const lean = (r() - 0.5) * 0.36, len = H * 1.04 - top
       return { x: x - Math.sin(lean) * len, y: H * 1.04, len: len / Math.cos(lean), size, img, lean, phase: r() * 7, soft: s, bend: 0, v: 0 }
     }
@@ -213,6 +164,6 @@ export function Field({ className = '' }: { className?: string }) {
       for (const b of lens) flower(b, t, dt, p)
       g.globalAlpha = 1
     }
-  }, 1.75)
+  }, 1.75, (W, H, dpr) => paint('flowers', Math.min(420, unitOf(W, H) * dpr * 1.1)))
   return <canvas ref={ref} className={className} aria-hidden />
 }

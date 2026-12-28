@@ -1,24 +1,16 @@
-import { CommandPalette } from '@astryxdesign/core/CommandPalette'
-import { createStaticSource } from '@astryxdesign/core/Typeahead'
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { isDue } from '../shared/core.ts'
 import { work } from './caller.ts'
-import { FollowUps } from './FollowUps.tsx'
 import { Home } from './Home.tsx'
 import { Island } from './Island.tsx'
-import { HowItWorks, NotFound, Privacy, Terms } from './Learn.tsx'
-import { JobView } from './Job.tsx'
-import { Memory } from './Memory.tsx'
-import { MessageView, People } from './People.tsx'
 import { resumeMessages } from './messages.ts'
 import { Requests } from './Requests.tsx'
-import { Settings } from './Settings.tsx'
-import { TryLine, TryStart } from './Try.tsx'
+import { pages } from './pages.ts'
 import { today, useData } from './store.ts'
-import { go, useClock, usePath } from './ui.tsx'
+import { useClock, usePath } from './ui.tsx'
 import { InkFilter } from './Stamp.tsx'
 
-const PLACES = [['home', 'New call'], ['try', 'Try it'], ['requests', 'Calls'], ['people', 'People'], ['followups', 'Follow-ups'], ['memory', 'Memory'], ['how', 'How it works']] as const
+const Palette = lazy(() => import('./Palette.tsx'))
 
 /** Reminders work while trunkcall is open in a tab. */
 function useReminders() {
@@ -47,6 +39,8 @@ export default function App() {
   const d = useData()
   const [page = 'home', rest = ''] = usePath().split(/\/(.*)/s)
   const [search, setSearch] = useState(false)
+  const [searched, setSearched] = useState(false)
+  if (search && !searched) setSearched(true)
   useReminders()
   useClock()
   useEffect(() => {
@@ -58,23 +52,31 @@ export default function App() {
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
   }, [])
-  const source = useMemo(() => createStaticSource([
-    ...PLACES.map(([id, label]) => ({ id, label })), { id: 'settings', label: 'Settings' }, { id: 'privacy', label: 'Privacy' }, { id: 'terms', label: 'Terms of use' },
-    ...d.jobs.map((j) => ({ id: `requests/${j.id}`, label: j.place ? `${j.what}, ${j.place}` : j.what })),
-  ]), [d.jobs])
   const job = page === 'requests' && d.jobs.find((j) => j.id === rest)
   const message = page === 'people' && d.messages.find((m) => m.id === rest)
   const title = job ? job.what : ({ try: 'Try it', requests: 'Requests', people: 'People', followups: 'Follow-ups', memory: 'Memory', settings: 'Settings', how: 'How it works', privacy: 'Privacy', terms: 'Terms of use' } as Record<string, string>)[page]
   useEffect(() => void (document.title = title ? `${title} | trunkcall` : 'trunkcall: the AI that makes your phone calls for you'), [title])
+  const { TryLine, TryStart } = pages.try ?? {}, { People, MessageView } = pages.people ?? {}, { Memory } = pages.memory ?? {}, { Settings } = pages.settings ?? {}, { HowItWorks, Privacy, Terms, NotFound } = pages.learn ?? {}, { JobView } = pages.job ?? {}, { FollowUps } = pages.followups ?? {}
+  const lost = NotFound && <NotFound />
   return (
     <>
       <a href="#main" className="tc-skip" onClick={(e) => (e.preventDefault(), document.getElementById('main')?.focus())}>Skip to content</a>
       <Island onSearch={() => setSearch(true)} />
       <main id="main" tabIndex={-1}>
-        {job ? <JobView key={job.id} j={job} /> : page === 'try' ? (rest ? <TryLine key={rest} id={rest} /> : <TryStart />) : page === 'requests' ? (rest ? <NotFound /> : <Requests />) : page === 'people' ? (message ? <MessageView key={message.id} m={message} /> : rest ? <NotFound /> : <People />) : page === 'followups' ? <FollowUps /> : page === 'memory' ? <Memory /> : page === 'settings' ? <Settings /> : page === 'how' ? <HowItWorks /> : page === 'privacy' ? <Privacy /> : page === 'terms' ? <Terms /> : page === 'home' ? <Home /> : <NotFound />}
+        {job ? JobView && <JobView key={job.id} j={job} />
+          : page === 'try' ? (rest ? TryLine && <TryLine key={rest} id={rest} /> : TryStart && <TryStart />)
+          : page === 'requests' ? (rest ? lost : <Requests />)
+          : page === 'people' ? (message ? MessageView && <MessageView key={message.id} m={message} /> : rest ? lost : People && <People />)
+          : page === 'followups' ? FollowUps && <FollowUps />
+          : page === 'memory' ? Memory && <Memory />
+          : page === 'settings' ? Settings && <Settings />
+          : page === 'how' ? HowItWorks && <HowItWorks />
+          : page === 'privacy' ? Privacy && <Privacy />
+          : page === 'terms' ? Terms && <Terms />
+          : page === 'home' ? <Home /> : lost}
       </main>
       <InkFilter />
-      <CommandPalette isOpen={search} onOpenChange={setSearch} searchSource={source} label="Search trunkcall" onValueChange={(to) => (setSearch(false), go(to))} />
+      {searched && <Suspense><Palette isOpen={search} onOpenChange={setSearch} /></Suspense>}
     </>
   )
 }

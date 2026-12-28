@@ -6,9 +6,9 @@ import { Text } from '@astryxdesign/core/Text'
 import { useMemo } from 'react'
 import { briefing, isDue, recommend, type Job } from '../shared/core.ts'
 import { Composer } from './Composer.tsx'
-import { TaskRow } from './FollowUps.tsx'
 import { SiteFooter } from './Footer.tsx'
 import { Listen } from './Listen.tsx'
+import { pages } from './pages.ts'
 import { Relay } from './Relay.tsx'
 import { JobRow } from './Requests.tsx'
 import { sampleJob, SCRIPTS } from './sample.ts'
@@ -41,6 +41,7 @@ export function Home() {
   const day = today()
   const due = d.tasks.filter((t) => isDue(t, day))
   const open = d.jobs.filter((j) => !j.chosen).slice(0, 4)
+  const { TaskRow } = pages.followups ?? {}
   const brief = briefing(d, day)
   return (
     <>
@@ -58,7 +59,7 @@ export function Home() {
       {(due.length > 0 || open.length > 0) && (
         <VStack gap={8} className="tc-wrap pt-16">
           {brief && <Text as="p" type="large">{brief}</Text>}
-          {due.length > 0 && <Group title="Due now" count={due.length}><List hasDividers>{due.map((t) => <TaskRow key={t.id} t={t} />)}</List></Group>}
+          {TaskRow && due.length > 0 && <Group title="Due now" count={due.length}><List hasDividers>{due.map((t) => <TaskRow key={t.id} t={t} />)}</List></Group>}
           {open.length > 0 && <Group title="Open requests"><List hasDividers>{open.map((j) => <JobRow key={j.id} j={j} />)}</List></Group>}
         </VStack>
       )}

@@ -8,11 +8,12 @@ import { flushSync } from 'react-dom'
 import { Mascot } from './Elephant.tsx'
 import { SiteFooter } from './Footer.tsx'
 import { far as inUnits } from '../shared/money.ts'
+import { load } from './pages.ts'
 import { zone } from './store.ts'
 import { hush } from './voice.ts'
 
 /** The address after "#/" is the page, so Back and bookmarks work. */
-const path = () => location.hash.replace(/^#\/?/, '').split('#')[0] || 'home'
+export const path = () => location.hash.replace(/^#\/?/, '').split('#')[0] || 'home'
 /** "#/how#faq" opens the page, then scrolls to that part of it. */
 const anchor = () => location.hash.replace(/^#\/?/, '').split('#')[1]
 /** A new page opens at its top, or at the part the address names. */
@@ -30,8 +31,14 @@ export const usePath = () =>
       if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) void document.startViewTransition(show).ready.catch(() => {})
       else show()
     }
-    addEventListener('hashchange', go)
-    return () => removeEventListener('hashchange', go)
+    const turn = () => {
+      const to = path(), wait = load(to)
+      if (!wait) return go()
+      // A page that cannot be fetched usually means a newer version is out: open it afresh, on the same address.
+      wait.then(() => path() === to && go(), () => path() === to && location.reload())
+    }
+    addEventListener('hashchange', turn)
+    return () => removeEventListener('hashchange', turn)
   }, () => shown)
 export const go = (to: string) => void (location.hash = `/${to}`)
 

@@ -1,43 +1,16 @@
 /** The footer: thousands of dots that make a moonlit road, a trunk line and a family of elephants walking home along it. The dots step aside for the pointer. */
 import { useRef } from 'react'
-import { dice, sheet, useScene } from './stage.ts'
+import { COBALT, CREAM, DIM, GOLD, LEGS, type Dot, type elephant } from './art.ts'
+import { paint } from './paint.ts'
+import { dice, useScene } from './stage.ts'
 
 const TAU = Math.PI * 2
-const CREAM = 0xffcfe6f1, DIM = 0xffb08a7a, RED = 0xff3b56e8, GOLD = 0xff1fb4ff, COBALT = 0xff8c2a12
-const BODY = 'M22 66C18 36 48 18 84 20c20-6 42 0 56 12 8 8 10 24 6 40-4 18-14 28-30 30-26 6-60 6-78 0-12-4-14-20-16-36z'
-const HEAD = 'M132 30c8-16 34-20 46-6 9 10 9 24 6 36-2 18 6 36 4 56-1 10 8 12 12 6l8 5c-7 15-30 13-30-7 0-18-5-34-14-42-16 6-32-6-34-24-1-9 0-17 2-24z'
-const EAR = 'M140 28c-20-6-32 14-26 38 5 18 20 22 28 6 6-14 8-34-2-44z'
-const TUSK = 'M172 78c6 10 16 13 26 7-9 1-16-4-19-12z'
-const CLOTH = 'M52 21c20-8 44-8 60-1l4 40c-20 8-46 8-66 1z'
-const LEGS = [[36, 0], [62, 1], [104, 1], [126, 0]] as const
-
-type Dot = [x: number, y: number, tone: number]
-/** Fills a drawing with dots: thick where the moon is, thin in the shade. */
-function dots(d: string, per: number, seed: number, tone: number, shade: (x: number, y: number) => number): Dot[] {
-  const [, g] = sheet(1, 1), path = new Path2D(d), r = dice(seed), out: Dot[] = []
-  for (let i = 0; i < per; i++) {
-    const x = r() * 220, y = r() * 160
-    if (r() < shade(x, y) && g.isPointInPath(path, x, y)) out.push([x, y, tone])
-  }
-  return out
-}
-const lit = (top: number, bottom: number) => (_x: number, y: number) => Math.max(0.16, 1 - Math.max(0, y - top) / (bottom - top)) ** 1.4
-const elephant = (k: number) => {
-  const cloth = new Path2D(CLOTH), ear = new Path2D(EAR), [, g] = sheet(1, 1)
-  return {
-    body: [...dots(BODY, 15000 * k, 1, CREAM, lit(10, 112)).filter(([x, y]) => !g.isPointInPath(cloth, x, y) && !g.isPointInPath(ear, x, y)), ...dots(CLOTH, 15000 * k, 2, RED, () => 0.85).filter(([x, y]) => Math.hypot(x - 83, y - 42) > 17),
-      ...dots(CLOTH, 26000 * k, 3, GOLD, (x, y) => { const d = Math.hypot(x - 83, y - 42), a = Math.atan2(y - 42, x - 83); return d < 15 && d > 3.5 && !(d > 7 && d < 12 && Math.cos(a * 8) > 0.25) ? 0.9 : 0 })],
-    head: [...dots(HEAD, 15000 * k, 4, CREAM, lit(4, 150)).filter(([x, y]) => !g.isPointInPath(ear, x, y) && Math.hypot(x - 166, y - 40) > 2.6), ...dots(TUSK, 30000 * k, 5, CREAM, () => 1)],
-    ear: dots(EAR, 15000 * k, 6, CREAM, (x) => 0.14 + Math.max(0, (128 - x) / 24)),
-    legs: LEGS.map(([x], i) => dots(`M${x} 84h22l-2 58h-18z`, 15000 * k, 7 + i, CREAM, (px, y) => (i % 3 ? 0.24 : 0.55) * (1.1 - (px - x) / 30) * (y > 137 ? 1.6 : 1))),
-  }
-}
 const wave = (x: number, T: number) => Math.sin((x / T) * TAU * 2) * 9 + Math.sin((x / T) * TAU * 5 + 1) * 4 + Math.sin((x / T) * TAU * 11 + 2) * 1.5
 
 export function Herd({ call }: { call: number }) {
   const rung = useRef(0), asked = useRef(call)
   if (asked.current !== call) (asked.current = call), (rung.current = -1)
-  const ref = useScene((c, W, H, dpr) => {
+  const ref = useScene((c, W, H, dpr, [beast, calf]: ReturnType<typeof elephant>[]) => {
     const g = c.getContext('2d')!, w = c.width, h = c.height
     const frame = g.createImageData(w, h), ink = new Uint32Array(frame.data.buffer)
     const r = dice(3), small = W < 700, T = Math.max(W * 1.25, 900), base = H * 0.8, dot = Math.max(1, Math.round(dpr * 1.1))
@@ -54,9 +27,8 @@ export function Herd({ call }: { call: number }) {
     const mx = W * (small ? 0.76 : 0.79), my = H * (small ? 0.24 : 0.3), mr = Math.min(76, W * 0.13)
     const moon = Array.from({ length: 7000 }, () => { const a = r() * TAU, d = Math.sqrt(r()); return [Math.cos(a) * d, Math.sin(a) * d, r()] as const })
       .filter(([x, y, k]) => k < 0.25 + 0.75 * Math.max(0, 0.7 - 0.5 * x - 0.5 * y) - (Math.hypot(x + 0.25, y - 0.2) < 0.22 || Math.hypot(x - 0.35, y + 0.3) < 0.15 ? 0.45 : 0))
-    const beast = elephant(small ? 1.3 : 2.4), calf = elephant(small ? 0.45 : 0.8)
     const S = small ? 0.86 : Math.min(1.5, W / 960)
-    const herd = small ? [{ x: 0.3, s: S, b: beast }, { x: 0.05, s: S * 0.55, b: calf }] : [{ x: 0.42, s: S, b: beast }, { x: 0.235, s: S * 0.86, b: beast }, { x: 0.13, s: S * 0.48, b: calf }]
+    const herd = small ? [{ x: 0.3, s: S, b: beast! }, { x: 0.05, s: S * 0.55, b: calf! }] : [{ x: 0.42, s: S, b: beast! }, { x: 0.235, s: S * 0.86, b: beast! }, { x: 0.13, s: S * 0.48, b: calf! }]
     const gap = T / (small ? 3 : 5), tall = H * 0.42
 
     return (t, _dt, p) => {
@@ -114,6 +86,6 @@ export function Herd({ call }: { call: number }) {
       }
       g.putImageData(frame, 0, 0)
     }
-  }, 2)
+  }, 2, (W) => Promise.all(W < 700 ? [paint('elephant', 1.3), paint('elephant', 0.45)] : [paint('elephant', 2.4), paint('elephant', 0.8)]))
   return <canvas ref={ref} className="tc-herd" aria-hidden />
 }
