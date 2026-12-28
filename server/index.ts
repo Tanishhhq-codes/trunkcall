@@ -15,6 +15,8 @@ import { asked, currencyOf, plan, readTalk } from './read.ts'
 import { cap, prime, speak, spent, transcribe, translate, UserError, visitor } from './sarvam.ts'
 import { addWithin, hidden, lasting } from './store.ts'
 import { hook } from './telegram.ts'
+import { mcp } from './mcp.ts'
+import { signIn } from './mcp-auth.ts'
 
 // trunkcall can share the key of the project it sits inside.
 const env = ['.env', '../.env'].find((f) => existsSync(f))
@@ -32,6 +34,10 @@ app.use((_req, res, next) => {
   next()
 })
 app.use('/api', express.json({ limit: '4mb' }), (req, _res, next) => ((req.body ??= {}), next()))
+
+// Claude, Codex and other AI apps connect here. Off unless MCP_INVITE is set.
+app.use(signIn)
+app.use(mcp)
 
 /** Requests one address may make in ten minutes. Raise it only on your own computer, for the evaluation. */
 const RATE = () => (process.env.VERCEL ? 60 : Number(process.env.RATE_PER_10_MIN || 60))

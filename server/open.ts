@@ -15,7 +15,7 @@ import { addWithin, day, get, hidden, lasting, set } from './store.ts'
 import { botLink, codeRight, telegramReady } from './telegram.ts'
 
 const env = (k: string) => process.env[k]?.trim() ?? ''
-const PER_VISITOR = 5, PER_NUMBER = 5
+export const PER_VISITOR = 5, PER_NUMBER = 5
 const flag = async () => (await get<boolean>('public:open')) ?? env('PUBLIC_CALLS') === 'open'
 /** What visitors may do right now. Closed unless calling is set up, limits are kept, and the owner has it open. */
 export async function publicState() {
@@ -36,7 +36,7 @@ const owner = (code: unknown) => { if (!code) return false; guard(code); return 
 
 const MONEY = /\b(otp|one.?time|password|passcode|cvv|pin|upi|bank|account (no|number)|paisa? bhej|send (me )?(money|cash)|gift ?card)\b|ओटीपी|पासवर्ड|पैसे भेज/i
 /** A stranger's words are only passed on if they are neither a threat, abuse, nor a way to get money or codes. */
-async function screen(text: string, person: boolean) {
+export async function screen(text: string, person: boolean) {
   const no = () => { throw new UserError('trunkcall will not pass that message on. No threats, abuse, or asking for money or codes.', 400) }
   // A shop may fairly be asked whether it takes UPI or cards, so the word list is for people only.
   if (person && MONEY.test(text)) no()
@@ -52,7 +52,12 @@ export async function sendCallerCode(o: { mine: unknown }): Promise<{ bot?: stri
   if (!(await publicState()).people) throw new UserError('Calling people is closed right now.', 403)
   const phone = dialable(String(o.mine ?? ''))
   if (!phone) throw new UserError('Enter your full Indian mobile number.')
+  return codeFor(phone)
+}
+/** The free Telegram bot when there is one, otherwise a text message. */
+export async function codeFor(phone: string): Promise<{ bot?: string }> {
   if (telegramReady()) return { bot: await botLink() }
+  if (!verifying()) throw new UserError('This server has no way to check a phone number yet.', 503)
   if (!(await addWithin(`codes:${day()}:${hidden(phone)}`, 1, 3))) throw new UserError('That is enough codes for this number today.', 429)
   if (!(await addWithin(`codes:${day()}`, 1, callCap() * 3))) throw new UserError('No more codes can be sent today.', 429)
   await twilio('Verifications', { To: phone, Channel: 'sms' })
@@ -60,7 +65,7 @@ export async function sendCallerCode(o: { mine: unknown }): Promise<{ bot?: stri
 }
 
 /** Whether this code was given to this number. A right code works once. */
-const otpRight = async (own: string, otp: string) => telegramReady() ? codeRight(own, otp) : (await twilio('VerificationCheck', { To: own, Code: otp })).status === 'approved'
+export const otpRight = async (own: string, otp: string) => telegramReady() ? codeRight(own, otp) : (await twilio('VerificationCheck', { To: own, Code: otp })).status === 'approved'
 const WRONG_CODE = 'That code is not right. Check it and try again.'
 /** Swaps a right code for proof that lasts the day, so that a second try needs no second code. */
 export async function proveCaller(o: { mine: unknown; otp: unknown }) {
@@ -120,7 +125,7 @@ export async function watch(o: { id: unknown; watch: unknown }) {
   else {
     const { read } = await readTalk({ what: placed.what, questions: placed.questions, lines, currency: 'INR' })
     const found = onlyHeardBack(read, placed.questions, lines)
-    out = { state: 'ended', lines, facts: placed.questions.map((q) => ({ label: q.label, value: found.answer[q.id]?.value, quote: found.answer[q.id]?.quote })) }
+    out = { state: 'ended', lines, facts: placed.questions.map((q) => ({ label: q.label, value: found.answer[q.id]?.value, quote: found.answer[q.id]?.quote, sure: found.answer[q.id]?.by === 'shop' })) }
   }
   await set(`result:${id}`, out, 86_400)
   return out

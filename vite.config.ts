@@ -4,5 +4,5 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { port: 5180, proxy: { '/api': 'http://localhost:8790' } },
+  server: { port: 5180, proxy: { '/api': 'http://localhost:8790', '/mcp': 'http://localhost:8790', '/oauth': 'http://localhost:8790', '/.well-known': 'http://localhost:8790' } },
 })
