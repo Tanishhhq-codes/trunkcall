@@ -16,6 +16,8 @@ import { botLink, codeRight, telegramReady } from './telegram.ts'
 
 const env = (k: string) => process.env[k]?.trim() ?? ''
 const PER_VISITOR = 5, PER_NUMBER = 5
+/** Numbers with no daily count limit, once proven to be the caller's own. Kept in the settings, never in the code. */
+const unlimited = (own: string) => env('UNLIMITED_NUMBERS').split(',').some((n) => dialable(n) === own)
 const flag = async () => (await get<boolean>('public:open')) ?? env('PUBLIC_CALLS') === 'open'
 /** What visitors may do right now. Closed unless calling is set up, limits are kept, and the owner has it open. */
 export async function publicState() {
@@ -80,7 +82,11 @@ export async function ringNow(b: Record<string, any>, ip: string) {
   if (await blocked(phone)) throw new UserError('They asked not to be called, so trunkcall will not ring this number.', 403)
   const person = b.kind === 'person', self = !person && b.self === true
   const name = String(b.name ?? '').trim().slice(0, 40), lang: Lang = b.lang === 'en' ? 'en' : 'hinglish', voice = String(b.voice ?? '')
+  // The caller's own number, set only once this request has proven it.
+  let free = ''
   if (!mine) {
+    const claimed = dialable(String(b.mine ?? ''))
+    if (claimed && unlimited(claimed) && signed(`own:${claimed}`, b.proof)) free = claimed
     if (!person && !self && !signed(phone, b.ticket)) throw new UserError('Pick the shop from a fresh search.', 403)
     if (person || self) {
       if (!state.people) throw new UserError('Calling people is closed right now.', 403)
@@ -88,17 +94,19 @@ export async function ringNow(b: Record<string, any>, ip: string) {
       // Checked before the code is used up: "my own phone" must be the number that was proven.
       if (self && own !== phone) throw new UserError('That is not the number you proved is yours.', 403)
       if (!own || !(signed(`own:${own}`, b.proof) || (await otpRight(own, String(b.otp ?? ''))))) throw new UserError(WRONG_CODE, 403)
+      if (unlimited(own)) free = own
       // Counted by number as well as by address, since the proof can be used from anywhere.
-      if (!(await addWithin(`publicby:${day()}:${hidden(own)}`, 1, PER_VISITOR))) throw new UserError(`You can place ${PER_VISITOR} calls a day.`, 429)
+      if (!free && !(await addWithin(`publicby:${day()}:${hidden(own)}`, 1, PER_VISITOR))) throw new UserError(`You can place ${PER_VISITOR} calls a day.`, 429)
     }
     await screen(person ? `${name}: ${String(b.text ?? '')}` : `${name}: ${String(b.what ?? '').slice(0, 120)}. ${asked(b.questions).map((q) => `${q.label}: ${q.hi} / ${q.en}`).join(' ')}`, person)
-    if (!(await addWithin(`public:${day()}:${hidden(ip)}`, 1, PER_VISITOR))) throw new UserError(`You can place ${PER_VISITOR} calls a day.`, 429)
-    if (!(await addWithin(`publicto:${day()}:${hidden(phone)}`, 1, PER_NUMBER))) throw new UserError('trunkcall has rung this number enough today.', 429)
+    if (!free && !(await addWithin(`public:${day()}:${hidden(ip)}`, 1, PER_VISITOR))) throw new UserError(`You can place ${PER_VISITOR} calls a day.`, 429)
+    // Anyone else is still protected from being rung over and over.
+    if (phone !== free && !(await addWithin(`publicto:${day()}:${hidden(phone)}`, 1, PER_NUMBER))) throw new UserError('trunkcall has rung this number enough today.', 429)
   }
   const approval = person
     ? await approveTyped({ phone, to: String(b.to ?? '').trim().slice(0, 40), kind: b.ask ? 'ask' : 'tell', text: String(b.text ?? '').slice(0, 240), answer: 'text', lang, name, voice })
     : await approve({ phone, shop: String(b.to ?? '').slice(0, 120), what: String(b.what ?? '').trim().slice(0, 120), questions: asked(b.questions), lang, name, voice })
-  const id = await placeCall(approval.id)
+  const id = await placeCall(approval.id, undefined, free ? Number.MAX_SAFE_INTEGER : undefined)
   return { id, watch: ticket(id) }
 }
 

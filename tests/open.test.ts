@@ -72,6 +72,17 @@ it('rings again without a new code once a number is proven, up to five calls a d
   vi.setSystemTime(new Date('2026-12-24T06:00:00Z'))
   await expect(again(proof)).rejects.toThrow('code is not right')
 })
+it('gives a listed number no daily count, but still protects whoever it rings', async () => {
+  vi.stubEnv('UNLIMITED_NUMBERS', ME)
+  vi.stubEnv('CALLS_PER_DAY', '1')
+  const { proof } = await proveCaller({ mine: ME, otp: await code() })
+  const ring = (phone: string) => ringNow({ kind: 'person', phone, to: 'Rahul', name: 'TJ', text: 'I will be late', mine: ME, proof }, '1')
+  for (let i = 0; i < 5; i++) await ring(FRIEND)
+  await expect(ring(FRIEND)).rejects.toThrow('rung this number enough')
+  for (let i = 0; i < 6; i++) await ring(`+${ME}`)
+  expect(dialled).toBe(11)
+  await expect(ask('2', { mine: ME, proof: 'made-up' })).rejects.toThrow('limit on calls')
+})
 it('gives no code for a forwarded contact, a foreign number or a message not from Telegram', async () => {
   expect(await share({ phone_number: ME, user_id: 8 })).toContain('someone else')
   expect(await share({ phone_number: ME })).toContain('someone else')

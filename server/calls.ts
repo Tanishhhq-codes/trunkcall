@@ -123,7 +123,7 @@ async function api(base: string, path: string, init: RequestInit = {}) {
 }
 
 /** Places the approved call. What is said comes from the saved approval, so nothing sent along with this request can change it. */
-export async function placeCall(approval: string, until = callUntil()): Promise<string> {
+export async function placeCall(approval: string, until = callUntil(), cap = callCap()): Promise<string> {
   const a = /^[\w-]{36}$/.test(approval) ? await get<Saved>(`approval:${approval}`) : undefined
   if (!a) return refuse('not_approved')
   const { draft, phone } = a
@@ -131,7 +131,7 @@ export async function placeCall(approval: string, until = callUntil()): Promise<
   await settle(phone)
   const opening = script(draft)[0]!
   const why = mayDial({ ...a, used: !!(await get(`used:${a.id}`)) }, words(a), {
-    contacts: draft.kind !== 'person' ? [] : a.typed ? [a.person!] : await contacts(), blocked: (await get(blockedKey(phone))) ? [phone] : [], busy: (await get(busyKey(phone))) ? [phone] : [], today: await placedToday(), cap: callCap(), now: new Date(), until,
+    contacts: draft.kind !== 'person' ? [] : a.typed ? [a.person!] : await contacts(), blocked: (await get(blockedKey(phone))) ? [phone] : [], busy: (await get(busyKey(phone))) ? [phone] : [], today: await placedToday(), cap, now: new Date(), until,
   })
   if (why) return refuse(why)
   // Only our own fixed Hindi wording may replace it, never the AI's: the opening must say it is an AI, and for whom.
@@ -142,7 +142,7 @@ export async function placeCall(approval: string, until = callUntil()): Promise<
   if (!(await claim(`used:${a.id}`, true, APPROVAL_LASTS / 1000))) return refuse('used')
   if (!(await claim(busyKey(phone), 'dialling', 86_400))) return refuse('busy')
   // Counted before dialling, so a crash can never allow extra calls.
-  if (!(await addWithin(`calls:${day()}`, 1, callCap()))) {
+  if (!(await addWithin(`calls:${day()}`, 1, cap))) {
     await remove(busyKey(phone))
     return refuse('cap')
   }
