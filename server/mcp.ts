@@ -15,9 +15,11 @@ import { base, bearer, browser, esc, mcpReady, page, signInFor, type Tester } fr
 import { PER_NUMBER, PER_VISITOR, publicState, screen, ticket, watch } from './open.ts'
 import { findPlaces } from './places.ts'
 import { visitor } from './sarvam.ts'
-import { addWithin, claim, day, get, hidden, set } from './store.ts'
+import { addWithin, claim, day, get, hidden, remove, set } from './store.ts'
 
 const DAY = 86_400
+/** Searches can cost the owner money, so each tester gets this many a day. */
+const SEARCHES = 30
 /** One call waiting for a yes. The number and words themselves are in the approval that calls.ts saved. */
 interface Waiting { user: string; phone: string; who: string; says: string; asks: string[] }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -33,6 +35,11 @@ async function mayStart(t: Tester, phone: string, person: boolean) {
   if ((await placedToday()) >= callCap()) throw new UserError("Today's shared limit on calls is used up. It starts again at midnight India time.", 429)
   if (((await get<number>(`publicby:${day()}:${t.id}`)) ?? 0) >= PER_VISITOR) throw new UserError(`You can place ${PER_VISITOR} calls a day.`, 429)
   if (((await get<number>(`publicto:${day()}:${hidden(phone)}`)) ?? 0) >= PER_NUMBER) throw new UserError('trunkcall has rung this number enough today.', 429)
+}
+
+/** A no is final: the approval link and any later yes find nothing waiting. */
+async function cancel(t: Tester, id: string) {
+  if ((await get<Waiting>(`mcpwait:${id}`))?.user === t.id) await remove(`mcpwait:${id}`)
 }
 
 /** Dials an approved call once. Asking again for the same one returns the call already placed. */
@@ -68,7 +75,10 @@ async function withYes(t: Tester, site: string, ctx: ServerContext, prepare: () 
   const back = ctx.mcpReq.requestState<{ id: string }>()
   if (back?.id) {
     const said = acceptedContent(ctx.mcpReq.inputResponses, 'yes', z.object({ answer: z.string() }))
-    if (said?.answer !== 'Call now') return text('The person did not approve this call, so nothing was dialled. Do not prepare it again unless they ask.')
+    if (said?.answer !== 'Call now') {
+      await cancel(t, back.id)
+      return text('The person did not approve this call, so nothing was dialled. Do not prepare it again unless they ask.')
+    }
     const call = await dial(t, back.id)
     return placed((await get<Waiting>(`mcpwait:${back.id}`))!.who, call)
   }
@@ -118,6 +128,7 @@ function build(t: Tester, site: string) {
     inputSchema: z.object({ what: z.string().min(2).max(80).describe('Kind of business or a business name, such as "motorcycle repair shop"'), near: z.string().min(2).max(80).describe('Area or city, such as "Shastri Nagar, Meerut"'), km: z.number().min(1).max(25).default(5) }),
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, safely(async ({ what, near, km }) => {
+    if (!(await addWithin(`mcpsearch:${day()}:${t.id}`, 1, SEARCHES))) throw new UserError(`You can search ${SEARCHES} times a day.`, 429)
     const found = (await findPlaces(what, near, km)).places.flatMap((p) => { const phone = dialable(p.phone); return phone ? [{ ...p, phone }] : [] }).slice(0, 10)
     if (!found.length) return text(`No business with a phone number was found for "${what}" near ${near}. Try a wider area or other words.`)
     const list = createHash('sha256').update(`${t.id} ${Date.now()} ${what} ${near}`).digest('hex').slice(0, 12)
@@ -202,7 +213,7 @@ mcp.get('/mcp/approve/:id', async (req, res) => {
   if (!UUID.test(id)) return page(res, 'Not found', '<p>This link is not right.</p>', 404)
   if (!t) return void res.redirect(303, await signInFor(id))
   const w = await get<Waiting>(`mcpwait:${id}`)
-  if (!w || w.user !== t.id) return page(res, 'Nothing is waiting', '<p>This call was made for someone else, or it is over an hour old. Ask your AI app to prepare it again.</p>', 404)
+  if (!w || w.user !== t.id) return page(res, 'Nothing is waiting', '<p>This call was made for someone else, it was turned down, or it is over an hour old. Ask your AI app to prepare it again.</p>', 404)
   if (await get(`mcpplaced:${id}`)) return page(res, 'Already placed', '<p>You approved this call. Go back to your AI app for the result.</p>')
   page(res, `Ring ${w.who}?`, `<p>${esc(w.phone)}. This is a real call.</p><p>trunkcall opens with:</p><p class="q">“${esc(w.says)}”</p>${w.asks.length ? `<p>Then:</p><ol class="q">${w.asks.map((a) => `<li>${esc(a)}</li>`).join('')}</ol>` : ''}
 <form method="post"><button name="answer" value="yes">Call now</button><button class="no" name="answer" value="no">Do not call</button></form>`)
@@ -211,7 +222,10 @@ mcp.post('/mcp/approve/:id', express.urlencoded({ extended: false, limit: '2kb' 
   const t = await browser(req), id = String(req.params.id)
   // The cookie is not sent with a form on another site, and this refuses one even if it were.
   if (!t || !UUID.test(id) || (req.get('origin') && req.get('origin') !== base(req))) return page(res, 'Sign in again', '<p>Open the link from your AI app once more.</p>', 403)
-  if (req.body?.answer !== 'yes') return page(res, 'Not called', '<p>Nothing was dialled. You can close this page.</p>')
+  if (req.body?.answer !== 'yes') {
+    await cancel(t, id)
+    return page(res, 'Not called', '<p>Nothing was dialled. You can close this page.</p>')
+  }
   await dial(t, id)
   page(res, 'Calling now', '<p>Go back to your AI app and ask how the call went.</p>')
 })

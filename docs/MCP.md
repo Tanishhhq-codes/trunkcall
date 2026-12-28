@@ -32,10 +32,10 @@ The server dials from what was saved, so the AI cannot change a call after the y
 3. Public calling must be open. **The same switch in Settings closes the site and the MCP server at once.**
 4. On a Vercel preview, tick **Preview** for the settings above and turn off Deployment Protection for that deployment. Otherwise Vercel's own login page answers the AI app.
 
-For a first test set `CALL_ONLY` to your own number. Nothing else can ring then.
+For a first test set `CALL_ONLY` to your own number, plus friends who have agreed, separated by commas. Nothing else can ring then.
 
 ## Limits
-Five calls a day for each tester and to each number, shared with the site. `CALLS_PER_DAY` covers everything together, and calls stop at `CALL_UNTIL`. Messages go through the same abuse check as the site's.
+Five calls a day for each tester and to each number, shared with the site. Each tester gets 30 business searches a day. `CALLS_PER_DAY` covers everything together, and calls stop at `CALL_UNTIL`. Messages go through the same abuse check as the site's.
 
 ## What is kept
 A tester's name and number, for up to 30 days after they last used it, so that trunkcall can ring them. Results and transcripts for a day. This differs from the public site, which does not keep a visitor's number.

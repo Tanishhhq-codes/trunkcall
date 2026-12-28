@@ -181,6 +181,21 @@ it.each(['auto', 'legacy'] as const)('gives an app without forms a link that onl
   expect((await use('get_call')).text).toContain('did not pick up')
 })
 
+it('treats a no on the approval page as final', async () => {
+  const { access_token, cookie } = await connect(), { use } = await app(access_token!)
+  const path = new URL(/http\S+/.exec((await use('call_person', late)).text)![0]).pathname
+  await form(path, { answer: 'no' }, { cookie: cookie! })
+  expect((await form(path, { answer: 'yes' }, { cookie: cookie! })).status).toBe(404)
+  expect(dialled).toHaveLength(0)
+})
+
+it('stops a tester after thirty searches a day', async () => {
+  const { access_token } = await connect(), { use } = await app(access_token!)
+  const search = () => use('find_businesses', { what: 'computer shop', near: 'Meerut' })
+  for (let i = 0; i < 30; i++) expect((await search()).error).toBeFalsy()
+  expect((await search()).text).toContain('30 times a day')
+})
+
 it('prepares nothing that could not be placed: closed, out of hours, abusive, or over five a day', async () => {
   const { access_token } = await connect(), { use, seen } = await app(access_token!, yes)
   await setOpen('secret', false)
