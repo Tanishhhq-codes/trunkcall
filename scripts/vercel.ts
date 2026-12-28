@@ -22,7 +22,8 @@ const headers = {
 writeFileSync(`${out}/config.json`, JSON.stringify({ version: 3, routes: [
   { src: '/(.*)', headers, continue: true },
   { src: '/assets/(.*)', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
-  { src: '/api(?:/.*)?', dest: '/api' },
+  { src: '/(?:api|mcp|oauth)(?:/.*)?', dest: '/api' },
+  { src: '/\\.well-known/oauth-.*', dest: '/api' },
   { handle: 'filesystem' },
 ] }, null, 2))
 console.log(`Ready for Vercel at ${site}`)
