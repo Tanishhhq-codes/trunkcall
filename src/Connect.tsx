@@ -50,6 +50,12 @@ export function Connect() {
   const { how, code } = APPS[app]
   return (
     <Page title="Use it in Claude" sub="Ask Claude or Codex to phone a shop. You approve the number and the words. It brings back the answer." width={1080}>
+      {on === false && (
+        <VStack gap={1} role="status">
+          <Heading level={2} type="display-3" color="accent">Coming soon</Heading>
+          <Text as="p">You cannot connect yet. This is how it will work.</Text>
+        </VStack>
+      )}
       <VStack as="figure" gap={5} className="tc-terminal" aria-label="An example of trunkcall in an AI app">
         <Ascii shape="elephant" level={() => 0} className="tc-terminal-art" />
         <VStack gap={3}>
@@ -65,7 +71,6 @@ export function Connect() {
 
       <VStack gap={4}>
         <Heading level={2} type="display-3">Add trunkcall to your app</Heading>
-        {on === false && <Text as="p" weight="semibold" role="status">Connecting is switched off right now, so these steps will not work yet.</Text>}
         <SegmentedControl label="Your AI app" value={app} onChange={(v) => setApp(v as App)}>
           {Object.entries(APPS).map(([id, a]) => <SegmentedControlItem key={id} value={id} label={a.label} />)}
         </SegmentedControl>

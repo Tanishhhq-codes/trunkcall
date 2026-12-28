@@ -71,7 +71,7 @@ export function HowItWorks() {
       </VStack>
       <VStack gap={2}>
         <Heading level={2}>Use it from Claude or Codex</Heading>
-        <Text as="p" color="secondary" textWrap="pretty">Invited testers can ask their AI app to place a call, and still approve each one. <Link href="#/connect">See how to connect</Link>.</Text>
+        <Text as="p" color="secondary" textWrap="pretty">Coming soon: invited testers will be able to ask their AI app to place a call, and still approve each one. <Link href="#/connect">See how it will work</Link>.</Text>
       </VStack>
       <HStack gap={2} wrap="wrap"><Button size="lg" variant="primary" label="Make a request" onClick={() => go('home')} /><Button size="lg" label="Hear a sample call" onClick={openSample} /></HStack>
       <VStack gap={4} id="today" className="scroll-mt-24 pt-8">
