@@ -47,7 +47,7 @@ const NEXT: [LucideIcon, string, string][] = [
   [MessagesSquare, 'Open-ended conversations', 'Longer calls with no fixed list of questions, such as explaining a problem to a landlord. Today every call has set questions or one set message.'],
 ]
 
-const Steps = ({ items, numbered, pairs }: { items: [LucideIcon, string, string][]; numbered?: boolean; pairs?: boolean }) => (
+export const Steps = ({ items, numbered, pairs }: { items: [LucideIcon, string, string][]; numbered?: boolean; pairs?: boolean }) => (
   <div className={`grid gap-4 sm:grid-cols-2 ${pairs ? '' : 'lg:grid-cols-3'}`}>
     {items.map(([icon, title, body], i) => (
       <VStack key={title} gap={3} className="rounded-3xl border border-[var(--color-border)] p-6">
@@ -68,6 +68,10 @@ export function HowItWorks() {
       <VStack gap={2} id="telegram" className="scroll-mt-24">
         <Heading level={2}>Why it asks for Telegram</Heading>
         <Text as="p" color="secondary" textWrap="pretty">Before trunkcall rings you or someone you know, you share your number with <Link href="https://t.me/Trunkcallbot" isExternalLink>our Telegram bot</Link> and type the code it gives you. This proves the number is yours, so nobody can prank people from behind a stranger’s number. It is free, and one code covers your calls for the day while the page stays open. Practice calls and calls to shops do not need it.</Text>
+      </VStack>
+      <VStack gap={2}>
+        <Heading level={2}>Use it from Claude or Codex</Heading>
+        <Text as="p" color="secondary" textWrap="pretty">Invited testers can ask their AI app to place a call, and still approve each one. <Link href="#/connect">See how to connect</Link>.</Text>
       </VStack>
       <HStack gap={2} wrap="wrap"><Button size="lg" variant="primary" label="Make a request" onClick={() => go('home')} /><Button size="lg" label="Hear a sample call" onClick={openSample} /></HStack>
       <VStack gap={4} id="today" className="scroll-mt-24 pt-8">
@@ -93,7 +97,7 @@ export function HowItWorks() {
   )
 }
 
-const ISSUES = 'https://github.com/Tanishhhq-codes/trunkcall/issues'
+export const ISSUES = 'https://github.com/Tanishhhq-codes/trunkcall/issues'
 const KEPT: [LucideIcon, string, string][] = [
   [Database, 'Kept in this browser', 'Your requests, answers, contacts, your own number, messages, follow-ups and notes are saved in this browser. A number you give the phone on Try it is saved to People, so you need not type it twice. They do not sync. Anyone who can use this browser can see them.'],
   [PhoneCall, 'Sent to the AI', 'What you type or say goes to Sarvam, an Indian AI company, to be understood, translated and checked, and so do practice replies. For a real call, the number, the name you gave and the questions or message go to Sarvam Voice Agents, which also keeps the transcript.'],
@@ -109,6 +113,7 @@ export function Privacy() {
         <Text as="p" color="secondary" textWrap="pretty">For everyone: a scrambled form of your internet address, for up to two days, so that limits are fair. The server has no accounts or adverts. Vercel counts visits to this site, without cookies, and is never sent the link to a call.</Text>
         <Text as="p" color="secondary" textWrap="pretty">For a real call: your approval, with the number and the words, for one hour. Then the questions or message and a scrambled form of the number, for 30 days, so the result can be read. When you place a call from the phone on Try it, the words of the call are also kept for one day. If someone asks not to be called, the scrambled number is kept so that they are never rung again.</Text>
         <Text as="p" color="secondary" textWrap="pretty">When you try it on your own phone: your number, for one hour, and your name, shop name and the words of the call, for one day. Anyone with the link can read those words, but never your number. You can remove them sooner. A scrambled form of the number is kept for up to two days, for the daily limit. Twilio receives your number to text you a code, and keeps its own records. To call yourself, a friend or family, you may instead share your number with our Telegram bot. trunkcall keeps only a scrambled form of it, for up to two days, and Telegram keeps its own records.</Text>
+        <Text as="p" color="secondary" textWrap="pretty">When you connect Claude, Codex or another AI app: your name and number, for up to 30 days after you last used it, so that trunkcall can ring you. The shops it found and the name of whoever you called are kept for one day, and the rest is kept as for any real call. Your AI app also sees what you ask and what was said, and keeps its own records.</Text>
         <Text as="p" color="secondary" textWrap="pretty">Contacts and messages to people are never sent to be stored on this public site. The host, Vercel, keeps its own short-lived technical logs.</Text>
         <Text as="p" color="secondary" textWrap="pretty">Questions, or something of yours to remove? <Link href={ISSUES} isExternalLink>Open an issue on GitHub</Link>. Issues are public, so leave out personal details.</Text>
       </VStack>
