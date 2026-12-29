@@ -58,8 +58,12 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
   const stopWaiting = useRef<() => void>(undefined)
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => (alive.current = true, () => void (alive.current = false)), [])
-  const keepUp = () => end.current?.parentElement?.scrollTo({ top: 1e6 })
-  useEffect(() => void end.current?.parentElement?.scrollTo({ top: 1e6, behavior: 'smooth' }), [turns.length, busy])
+  /** Shows the newest message from its first line, even when it is taller than the phone. */
+  const keepUp = (behavior: ScrollBehavior = 'instant') => {
+    const box = end.current?.parentElement, last = end.current?.previousElementSibling as HTMLElement | null
+    if (box && last) box.scrollTo({ top: Math.min(box.scrollHeight, box.scrollTop + (last.getBoundingClientRect().top - box.getBoundingClientRect().top) / (box.getBoundingClientRect().height / box.offsetHeight || 1) - 8), behavior })
+  }
+  useEffect(() => keepUp('smooth'), [turns.length, busy])
 
   /** The words of the chat, for the AI. Cards are noted by what they show. */
   const log = useRef<{ me?: boolean; text: string }[]>([])
@@ -70,8 +74,10 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
   const run = async (f: () => Promise<void>) => { setBusy(true); await f().catch((e) => bot((e as Error).message)); setBusy(false) }
   /** What is on the screen now, in words. Phone numbers stay out of it. */
   const scene = () => {
+    const best = (score: (s: Found) => number | undefined) => { const all = shops.current.filter((s) => score(s) != null), top = Math.max(...all.map((s) => score(s)!)); return all.length > 1 ? all.filter((s) => score(s) === top).map((s) => s.name).join(' and ') : '' }
+    const rated = best((s) => s.rating), nearest = near.current && best((s) => s.km == null ? undefined : -s.km)
     const j = d.current, want: Partial<Record<Step, string>> = { where: 'Waiting for their area and city.', pick: 'Waiting for them to pick a shop from the list.', who: 'Waiting for the name of the person to call.', number: 'Waiting for the mobile number to call.', name: 'Waiting for their name, which the call says it is for.', mine: 'Waiting for their own mobile number, to send the free code.', confirm: go.current ? 'The plan of the call is shown. Waiting for "Yes, call now", or cancel.' : 'The plan is shown, but real calls are closed, so they can only practise it.' }
-    return [step === 'pick' || (step === 'start' && shops.current.length) ? `Shops found: ${shops.current.map((s, i) => `${i + 1}. ${s.name}${near.current && s.km != null ? `, ${s.km} km away` : ''}${s.rating ? `, rated ${s.rating}` : ''}${dialable(s.phone) ? '' : ', no number'}`).join('; ')}.` : '',
+    return [step === 'pick' || (step === 'start' && shops.current.length) ? `Shops found: ${shops.current.map((s, i) => `${i + 1}. ${s.name}${near.current && s.km != null ? `, ${s.km} km away` : ''}${s.rating ? `, rated ${s.rating}` : ''}${dialable(s.phone) ? '' : ', no number'}`).join('; ')}.${rated ? ` Best rated: ${rated}.` : ''}${nearest ? ` Nearest: ${nearest}.` : ''}` : '',
       step !== 'start' && (j.what ? `They want to ask about ${j.what}${j.questions.length ? ` (${j.questions.map((q) => q.label.toLowerCase()).join(', ')})` : ''}${j.to ? ` at ${j.to}` : ''}.` : j.to ? `They want to send ${j.to} a message${j.text ? `: “${j.text}”` : ''}.` : ''),
       step === 'start' && kept.result, want[step] ?? 'Nothing is waiting.'].filter(Boolean).join(' ')
   }
@@ -107,7 +113,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     list(`Here is what I found near ${got.around}, with their numbers. Which one should I call?`)
   })
   const list = (lead: string) => (note(lead), to('pick', <>
-      <p><Typed text={lead} onGrow={keepUp} /></p>
+      <p><Typed text={lead} onGrow={() => keepUp()} /></p>
       <ol className="tc-found">{shops.current.map((s, i) => (
         <li key={s.id}>
           <button type="button" disabled={!dialable(s.phone)} onClick={() => pick(i)}><b>{i + 1}</b><span><strong>{s.name}</strong><small>{[near.current && s.km != null && `${s.km} km`, s.rating && `${s.rating}★`, s.phone || 'no number listed'].filter(Boolean).join(' · ')}</small><small>{s.address}</small></span></button>
@@ -354,7 +360,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     <div className="tc-app is-call is-chat">
       <div className="tc-chat" role="log" aria-label="Chat with trunkcall">
         {/* Only the newest message can be tapped: an old "Yes" must never ring a newer number. */}
-        {turns.map((t, i) => <div key={i} className={`tc-turn ${t.me ? 'is-you' : ''}`} inert={i < turns.length - 1 || busy}>{!t.me && typeof t.body === 'string' ? <Typed text={t.body} onGrow={keepUp} /> : t.body}</div>)}
+        {turns.map((t, i) => <div key={i} className={`tc-turn ${t.me ? 'is-you' : ''}`} inert={i < turns.length - 1 || busy}>{!t.me && typeof t.body === 'string' ? <Typed text={t.body} onGrow={() => keepUp()} /> : t.body}</div>)}
         {busy && <div className="tc-turn tc-dots" aria-label="Thinking"><i /><i /><i /></div>}
         <div ref={end} />
       </div>

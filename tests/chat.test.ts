@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest'
 
 let reply: object = {}, sent = ''
 vi.mock('../server/sarvam.ts', async (real) => ({ ...(await real<object>()), askJson: async (_s: string, user: string) => ((sent = user), reply) }))
-const { chat, fair } = await import('../server/chat.ts')
+const { chat, fair, tongue } = await import('../server/chat.ts')
 
 it('passes on a natural reply that keeps to the facts', async () => {
   reply = { say: 'City Cycles is rated 4.6, a little better than Sharma. Shall I plan that one?', request: false }
@@ -19,4 +19,7 @@ it('never sends a phone number to the AI, and copes with rubbish', async () => {
   expect(await chat({ text: 'why 98765 43210?', before: [{ me: true, text: '+91 9876543210' }, null, 7], now: '' })).toEqual({ say: '', request: false })
   expect(sent).not.toMatch(/43210/)
   expect(await chat({ text: '', before: 'x', now: null })).toEqual({ say: '', request: false })
+})
+it('answers in the language just used', () => {
+  expect(['which one is the best?', 'bhai tu robot hai kya', 'यह क्या है', 'will the shopkeeper get angry at me lol'].map(tongue)).toEqual(['English', 'Hinglish in Latin letters', 'Hindi in Devanagari', 'English'])
 })
