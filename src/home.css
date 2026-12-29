@@ -21,7 +21,7 @@
 
 .h-home { position: relative; isolation: isolate; overflow-x: clip; }
 .tc-h1 { font-size: var(--t7); letter-spacing: -.05em; line-height: .92; } .tc-h2 { font-size: var(--t6); letter-spacing: -.04em; line-height: .98; }
-.h-bloom { position: fixed; inset: 0; width: 100vw; height: 100lvh; z-index: -1; pointer-events: none; }
+.h-bloom { position: fixed; inset: 0; width: 100vw; height: 100lvh; z-index: -1; pointer-events: none; transition: opacity .25s; }
 .h-plain { position: absolute; inset: 0 0 auto; width: 100%; height: 100svh; z-index: -1; mask: linear-gradient(#000 50%, transparent); }
 .h-mark { position: absolute; width: 0; height: 0; pointer-events: none; }
 

@@ -1,5 +1,6 @@
 import './globals.css'
 import './home.css'
+import './pages.css'
 import { Analytics } from '@vercel/analytics/react'
 import { Theme } from '@astryxdesign/core/theme'
 import { StrictMode } from 'react'

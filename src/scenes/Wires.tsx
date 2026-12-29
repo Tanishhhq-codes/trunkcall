@@ -5,7 +5,7 @@ import { dice, useScene } from './stage.ts'
 
 interface Wire { y0: number; y1: number; sag: number; near: number; amp: number; was: number; phase: number }
 interface Pulse { wire: number; u: number; v: number; tone: string }
-const TONES = ['#ffb91f', '#ffb91f', '#f6ead2', '#ff7a5e']
+const TONES = ['#ffb91f', '#ffb91f', '#f6ead2', '#ffb91f']
 
 /** Each new `burst` sends light down every wire at once. `behind` names the typed elephant that the wires pass behind: it is mostly gaps, so its shape is cut out of them. */
 export function Wires({ burst = 0, behind, className = '' }: { burst?: number; behind?: string; className?: string }) {

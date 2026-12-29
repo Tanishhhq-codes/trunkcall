@@ -23,7 +23,7 @@ export function Bloom() {
     const slots = [...document.querySelectorAll<HTMLElement>('[data-bloom]')]
     const wave = new Float32Array(24), past = new Float32Array(90)
     const pointer: [number, number] = [9, 9]
-    let W = 0, H = 0, raf = 0, last = 0, born = 0, press = 0, over = false, scrolled = scrollY, drift = 0, blow = 0, head = 0, beat = 0, fall = 1, pace = 10, late = 0, soft = false, dpr = 1, shown = true
+    let W = 0, H = 0, raf = 0, last = 0, born = 0, press = 0, over = false, scrolled = scrollY, drift = 0, blow = 0, head = 0, beat = 0, fall = 1, pace = 10, late = 0, soft = false, weak = false, stuck = 0, rest = 0, dpr = 1, shown = true
     let pose: Pose | undefined
 
     const place = (el: HTMLElement): Pose => {
@@ -41,6 +41,8 @@ export function Bloom() {
       const t = ease(a.y / (a.y - b.y))
       return { x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), r: mix(a.r, b.r, t), open: mix(a.open, b.open, t), tiltX: mix(a.tiltX, b.tiltX, t), tiltY: mix(a.tiltY, b.tiltY, t) }
     }
+    /** Nothing moves: by choice, or because this device has no graphics card and every frame would hold up the page. */
+    const calm = () => still.matches || weak
     const size = () => {
       if (W === c.clientWidth && H === c.clientHeight) return
       W = c.clientWidth
@@ -53,10 +55,13 @@ export function Bloom() {
       if (!W || !H) return
       const to = target()
       // It follows the page a little late, as a heavy flower on a stem would.
-      if (!pose || still.matches) pose = { ...to }
+      // Going from one far place to another is a cut. Flying there would cross whatever is being read.
+      if (!pose || calm() || Math.abs(to.y - pose.y) > 2) pose = { ...to }
       const f = 1 - Math.exp(-dt * 9)
       for (const k of ['x', 'r', 'open', 'tiltX', 'tiltY'] as const) pose[k] = mix(pose[k], to[k], f)
       pose.y = mix(pose.y, to.y, 1 - Math.exp(-dt * 16))
+      // It never lags far behind its place, and never stays on screen after its place has left.
+      pose.y = Math.abs(to.y) > 1 + to.r ? to.y : Math.max(to.y - 0.2, Math.min(to.y + 0.2, pose.y))
       const gone = Math.abs(pose.y) > 1 + pose.r * 1.3
       const covered = !!document.elementFromPoint(W / 2, 4)?.closest('[data-cover]') && !!document.elementFromPoint(W / 2, H - 4)?.closest('[data-cover]')
       if (covered) { if (shown) (c.style.visibility = 'hidden'), (shown = false); return }
@@ -74,11 +79,11 @@ export function Bloom() {
       for (let left = dt; left > 0; left -= 1 / 60) past[(head = (head + 1) % 90)] = mix(past[(head + 89) % 90]!, loud, 0.42)
       for (let i = 0; i < 24; i++) {
         const ring = speech.from === 'rim' ? 23 - i : i
-        wave[i] = still.matches ? 0 : past[(head + 90 - Math.round(ring * 1.7)) % 90]!
+        wave[i] = calm() ? 0 : past[(head + 90 - Math.round(ring * 1.7)) % 90]!
       }
       // Loose petals belong to the flower: where it is not, nothing drifts across the words.
       fall = mix(fall, gone ? 0 : 1, 1 - Math.exp(-dt * 4))
-      const age = still.matches ? 9 : (now - born) / 1000
+      const age = calm() ? 9 : (now - born) / 1000
       const arrive = 1 - Math.pow(1 - Math.min(1, age / 1.9), 4)
       flower.draw({ t: now / 1000, pose: { ...pose, r: gone ? 0.001 : pose.r * mix(0.82, 1, arrive), open: pose.open * mix(0.12, 1, arrive), tiltX: pose.tiltX + pointer[1] * -0.1 * press, tiltY: pose.tiltY + pointer[0] * 0.09 * press + (1 - arrive) * -0.9 }, pointer, press, wave, drift, blow, fall, show: Math.min(1, age / 0.5) })
     }
@@ -89,15 +94,24 @@ export function Bloom() {
         born ||= now
         paint(now, Math.min(0.12, gap / 1000))
         last = now
+        if (gap > 220 && gap < 3000) { if (++stuck > 3) { weak = true; soft = true; W = 0; return once() } } else stuck = 0
         // A device that cannot keep up first gets a softer picture, then fewer of them. The page always comes first.
         late = mix(late, Math.max(performance.now() - from, pace > 10 ? 0 : gap < 400 ? gap : 0), 0.12)
         if (late > 34 && !soft) (soft = true), (late = 0), (W = 0)
-        else if (late > 40 && pace < 100) pace = 100
+        else if (late > 40 && pace < 100) (pace = 100), (late = 0)
+        else if (pace >= 100 && gap > pace * 1.6 && pace < 900) pace *= 1.5
       }
       wake()
     }
-    const wake = () => { if (!raf && !document.hidden && !still.matches) raf = requestAnimationFrame(loop) }
-    const once = () => { if (still.matches) (born ||= 1), paint(6000, 0.02) }
+    const wake = () => { if (!raf && !document.hidden && !calm()) raf = requestAnimationFrame(loop) }
+    const once = () => {
+      if (weak) {
+        // One still picture, drawn when the page has come to rest.
+        c.style.opacity = '0'
+        clearTimeout(rest)
+        rest = window.setTimeout(() => { paint(6000, 0.02); c.style.opacity = '' }, 200)
+      } else if (still.matches) (born ||= 1), paint(6000, 0.02)
+    }
     const move = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return
       pointer[0] = (e.clientX / innerWidth * 2 - 1) * (innerWidth / innerHeight)
@@ -116,6 +130,7 @@ export function Bloom() {
     wake()
     return () => {
       cancelAnimationFrame(raf)
+      clearTimeout(rest)
       c.removeEventListener('webglcontextlost', lost)
       removeEventListener('pointermove', move)
       removeEventListener('scroll', once)

@@ -5,7 +5,7 @@ import { mic } from '../voice.ts'
 import { sheet, useScene } from './stage.ts'
 
 const RAMP = ' .·:;+=xoX#%@'
-const RED = '#ff5a40', GOLD = '#ffb91f', CREAM = '#f6ead2'
+const GOLD = '#ffb91f', CREAM = '#f6ead2'
 
 /** `level`, if given, is read every frame: how loud the line is, 0 to 1. */
 export function Ascii({ shape, live = false, level, className = '' }: { shape: 'elephant' | 'ball'; live?: boolean; level?: () => number; className?: string }) {
@@ -22,7 +22,7 @@ export function Ascii({ shape, live = false, level, className = '' }: { shape: '
     const face = FACE.map(([d, tone]) => [new Path2D(d), tone] as const), dial = new Path2D(DIAL.path)
     let loud = 0, turn = 0
     // Characters are stamped from a sheet: far cheaper than writing each one.
-    const tones = [CREAM, GOLD, RED], cw = Math.ceil(cell * dpr), ch = Math.ceil(high * dpr), [stamps, q] = sheet(cw * RAMP.length, ch * 3)
+    const tones = [CREAM, GOLD, shape === 'ball' ? '#d9770f' : '#b4bbd8'], cw = Math.ceil(cell * dpr), ch = Math.ceil(high * dpr), [stamps, q] = sheet(cw * RAMP.length, ch * 3)
     q.font = `700 ${high * dpr * 0.94}px ${early.current ? '' : '"Courier Prime", '}monospace`
     early.current = false
     q.textAlign = 'center'

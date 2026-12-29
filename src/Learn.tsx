@@ -8,6 +8,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { Database, Map, PhoneCall, Trash2, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { openSample } from './Home.tsx'
+import { Hear } from './Hear.tsx'
 import { useHealth } from './health.ts'
 import { go, newCall, Page } from './ui.tsx'
 import { Mascot } from './Elephant.tsx'
@@ -41,16 +42,8 @@ const TODAY: [string, string][] = [
   ['Not built yet', 'Bookings, and open-ended calls to other people. Practice calls to your own phone from an AI app are open-ended already.'],
 ]
 
-export const Steps = ({ items, numbered, pairs }: { items: [LucideIcon, string, string][]; numbered?: boolean; pairs?: boolean }) => (
-  <div className={`grid gap-4 sm:grid-cols-2 ${pairs ? '' : 'lg:grid-cols-3'}`}>
-    {items.map(([icon, title, body], i) => (
-      <VStack key={title} gap={3} className="rounded-3xl border border-[var(--color-border)] p-6">
-        <HStack gap={3} vAlign="center"><Icon icon={icon} color="accent" />{numbered && <Text color="secondary" hasTabularNumbers>0{i + 1}</Text>}</HStack>
-        <Heading level={3}>{title}</Heading>
-        <Text as="p" color="secondary" textWrap="pretty">{body}</Text>
-      </VStack>
-    ))}
-  </div>
+export const Steps = ({ items }: { items: [LucideIcon, string, string][] }) => (
+  <dl className="p-lines">{items.map(([icon, title, body]) => <div key={title}><dt><Icon icon={icon} color="accent" />{title}</dt><dd>{body}</dd></div>)}</dl>
 )
 
 const Faq = () => <CollapsibleGroup>{FAQ.map(([q, a]) => <Collapsible key={q} value={q} defaultIsOpen={false} trigger={<Text weight="semibold" type="large">{q}</Text>}><Text as="p" color="secondary" textWrap="pretty" className="pb-3">{a}</Text></Collapsible>)}</CollapsibleGroup>
@@ -64,7 +57,7 @@ export function HowItWorks() {
       <section id="safety" aria-labelledby="safety-t" className="tc-how">
         <h2 id="safety-t" className="tc-h2">Rules it never breaks.</h2>
         <ul>
-          {rules(until).map(([rule, why]) => <li key={rule}><h3>{rule}</h3><p>{why}</p></li>)}
+          {rules(until).map(([rule, why]) => <li key={rule}><h3>{rule}</h3><div><p>{why}</p>{rule === 'It says it is an AI.' && <Hear src="/voice/sample-0.mp3" label="Hear the first sentence" />}{rule === 'No proof, no answer.' && <Hear src="/voice/sample-1.mp3" label="Hear an answer it accepts" />}</div></li>)}
           <li id="telegram"><h3>No anonymous calls.</h3><p>Before it rings anyone for you, you prove your own number with a free code from <Link href="https://t.me/Trunkcallbot" isExternalLink>our Telegram bot</Link>. On this site one code lasts the day. An AI app needs one about once a month.</p></li>
         </ul>
       </section>
@@ -91,7 +84,7 @@ const KEPT: [LucideIcon, string, string][] = [
 export function Privacy() {
   return (
     <Page title="Privacy" sub="What trunkcall keeps, what it sends, and how to delete it." width={880}>
-      <Steps items={KEPT} pairs />
+      <Steps items={KEPT} />
       <VStack gap={3}>
         <Heading level={2}>What the server keeps</Heading>
         <Text as="p" color="secondary" textWrap="pretty">For everyone: a scrambled form of your internet address, for up to two days, so that limits are fair. The server has no accounts or adverts. Vercel counts visits to this site, without cookies, and is never sent the link to a call.</Text>

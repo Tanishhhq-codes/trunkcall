@@ -1,5 +1,6 @@
 /** One example request followed through the six Sarvam products. Scrolling carries it from one to the next. */
 import { useEffect, useRef, useState } from 'react'
+import { Hear, Voices } from './Hear.tsx'
 import { onScroll, through } from './reveal.tsx'
 
 const STAGES = [['Saaras', 'hears you'], ['Mayura', 'speaks their language'], ['Sarvam 105B', 'works out what to ask'], ['Voice Agents', 'rings the shop'], ['Bulbul', 'speaks like a person'], ['Prism', 'checks they meant it']] as const
@@ -11,7 +12,7 @@ const SHOWS = [
   <List script of={[['தமிழ்', 'Final price எவ்ளோ?'], ['বাংলা', 'Final price-টা কত?'], ['मराठी', 'Final price किती?']]} />,
   <List of={[['Price', 'final price kitna hoga'], ['Today', 'aaj ho jayega kya'], ['Time', 'kitna time lagega']]} />,
   <><div className="h-ring" aria-hidden><i /><i /><i /><b /></div><Words text="Sharma Auto is ringing" /></>,
-  <><Words text="“Namaste, main ek AI assistant bol rahi hoon…”" /><Wave n={60} /></>,
+  <><Words text="“Namaste, main ek AI assistant bol rahi hoon…”" /><Voices /></>,
   <dl className="h-odds">{([['“Barah sau, final.”', 97], ['“Dekhte hain, hazaar ke aaspaas.”', 4]] as const).map(([k, v], i) => <div key={k}><dt>{k}</dt><dd style={{ '--w': `${v}%`, animationDelay: `${i * 0.15}s` } as React.CSSProperties}><i /><span>{`${v}% firm`}</span></dd></div>)}</dl>,
 ]
 
@@ -27,7 +28,7 @@ export function Relay() {
         <ol className="h-models">
           {STAGES.map(([model, does], i) => <li key={model}><button type="button" aria-pressed={i === at} onClick={() => to(i)}><strong>{model}</strong><span>{does}</span></button></li>)}
         </ol>
-        <div className="h-show" key={at}>{SHOWS[at]}<small>Example</small></div>
+        <div className="h-show" key={at}>{SHOWS[at]}<small>Example</small>{at === 3 && <Hear src="/voice/sample-0.mp3" label="Hear it introduce itself" />}{at === 5 && <Hear src="/voice/sample-1.mp3" label="Hear a firm answer" />}</div>
       </div>
       <span data-wire className="h-mark is-relay" />
     </section>

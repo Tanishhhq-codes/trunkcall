@@ -1,7 +1,6 @@
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { Card } from '@astryxdesign/core/Card'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { Heading } from '@astryxdesign/core/Heading'
@@ -21,6 +20,7 @@ import { callingHours, callable, clockTime, history, isDue, openingLine, recomme
 import { currencyName, money } from '../shared/money.ts'
 import { askAgain, readCall, work } from './caller.ts'
 import { callVoice, spokenBy, voiceOf, VOICES } from '../shared/voices.ts'
+import { Hear } from './Hear.tsx'
 import { useHealth } from './health.ts'
 import { Practice } from './Practice.tsx'
 import { addTask, editJob, editShop, id, newShop, note, removeJob, setSettings, today, useData } from './store.ts'
@@ -203,9 +203,10 @@ function GoAhead({ job, practise }: { job: Job; practise: (s: Shop) => void }) {
   }
   if (!picked.length) return null
   const names = picked.map((x) => x.name)
+  const voice = job.sample ? VOICES[0]! : live ? callVoice(s.speaker, health?.voices?.shop) : voiceOf(s.speaker)
   return (
-    <Card padding={8}>
-      <VStack gap={5}>
+    <section className="p-ask">
+      <VStack gap={8}>
         <VStack gap={2}>
           <Heading level={2} type="display-3" textWrap="balance">{names.length > 1 ? `Call these ${names.length} shops?` : `Call ${names[0]}?`}</Heading>
           {names.length > 1 && <Text as="p" color="secondary" textWrap="pretty">{`${names.slice(0, -1).join(', ')} and ${names.at(-1)}`}</Text>}
@@ -227,7 +228,8 @@ function GoAhead({ job, practise }: { job: Job; practise: (s: Shop) => void }) {
         )}
         <VStack gap={1}>
           <Text type="label">It starts every call with</Text>
-          <Text as="p" type="large" weight="semibold" color="accent" textWrap="pretty" className="rounded-container border border-[var(--color-border)] p-4">{`“${spokenBy(job.sample ? VOICES[0]! : live ? callVoice(s.speaker, health?.voices?.shop) : voiceOf(s.speaker), openingLine(job, job.sample ? 'hinglish' : s.lang, job.sample ? '' : s.name, job.sample ? '' : names[0]))}”`}</Text>
+          <Text as="p" textWrap="pretty" className="p-says">{`“${spokenBy(voice, openingLine(job, job.sample ? 'hinglish' : s.lang, job.sample ? '' : s.name, job.sample ? '' : names[0]))}”`}</Text>
+          <Hear src={job.sample ? '/voice/sample-0.mp3' : `/voice/meet-${voice.id}.mp3`} label={job.sample ? 'Hear it said' : `Hear ${voice.name}`} />
         </VStack>
         {job.sample ? <HStack><Button size="lg" label="Approve and hear the calls" variant="primary" onClick={() => void start()} /></HStack>
           : live ? (
@@ -246,7 +248,7 @@ function GoAhead({ job, practise }: { job: Job; practise: (s: Shop) => void }) {
             </VStack>
           )}
       </VStack>
-    </Card>
+    </section>
   )
 }
 
@@ -266,36 +268,19 @@ function Verdict({ j, r, choose }: { j: Job; r: ReturnType<typeof recommend>; ch
   const rated = r.rated && r.rated !== best && r.rated.rating! > (best.rating ?? 0) ? r.rated : undefined
   const others = [faster && { s: faster, title: faster === rated ? 'Faster and better rated' : 'Faster', big: String(faster.answer[tq!.id]!.value) }, rated && rated !== faster && { s: rated, title: 'Better rated', big: `${rated.rating} ★` }].filter((x) => !!x)
   return (
-    <VStack gap={4}>
-      <VStack gap={4} className={others.length ? 'lg:grid lg:grid-cols-3' : ''}>
-        <StackItem className="lg:col-span-2">
-          <Card padding={8} height="100%" className="bg-accent-bg text-on-accent">
-            <VStack gap={6} vAlign="between" height="100%">
-              <VStack gap={1}>
-                <Text type="large" weight="semibold" color="inherit">{j.chosen ? `You chose ${j.shops.find((s) => s.id === j.chosen)?.name ?? best.name}` : 'Best pick'}</Text>
-                <Text as="p" type="display-1" color="inherit" hasTabularNumbers wordBreak="break-word">{price(j.shops.find((s) => s.id === j.chosen) ?? best) ?? 'Yes'}</Text>
-              </VStack>
-              {!j.chosen && <HStack><Button size="lg" variant={'ink' as 'primary'} label={`Go with ${best.name}`} onClick={() => choose(best.id)} /></HStack>}
-            </VStack>
-          </Card>
-        </StackItem>
-        {others.length > 0 && (
-          <VStack gap={4}>
-            {others.map(({ s, title, big }) => (
-              <Card key={title} padding={6} height="100%">
-                <VStack gap={4} vAlign="between" height="100%">
-                  <VStack gap={0.5}><Text color="secondary">{title}</Text><Text weight="semibold" type="large">{s.name}</Text></VStack>
-                  <Text as="p" type="display-2" wordBreak="break-word">{big}</Text>
-                  {price(s) && <Text color="secondary" hasTabularNumbers>{price(s)}</Text>}
-                </VStack>
-              </Card>
-            ))}
-          </VStack>
-        )}
-      </VStack>
-      <Text as="p" type="large" color="secondary" textWrap="pretty">{r.why}</Text>
-      <HStack><ShareSlip job={j} /></HStack>
-    </VStack>
+    <section className="p-verdict">
+      <div className="p-pick">
+        <Text as="p" type="large" weight="semibold">{j.chosen ? `You chose ${j.shops.find((s) => s.id === j.chosen)?.name ?? best.name}` : 'Best pick'}</Text>
+        <p className="p-price"><span>{price(j.shops.find((s) => s.id === j.chosen) ?? best) ?? 'Yes'}</span></p>
+        <Text as="p" type="large" color="secondary" textWrap="pretty">{r.why}</Text>
+        <HStack gap={3} wrap="wrap">{!j.chosen && <Button size="lg" variant="primary" label={`Go with ${best.name}`} onClick={() => choose(best.id)} />}<ShareSlip job={j} /></HStack>
+      </div>
+      {others.length > 0 && (
+        <ul className="p-others">
+          {others.map(({ s, title, big }) => <li key={title}><span>{title}</span><strong>{big}</strong><span>{s.name}</span>{price(s) && <span>{price(s)}</span>}</li>)}
+        </ul>
+      )}
+    </section>
   )
 }
 

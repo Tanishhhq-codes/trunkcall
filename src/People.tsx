@@ -1,7 +1,6 @@
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { Card } from '@astryxdesign/core/Card'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { Heading } from '@astryxdesign/core/Heading'
 import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout'
@@ -18,6 +17,7 @@ import { callingHours, dialable, type Lang, type Line } from '../shared/core.ts'
 import { callVoice, spokenBy, voiceOf } from '../shared/voices.ts'
 import { personalOpening, start, step, type FlowEvent, type State } from '../shared/flow.ts'
 import { hear, matches, messageLine, personResult, type Contact, type Message, type MessageStatus, type PersonResult } from '../shared/person.ts'
+import { Hear } from './Hear.tsx'
 import { useHealth } from './health.ts'
 import { callPerson, finishMessage } from './messages.ts'
 import { Paper } from './Paper.tsx'
@@ -212,8 +212,8 @@ export function MessageView({ m }: { m: Message }) {
           </Group>
         </VStack>
       ) : (
-        <Card padding={8}>
-          <VStack gap={5}>
+        <div>
+          <VStack gap={6}>
             <HStack hAlign="between" vAlign="start" gap={3}>
               <VStack gap={1}><Heading level={2}>{contact.name}</Heading><Text type="supporting">{about(contact)}</Text></VStack>
               <Button size="sm" variant="ghost" label="Someone else" onClick={() => editMessage(m.id, { contact: undefined, to: '' })} />
@@ -226,8 +226,8 @@ export function MessageView({ m }: { m: Message }) {
               <SegmentedControl label="Language to start in" value={s.lang} onChange={(v) => setSettings({ lang: v as Lang })}><SegmentedControlItem value="hinglish" label="Hinglish" /><SegmentedControlItem value="en" label="English" /></SegmentedControl>
             </HStack>
             {ready ? (
-              <VStack gap={3} className="rounded-container border border-[var(--color-border)] p-4">
-                <VStack gap={1}><Text type="label">It starts with</Text><Text as="p" weight="semibold" textWrap="pretty">{`“${spokenBy(health?.personal ? callVoice(s.speaker, health.voices?.person) : voiceOf(s.speaker), personalOpening(s.name, s.lang))}”`}</Text></VStack>
+              <VStack gap={3} className="p-quote">
+                <VStack gap={1}><Text type="label">It starts with</Text><Text as="p" weight="semibold" textWrap="pretty">{`“${spokenBy(health?.personal ? callVoice(s.speaker, health.voices?.person) : voiceOf(s.speaker), personalOpening(s.name, s.lang))}”`}</Text><Hear src={`/voice/meet-${(health?.personal ? callVoice(s.speaker, health.voices?.person) : voiceOf(s.speaker)).id}.mp3`} label={`Hear ${(health?.personal ? callVoice(s.speaker, health.voices?.person) : voiceOf(s.speaker)).name}`} /></VStack>
                 <VStack gap={1}><Text type="label">Only if they say yes</Text><Text as="p" weight="semibold" color="accent" wordBreak="break-word">{messageLine(s.name.trim(), m.kind, m.text, s.lang)}</Text></VStack>
               </VStack>
             ) : <Text type="supporting">{!m.text.trim() ? 'Write the message first.' : 'Add your name. The call has to say who it is from.'}</Text>}
@@ -239,7 +239,7 @@ export function MessageView({ m }: { m: Message }) {
             </HStack>
             <Text type="supporting">{!real ? health?.public?.people ? 'In practice, you answer as them and no phone rings.' : 'You answer as them, and no phone rings. Real calls to people are closed right now.' : !callingHours(new Date(), health?.until) ? `trunkcall calls between 10 am and ${(health?.until ?? 19) - 12} pm India time only.` : !s.code ? 'Enter your calling code in Settings first.' : !dialable(contact.phone) ? 'This contact needs a full Indian phone number.' : 'A real call. It says these words and nothing else on your behalf.'}</Text>
           </VStack>
-        </Card>
+        </div>
       )}
       {practising && contact && <PracticeMessage m={current().messages.find((x) => x.id === m.id) ?? m} contact={contact} close={() => setPractising(false)} />}
       {reading && <Dialog isOpen onOpenChange={() => setReading(false)} width={640}><Layout height="auto" header={<DialogHeader title={contact?.name ?? m.to} onOpenChange={() => setReading(false)} />} content={<LayoutContent padding={4}><Transcript lines={m.lines} shop={contact?.name ?? m.to} /></LayoutContent>} /></Dialog>}

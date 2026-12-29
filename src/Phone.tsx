@@ -15,7 +15,9 @@ import { voiceOf } from '../shared/voices.ts'
 import { tongueOf } from '../shared/tongues.ts'
 import { LanguagePicker, languageName } from './LanguagePicker.tsx'
 import { VoicePicker } from './VoicePicker.tsx'
-import { hush, useRecorder } from './voice.ts'
+import { chatter } from './Hear.tsx'
+import { speech } from './scenes/Bloom.tsx'
+import { hush, mic, useRecorder } from './voice.ts'
 
 type Screen = 'home' | 'languages' | 'practice' | 'voices' | 'ask' | 'plan' | 'ringing' | 'call'
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -38,6 +40,11 @@ function Call({ job, onAgain }: { job: Job; onAgain: () => void }) {
   const ended = useRef(0)
   if (c.over && !ended.current) ended.current = Math.max(1, c.seconds())
   useTime()
+  const talking = useRef(false)
+  talking.current = c.speaking
+  // The flower behind the phone opens with the caller's voice, and answers to yours from its rim.
+  useEffect(() => { speech.level = () => (talking.current ? chatter() : mic.level); return () => void (speech.level = () => 0) }, [])
+  useEffect(() => void (speech.from = c.speaking ? 'centre' : 'rim'), [c.speaking])
   const foot = useRef<HTMLDivElement>(null)
   useEffect(() => void foot.current?.parentElement?.scrollTo({ top: 1e6, behavior: 'smooth' }), [c.lines.length, chat, c.busy])
   const said = c.lines.at(-1)!, on = rec.state === 'recording'

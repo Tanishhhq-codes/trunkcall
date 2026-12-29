@@ -43,7 +43,7 @@ export function Stage({ job, shop, queued }: { job: Job; shop: Shop; queued: Sho
   }))
   return (
     <VStack className="min-h-full" vAlign="between" gap={6}>
-      <HStack hAlign="center" vAlign="center" gap={3} wrap="wrap" className="px-5 pt-8">
+      <HStack hAlign="center" vAlign="center" gap={3} wrap="wrap" className="px-5 pt-24">
         <StatusDot variant="warning" label="On the call" isPulsing />
         <Text weight="semibold">{shop.name}</Text>
         <Timer from={shop.at} />

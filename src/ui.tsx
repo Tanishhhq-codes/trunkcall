@@ -1,6 +1,5 @@
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Heading } from '@astryxdesign/core/Heading'
-import { Layout, LayoutContent } from '@astryxdesign/core/Layout'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
@@ -9,6 +8,7 @@ import { Mascot } from './Elephant.tsx'
 import { SiteFooter } from './Footer.tsx'
 import { far as inUnits } from '../shared/money.ts'
 import { load } from './pages.ts'
+import { Rise } from './reveal.tsx'
 import { zone } from './store.ts'
 import { hush } from './voice.ts'
 
@@ -60,24 +60,20 @@ export const usePath = () =>
 export const go = (to: string) => void (location.hash === `#/${to}` ? toAnchor() : (location.hash = `/${to}`))
 export const newCall = () => go('home#ask')
 
+/** Every inner page. Narrow ones keep their title beside what you are reading; wide ones open with it. */
 export const Page = ({ title, sub, actions, width = 1080, children }: { title: string; sub?: string; actions?: ReactNode; width?: number; children: ReactNode }) => (
-  <VStack gap={0} className="tc-page">
-  <Layout height="auto" contentWidth={width} content={
-    <LayoutContent padding={6}>
-      <VStack gap={8} className="pt-6 pb-4">
-        <HStack gap={4} vAlign="end" hAlign="between" wrap="wrap">
-          <VStack gap={2}>
-            <Heading level={1} type="display-2" wordBreak="break-word">{title}</Heading>
-            {sub && <Text as="p" color="secondary" textWrap="pretty">{sub}</Text>}
-          </VStack>
-          {actions && <HStack gap={2} wrap="wrap">{actions}</HStack>}
-        </HStack>
-        {children}
-      </VStack>
-    </LayoutContent>
-  } />
-  <SiteFooter />
-  </VStack>
+  <div className="tc-page">
+    <div className={`p-page h-grid ${width <= 880 ? 'is-split' : ''}`}>
+      <header className="p-head">
+        <Rise as="h1" className="p-title" lines={[title]} />
+        {sub && <p className="p-sub">{sub}</p>}
+        {actions && <div className="p-actions">{actions}</div>}
+      </header>
+      <svg className="p-wire" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden><path d="M0 8C300 70 760 64 1200 4" pathLength="1" /></svg>
+      <div className="p-body">{children}</div>
+    </div>
+    <SiteFooter />
+  </div>
 )
 
 export const Group = ({ title, count, children }: { title: string; count?: number; children: ReactNode }) => (

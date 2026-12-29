@@ -8,7 +8,12 @@ import { SiteFooter } from './Footer.tsx'
 import { useHealth, type Health } from './health.ts'
 import { ISSUES } from './Learn.tsx'
 import { Carries, Finds, Moving, Prints, Rings } from './Moves.tsx'
+import { Hear } from './Hear.tsx'
 import { Paper } from './Paper.tsx'
+import { Rise } from './reveal.tsx'
+import { recording, SCRIPTS } from './script.ts'
+import { current } from './store.ts'
+import { hush, say } from './voice.ts'
 import { Ascii } from './scenes/Ascii.tsx'
 import { Wires } from './scenes/Wires.tsx'
 import { SlipRow } from './Slip.tsx'
@@ -60,7 +65,7 @@ function Hero({ health }: { health?: Health }) {
       <Wires burst={plugs} behind=".tc-mcp-elephant canvas" className="tc-mcp-wires" />
       <div className="tc-mcp-in">
         <header>
-          <h1 id="mcp-title" className="tc-h1">Give your AI a phone.</h1>
+          <Rise as="h1" id="mcp-title" className="h-t8" lines={['Give your AI', 'a phone.']} />
           <p>Add trunkcall to Claude, Codex or Cursor. Your AI rings real shops and people in India, once you say yes, and tells you what they said.</p>
         </header>
         <div className="tc-mcp-board">
@@ -73,7 +78,7 @@ function Hero({ health }: { health?: Health }) {
                 </button>
               ))}
             </div>
-            <div className="tc-mcp-panel tc-glass" key={id}>
+            <div className="tc-mcp-panel" key={id}>
               <p>{app.how}</p>
               <div className="tc-mcp-code">{id === 'code' && <PixelElephant />}<pre tabIndex={0} aria-label={`What to paste for ${app.label}`}><code>{app.code}</code></pre></div>
               <CopyButton main text={app.code} label={app.code === address ? 'Copy the address' : app.code.startsWith('{') ? 'Copy the settings' : 'Copy the command'} />
@@ -104,7 +109,7 @@ function Film() {
     film.current!.play().catch((e: Error) => e.name === 'NotAllowedError' && setStopped(true))
   }, [seen, stopped])
   return (
-    <figure className={`tc-wrap tc-film is-${cut}`}>
+    <figure className={`tc-film is-${cut}`}>
       <div>
         <video ref={film} src={`/film/${cut}.mp4`} poster={`/film/${cut}.jpg`} muted loop playsInline preload="none" aria-label="Silent example with made-up shops. Someone connects trunkcall to their AI and asks for the price of a 1TB SSD. They approve the call, a shop answers ₹5,200, in stock, with a three year warranty. Then trunkcall tells Rahul they will be ten minutes late." />
       </div>
@@ -116,8 +121,8 @@ function Film() {
 /** How far the example has got. It stops at "ask" until you answer. */
 const STEPS = ['say', 'find', 'ask', 'ring', 'talk', 'done'] as const
 type Step = (typeof STEPS)[number] | 'no'
-const LASTS: Partial<Record<Step, number>> = { say: 1500, find: 1700, ring: 2600, talk: 5200 }
-const TALK = [['trunkcall', 'Namaste, main TJ ki taraf se ek AI assistant bol raha hoon. Full service kitne ki hogi?'], ['Shop', 'Full service saade chaar sau.'], ['trunkcall', 'Aur aaj ho jayegi?'], ['Shop', 'Haan, shaam tak ho jayegi.']] as const
+const LASTS: Partial<Record<Step, number>> = { say: 1500, find: 1700, ring: 2600 }
+const TALK = SCRIPTS['Sample Motors']!.lines
 
 function Demo() {
   const [step, setStep] = useState<Step>('say'), [seen, setSeen] = useState(false)
@@ -133,30 +138,42 @@ function Demo() {
     const t = setTimeout(() => setStep(STEPS[STEPS.indexOf(step as 'say') + 1]!), ms)
     return () => clearTimeout(t)
   }, [step, seen])
+  // The call is a real recording. With the sound off, the same words go by at reading pace.
+  const [line, setLine] = useState(0)
+  useEffect(() => {
+    if (step !== 'talk') return
+    let gone = false
+    const off = current().settings.voice === 'off'
+    void (async () => {
+      for (let i = 0; i < TALK.length && !gone; i++) { setLine(i); await say(TALK[i]!.text, off ? 'off' : 'device', 'hinglish', TALK[i]!.who, off ? undefined : recording(TALK[i]!)) }
+      if (!gone) setStep('done')
+    })()
+    return () => { gone = true; hush() }
+  }, [step])
   const past = (s: Step) => step === 'no' ? s !== 'ring' && s !== 'talk' && s !== 'done' : STEPS.indexOf(step as 'say') >= STEPS.indexOf(s as 'say')
   const over = step === 'done' || step === 'no'
   return (
     <section className="tc-wrap tc-mcp-demo" aria-labelledby="demo-t">
-      <div className="tc-mcp-head"><h2 id="demo-t" className="tc-h2">It asks you before it rings anyone.</h2><p>Try it here. The shop is made up, and no phone rings.</p></div>
+      <div className="tc-mcp-head"><h2 id="demo-t" className="tc-h2">It asks you before it rings anyone.</h2><p>Try it here and hear the call. The shop is made up, and no phone rings.</p></div>
       <div className="tc-mcp-window" ref={box}>
         <div className="tc-mcp-chat" role="log" aria-label="Example chat">
-          <p className="is-you">Ask a cycle shop near Andheri what a full service costs, and if it can be done today.</p>
+          <p className="is-you">Ask a bike shop near Andheri what a full service costs, and how long it takes.</p>
           {past('find') && <p className="tc-mcp-tool"><code>find_businesses</code>{step === 'find' ? 'Looking near Andheri…' : 'Found 3 shops with phone numbers'}</p>}
           {past('ask') && (
             <div className="tc-mcp-yes">
-              <strong>Ring Sharma Cycle Works?</strong>
-              <span>It will ask the price, and whether it can be done today.</span>
-              {step === 'ask' ? <div className="tc-row-of"><button type="button" className="tc-pill is-main" onClick={() => (ring(), setStep('ring'))}>Call now</button><button type="button" className="tc-pill" onClick={() => setStep('no')}>Do not call</button></div>
+              <strong>Ring Sample Motors?</strong>
+              <span>It will ask the price, the time and whether they pick the bike up.</span>
+              {step === 'ask' ? <div className="tc-row-of"><button type="button" className="tc-pill is-main" onClick={() => (hush(), ring(), setStep('ring'))}>Call now</button><button type="button" className="tc-pill" onClick={() => setStep('no')}>Do not call</button></div>
                 : <em>{step === 'no' ? 'You said no' : 'You said yes'}</em>}
             </div>
           )}
           {step === 'no' && <p>Nothing was dialled, and I won’t ask again unless you do.</p>}
-          {step === 'done' && <p>A full service is ₹450, and they can finish it by this evening.</p>}
+          {step === 'done' && <p>A full service is ₹1,200. It takes three hours, and they pick the bike up.</p>}
         </div>
         <div className={`tc-mcp-line is-${step}`} style={{ '--tone': '#ffb91f' } as React.CSSProperties}>
           {step === 'ring' ? <div className="tc-relay-ring" aria-hidden><i /><i /><i /><PhoneCall size={44} /></div>
-            : step === 'talk' ? <><span className="tc-wave" aria-hidden>{Array.from({ length: 34 }, (_, i) => <i key={i} style={{ animationDelay: `${(i % 9) * -0.13}s`, height: `${25 + 75 * Math.abs(Math.sin(i * 0.7))}%` }} />)}</span><div className="tc-mcp-talk">{TALK.map(([who, words], i) => <p key={words} style={{ animationDelay: `${i * 1.1}s` }}><b>{who}</b>{words}</p>)}</div></>
-              : step === 'done' ? <Paper best className="tc-mcp-slip"><strong>Sharma Cycle Works</strong><SlipRow label="Price" value="₹450" words="“Full service saade chaar sau.”" sure fresh /><SlipRow label="Today" value="Yes" words="“Haan, shaam tak ho jayegi.”" sure fresh /></Paper>
+            : step === 'talk' ? <><span className="tc-wave" aria-hidden>{Array.from({ length: 34 }, (_, i) => <i key={i} style={{ animationDelay: `${(i % 9) * -0.13}s`, height: `${25 + 75 * Math.abs(Math.sin(i * 0.7))}%` }} />)}</span><div className="tc-mcp-talk" aria-live="off"><b>{TALK[line]!.who === 'rova' ? 'trunkcall' : 'Sample Motors'}</b><p key={line}>{TALK[line]!.text}</p></div><button type="button" className="tc-pill" onClick={() => setStep('done')}>Skip to the answer</button></>
+              : step === 'done' ? <Paper best className="tc-mcp-slip"><strong>Sample Motors</strong><SlipRow label="Price" value="₹1,200" words="“barah sau rupaye”" sure fresh /><SlipRow label="Time" value="3 hours" words="“Teen ghante mein ho jayega”" sure fresh /><SlipRow label="Pickup" value="Yes" words="“Haan, pickup kar lenge”" sure fresh /></Paper>
                 : <><Mascot asleep={step !== 'ask'} className="tc-nap" /><p className="tc-mcp-quiet">{step === 'no' ? 'The line stayed quiet.' : step === 'ask' ? 'Waiting for your yes' : 'No call yet'}</p></>}
           {over && <button type="button" className="tc-pill tc-copy" onClick={() => setStep('ask')}><RotateCcw size={16} aria-hidden />Answer again</button>}
         </div>
@@ -190,9 +207,9 @@ export function Mcp() {
       <section className="tc-wrap tc-mcp-say" aria-labelledby="say-t">
         <h2 id="say-t" className="tc-h2">Then just say it.</h2>
         <ul>{SAY.map(([words, does, tool, Picture]) => (
-          <li key={tool} className={`is-${tool}`} onPointerMove={(e) => { const b = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--x', `${e.clientX - b.left}px`); e.currentTarget.style.setProperty('--y', `${e.clientY - b.top}px`) }}>
+          <li key={tool} className={`is-${tool}`}>
             <Moving><Picture /></Moving>
-            <div><h3>“{words}”</h3><p>{does} <code>{tool}</code></p><CopyButton text={words} /></div>
+            <div><h3>“{words}”</h3><p>{does} <code>{tool}</code></p><div className="tc-row-of"><CopyButton text={words} />{tool === 'call_me' && <Hear src="/voice/meet-simran.mp3" label="Hear who calls" />}{tool === 'call_business' && <Hear src="/voice/sample-0.mp3" label="Hear how it asks" />}</div></div>
           </li>
         ))}</ul>
       </section>
@@ -211,7 +228,7 @@ export function Mcp() {
             ['Book, order or pay.', 'It asks questions and passes on messages. The decision stays with you.'],
             ['Ring at all hours.', `Indian numbers only, 10 am to ${until} pm there, up to five calls a day each. Everyone shares one daily limit.`],
             ['Keep your number long.', <>Your name and number go after 30 days without use. <a href="#/privacy">Read what it keeps</a>.</>],
-          ] as [string, ReactNode][]).map(([never, why]) => <li key={never}><h3><span>{never}</span></h3><p>{why}</p></li>)}
+          ] as [string, ReactNode][]).map(([never, why]) => <li key={never}><h3><span>{never}</span></h3><div><p>{why}</p>{never.startsWith('Pretend') && <Hear src="/voice/sample-0.mp3" label="Hear the first sentence" />}</div></li>)}
         </ul>
       </section>
       <SiteFooter />

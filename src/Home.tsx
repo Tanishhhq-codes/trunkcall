@@ -8,6 +8,7 @@ import { Composer } from './Composer.tsx'
 import { SiteFooter } from './Footer.tsx'
 import { defaultThemeSlug, themes } from './astryx-themes.ts'
 import { Ledger } from './Ledger.tsx'
+import { Hear } from './Hear.tsx'
 import { Listen } from './Listen.tsx'
 import { pages } from './pages.ts'
 import { Relay } from './Relay.tsx'
@@ -48,9 +49,9 @@ function Rules() {
   return (
     <section id="rules" ref={box} aria-label="Rules it keeps" className="h-rules h-grid">
       <span data-wire="coil" className="h-mark is-rules-in" />
-      {RULES.map(([rule, more]) => {
+      {RULES.map(([rule, more], i) => {
         const words = rule!.split(' ')
-        return <div key={rule} className="h-rule"><h2>{words.map((w, i) => <span key={i} style={{ '--at': i / words.length } as CSSProperties}>{`${w} `}</span>)}</h2><p>{more}</p></div>
+        return <div key={rule} className="h-rule"><h2>{words.map((w, k) => <span key={k} style={{ '--at': k / words.length } as CSSProperties}>{`${w} `}</span>)}</h2><p>{more}{i === 0 && <Hear src="/voice/sample-0.mp3" label="Hear the first sentence" />}</p></div>
       })}
       <span data-wire className="h-mark is-rules" />
     </section>

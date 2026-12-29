@@ -15,7 +15,9 @@ import { useHealth } from './health.ts'
 import { OpenBadge } from './OpenBadge.tsx'
 import { Phone } from './Phone.tsx'
 import { SiteFooter } from './Footer.tsx'
-import { Field } from './scenes/Field.tsx'
+import { Bloom } from './scenes/Bloom.tsx'
+import { Rise } from './reveal.tsx'
+import { VoicePicker } from './VoicePicker.tsx'
 import { Slip } from './Slip.tsx'
 import { setSettings, today, useData } from './store.ts'
 import { Switchboard, type Socket } from './Switchboard.tsx'
@@ -57,7 +59,7 @@ function RealLine() {
   const { busy, error, act } = useAct()
   const start = () => act(async () => go(`try/${(await post<{ id: string }>('try/open', { host: settings.name, text, lang: settings.lang, today: today() })).id}`))
   return (
-    <section aria-labelledby="real-t" className="tc-wrap tc-real">
+    <section aria-labelledby="real-t" className="h-grid tc-real">
       <div>
         <h2 id="real-t" className="tc-h2">Now let it ring your real phone.</h2>
         <p>Same game, on an actual call. Friends can join as rival shops, and trunkcall compares you all.</p>
@@ -79,24 +81,27 @@ function RealLine() {
 export function TryStart() {
   const h = useHealth()
   return (
-    <>
+    <div className="t-try">
+      <Bloom />
       <section className="tc-try" aria-labelledby="try-t">
-        <Field className="tc-field" />
-        <div className="tc-veil is-deep" aria-hidden />
-        <div className="tc-wrap tc-try-in">
+        <div className="h-grid tc-try-in">
           <div className="tc-try-say">
             <OpenBadge />
-            <h1 id="try-t" className="tc-h1">It calls.<br />You’re the shop.</h1>
+            <Rise as="h1" id="try-t" className="h-t7" lines={['It calls.', 'You’re the shop.']} />
             <p>Tell the phone what to ask about. It rings, you pick up, and you just talk. It hears when you stop.</p>
             <p>Say a price, then change it. Ask if it’s a robot. Tell it to hold on.</p>
             <p className="tc-fine">Or ask it for a shop near you, or someone you know. Nothing rings until you say yes.</p>
           </div>
-          <Phone />
+          <div className="t-phone"><div data-bloom="1,0.05,0" /><Phone /></div>
         </div>
+      </section>
+      <section className="t-voices h-grid" aria-labelledby="voices-t">
+        <div><Rise id="voices-t" className="h-t6" lines={['Pick who', 'calls you.']} /><p>Six voices by Sarvam’s Bulbul. Press play to hear one, and choose it for your practice calls.</p></div>
+        <VoicePicker />
       </section>
       {h?.try && h.try !== 'off' && <RealLine />}
       <SiteFooter />
-    </>
+    </div>
   )
 }
 
@@ -115,7 +120,7 @@ function Join({ p, codes, joined }: { p: Party; codes: boolean; joined: (m: Mine
   return (
     <VStack gap={5}>
       <VStack gap={1}><Heading level={2}>Join as a shop</Heading><Text as="p" color="secondary" textWrap="pretty">{`Invent a shop and a price for ${p.what}. An AI will ring you on behalf of ${p.host}.`}</Text></VStack>
-      <VStack gap={2} className="border-l-2 border-[var(--color-accent)] pl-4">
+      <VStack gap={2} className="p-quote">
         <Text as="p">{`“${openingLine(p, p.lang, p.host, shop.trim() || 'your shop')}”`}</Text>
         <Text as="p" color="secondary">{`Then it asks about: ${p.questions.map((q) => q.label.toLowerCase()).join(', ')}.`}</Text>
       </VStack>
