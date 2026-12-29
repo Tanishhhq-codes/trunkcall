@@ -34,7 +34,7 @@ It passes on messages to people too: "Call Mom and ask what's for dinner."
 | **Call a friend or family** | It passes on a short message, if they agree to hear it. |
 | **Call a business** | It finds shops near you and rings the one you pick. |
 
-There is no account to make. Real calls ring Indian numbers only, normally from 10 am to 7 pm India time. Before your first one you prove your own number with a [free Telegram code](docs/TELEGRAM.md). Each person gets up to five calls a day, and the whole site shares one daily limit to control cost.
+There is no account to make. Real calls ring Indian numbers only, from 10 am to 11 pm India time. Before your first one you prove your own number with a [free Telegram code](docs/TELEGRAM.md). Each person gets up to five calls a day, and the whole site shares one daily limit to control cost.
 
 ## Use it from your AI app
 ![The MCP page: Give your AI a phone. Pick Claude, Claude Code, Codex, Cursor or any other app, and copy the address.](docs/mcp.jpg)
