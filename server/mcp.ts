@@ -17,7 +17,7 @@ import { base, bearer, browser, esc, mcpReady, page, signInFor, type Tester } fr
 import { PER_NUMBER, PER_VISITOR, publicState, screen, ticket, watch } from './open.ts'
 import { findPlaces } from './places.ts'
 import { visitor } from './sarvam.ts'
-import { addWithin, claim, day, get, hidden, remove, set } from './store.ts'
+import { addWithin, claim, day, get, hidden, limitsOff, remove, set, unlessOff } from './store.ts'
 
 const DAY = 86_400
 /** Searches can cost the owner money, so each tester gets this many a day. */
@@ -144,7 +144,7 @@ function build(t: Tester, site: string) {
     inputSchema: z.object({ what: z.string().min(2).max(80).describe('Kind of business or a business name, such as "motorcycle repair shop"'), near: z.string().min(2).max(80).describe('Area or city, such as "Shastri Nagar, Meerut"'), km: z.number().min(1).max(25).default(5) }),
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, safely(async ({ what, near, km }) => {
-    if (!(await addWithin(`mcpsearch:${day()}:${t.id}`, 1, SEARCHES))) throw new UserError(`You can search ${SEARCHES} times a day.`, 429)
+    if (!(await addWithin(`mcpsearch:${day()}:${t.id}`, 1, unlessOff(SEARCHES)))) throw new UserError(`You can search ${SEARCHES} times a day.`, 429)
     const found = (await findPlaces(what, near, km)).places.flatMap((p) => { const phone = dialable(p.phone); return phone ? [{ ...p, phone }] : [] }).slice(0, 10)
     if (!found.length) return text(`No business with a phone number was found for "${what}" near ${near}. Try a wider area or other words.`)
     const list = createHash('sha256').update(`${t.id} ${Date.now()} ${what} ${near}`).digest('hex').slice(0, 12)
@@ -264,7 +264,7 @@ mcp.post('/mcp', async (req, res, next) => {
   // A web page has no business here. AI apps send no Origin, or their own.
   const from = req.get('origin')
   if (from && from !== base(req) && !['https://claude.ai', 'https://chatgpt.com'].includes(from)) return void res.status(403).json({ error: 'Not allowed from this page.' })
-  if (!(await addWithin(`mcprate:${Math.floor(Date.now() / 600_000)}:${t.id}`, 1, 200, 700))) return void res.status(429).json({ error: 'That is a lot of requests. Wait ten minutes.' })
+  if (!(await addWithin(`mcprate:${Math.floor(Date.now() / 600_000)}:${t.id}`, 1, limitsOff() ? 1000 : 200, 700))) return void res.status(429).json({ error: 'That is a lot of requests. Wait ten minutes.' })
   express.json({ limit: '200kb' })(req, res, (e?: unknown) => (e ? next(e) : void serve(req, res, t).catch(next)))
 })
 mcp.all('/mcp', (_req, res) => void res.status(405).set('Allow', 'POST').json({ error: 'Add this address to Claude, Codex or another MCP app.' }))

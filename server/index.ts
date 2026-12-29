@@ -15,7 +15,7 @@ import { findPlaces } from './places.ts'
 import { asked, currencyOf, plan, readTalk } from './read.ts'
 import { cap, prime, speak, spent, transcribe, translate, UserError, visitor } from './sarvam.ts'
 import { exampleOf } from '../shared/examples.ts'
-import { addWithin, day, get, hidden, lasting, set } from './store.ts'
+import { addWithin, day, get, hidden, lasting, limitsOff, set } from './store.ts'
 import { hook } from './telegram.ts'
 import { mcp } from './mcp.ts'
 import { mcpInvite, mcpReady, signIn } from './mcp-auth.ts'
@@ -42,7 +42,7 @@ app.use(signIn)
 app.use(mcp)
 
 /** Requests one address may make in ten minutes. Raise it only on your own computer, for the evaluation. */
-const RATE = () => (process.env.VERCEL ? 60 : Number(process.env.RATE_PER_10_MIN || 60))
+const RATE = () => (limitsOff() ? 1000 : process.env.VERCEL ? 60 : Number(process.env.RATE_PER_10_MIN || 60))
 app.use('/api', async (req, res, next) => {
   if (req.method !== 'POST' || req.path === '/call/status' || req.path === '/try/look' || req.path === '/public/watch' || req.path === '/public/telegram') return next()
   const who = hidden(req.ip ?? '')

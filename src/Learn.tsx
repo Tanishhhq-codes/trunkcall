@@ -29,7 +29,7 @@ const FAQ: [string, string][] = [
   ['Does a real phone ring?', 'Yes, while public calling is open, and only after you approve the call. On Try it you can ring your own phone, someone you know, or a shop it finds. You can also practise in the browser, where no phone rings.'],
   ['Can I use it outside India?', 'Partly. Real calls ring Indian numbers only. You can still search for shops in any country, practise in English and compare prices in your own currency.'],
   ['Which languages work?', 'Real calls start in Hindi or English. Practice calls also work in Tamil, Bengali, Marathi, Telugu, Gujarati, Kannada, Malayalam, Punjabi and Odia. Native speakers have not checked those nine yet.'],
-  ['What does it cost?', 'Nothing. It is a free prototype, and everyone shares a daily limit on calls and AI. The sample calls always work.'],
+  ['What does it cost?', 'Nothing. It is a free prototype, with up to five calls a day for each number. The sample calls always work.'],
   ['Where is my data?', 'On this site, your requests, answers and contacts stay in your browser. If you place a real call or connect an AI app, the server keeps some details for a while, such as your name and number for up to 30 days for an AI app. Privacy has the full list.'],
   ['Is this allowed?', 'trunkcall makes one short, honest call at a time, in the day, because you asked for it. Automated calling at scale is regulated in India, so check the current TRAI rules before running it as a service.'],
 ]

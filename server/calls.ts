@@ -9,7 +9,7 @@ import { objects, voiced } from '../shared/talk.ts'
 import { callVoice, his, KABIR, spokenBy, voiceOf, VOICES } from '../shared/voices.ts'
 import { contacts } from './contacts.ts'
 import { UserError } from './error.ts'
-import { addWithin, claim, day, get, hidden, limit, remove, set } from './store.ts'
+import { addWithin, claim, day, get, hidden, limit, remove, set, unlessOff } from './store.ts'
 
 export const NEED = ['SARVAM_AGENT_KEY', 'SARVAM_ORG_ID', 'SARVAM_WORKSPACE_ID', 'SARVAM_APP_ID', 'SARVAM_APP_VERSION', 'SARVAM_CONNECTION_ID', 'SARVAM_AGENT_PHONE', 'CALL_CODE'] as const
 const env = (k: (typeof NEED)[number]) => process.env[k]?.trim() ?? ''
@@ -25,7 +25,7 @@ export function agentVoices(kind: 'shop' | 'person'): Record<string, number> {
   const extra = (more ?? '').split(',').flatMap((x) => { const [id = '', n] = x.trim().split(':'); return VOICES.some((v) => v.id === id) && Number.isInteger(Number(n)) && Number(n) > 0 ? [[id, Number(n)] as const] : [] })
   return { [KABIR]: main, ...Object.fromEntries(extra) }
 }
-export const callCap = () => limit(process.env.CALLS_PER_DAY, 6)
+export const callCap = () => unlessOff(limit(process.env.CALLS_PER_DAY, 6))
 /** The hour, in India, when calling stops. */
 export const callUntil = () => limit(process.env.CALL_UNTIL, 19)
 export const placedToday = async () => (await get<number>(`calls:${day()}`)) ?? 0

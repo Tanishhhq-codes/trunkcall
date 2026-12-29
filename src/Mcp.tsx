@@ -226,7 +226,7 @@ export function Mcp() {
             ['Ring without your yes.', 'You see the number and the words first. If you set your app to approve by itself, that yes is no longer yours.'],
             ['Pretend to be human.', 'Every call opens by saying that an AI is calling, and for whom.'],
             ['Book, order or pay.', 'It asks questions and passes on messages. The decision stays with you.'],
-            ['Ring at all hours.', `Indian numbers only, 10 am to ${until} pm there, up to five calls a day each. Everyone shares one daily limit.`],
+            ['Ring at all hours.', `Indian numbers only, 10 am to ${until} pm there, up to five calls a day each.`],
             ['Keep your number long.', <>Your name and number go after 30 days without use. <a href="#/privacy">Read what it keeps</a>.</>],
           ] as [string, ReactNode][]).map(([never, why]) => <li key={never}><h3><span>{never}</span></h3><div><p>{why}</p>{never.startsWith('Pretend') && <Hear src="/voice/sample-0.mp3" label="Hear the first sentence" />}</div></li>)}
         </ul>

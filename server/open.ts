@@ -11,7 +11,7 @@ import { UserError } from './error.ts'
 import { twilio, verifying } from './party.ts'
 import { asked, readTalk } from './read.ts'
 import { askJson, decide } from './sarvam.ts'
-import { addWithin, day, get, hidden, lasting, set } from './store.ts'
+import { addWithin, day, get, hidden, lasting, set, unlessOff } from './store.ts'
 import { botLink, codeRight, telegramReady } from './telegram.ts'
 
 const env = (k: string) => process.env[k]?.trim() ?? ''
@@ -110,7 +110,7 @@ export async function ringNow(b: Record<string, any>, ip: string) {
     // Counted by number as well as by address, since the proof can be used from anywhere.
     if (!free && !(await count(`publicby:${day()}:${hidden(own)}`, PER_VISITOR))) throw new UserError(`You can place ${PER_VISITOR} calls a day.`, 429)
     await screen(person ? `${name}: ${String(b.text ?? '')}` : `${name}: ${String(b.what ?? '').slice(0, 120)}. ${asked(b.questions).map((q) => `${q.label}: ${q.hi} / ${q.en}`).join(' ')}`, person)
-    if (!free && !(await count(`public:${day()}:${hidden(ip)}`, PER_ADDRESS))) throw new UserError('Too many calls came from this internet connection today.', 429)
+    if (!free && !(await count(`public:${day()}:${hidden(ip)}`, unlessOff(PER_ADDRESS)))) throw new UserError('Too many calls came from this internet connection today.', 429)
     // Anyone else is still protected from being rung over and over.
     if (phone !== free && !(await count(`publicto:${day()}:${hidden(phone)}`, PER_NUMBER))) throw new UserError('trunkcall has rung this number enough today.', 429)
   }
