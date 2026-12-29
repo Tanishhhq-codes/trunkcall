@@ -13,14 +13,17 @@ import { Ascii } from './scenes/Ascii.tsx'
 import { Wires } from './scenes/Wires.tsx'
 import { SlipRow } from './Slip.tsx'
 import { plugIn, ring } from './sounds.ts'
+import { PixelElephant, Terminal } from './Terminal.tsx'
 import { useClock } from './ui.tsx'
 
 const address = `${location.origin}/mcp`
+/** Brings the MCP server and the elephant together. */
+const PLUGIN = 'claude plugin install trunkcall-elephant --marketplace Tanishhhq-codes/trunkcall'
 interface App { id: string; label: string; how: ReactNode; code: string }
 const out = (href: string, label: string) => <a href={href} target="_blank" rel="noreferrer">{label}</a>
 const APPS: App[] = [
   { id: 'claude', label: 'Claude', how: <>{out(`https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=trunkcall&connectorUrl=${encodeURIComponent(address)}`, 'Open Claude’s connectors')}. If the form is empty, add a custom connector with this address. Then press Connect and sign in.</>, code: address },
-  { id: 'code', label: 'Claude Code', how: 'Run this in your terminal. It adds trunkcall and the elephant that sits above your prompt. Then type /mcp inside Claude Code and sign in.', code: 'claude plugin install trunkcall-elephant --marketplace Tanishhhq-codes/trunkcall' },
+  { id: 'code', label: 'Claude Code', how: 'Run this in your terminal. It adds trunkcall and the elephant that sits above your prompt. Then type /mcp inside Claude Code and sign in.', code: PLUGIN },
   { id: 'codex', label: 'Codex', how: <>Run this in your terminal and the sign-in page opens. If it does not, run <code>codex mcp login trunkcall</code>.</>, code: `codex mcp add trunkcall --url ${address}` },
   { id: 'cursor', label: 'Cursor', how: 'Put this in ~/.cursor/mcp.json. Then find trunkcall in Cursor’s MCP settings and sign in.', code: `{\n  "mcpServers": {\n    "trunkcall": { "url": "${address}" }\n  }\n}` },
   { id: 'other', label: 'Any other', how: 'Give this address to any app that takes a remote MCP server with sign-in.', code: address },
@@ -72,7 +75,7 @@ function Hero({ health }: { health?: Health }) {
             </div>
             <div className="tc-mcp-panel tc-glass" key={id}>
               <p>{app.how}</p>
-              <pre tabIndex={0} aria-label={`What to paste for ${app.label}`}><code>{app.code}</code></pre>
+              <div className="tc-mcp-code">{id === 'code' && <PixelElephant />}<pre tabIndex={0} aria-label={`What to paste for ${app.label}`}><code>{app.code}</code></pre></div>
               <CopyButton main text={app.code} label={app.code === address ? 'Copy the address' : app.code.startsWith('{') ? 'Copy the settings' : 'Copy the command'} />
             </div>
             {/* Always here, so that nothing moves away from the plug when the answer comes. */}
@@ -183,6 +186,7 @@ export function Mcp() {
     <>
       <Hero health={health} />
       <Film />
+      <Terminal><div className="tc-cc-get"><code>{PLUGIN}</code><CopyButton main text={PLUGIN} label="Copy the command" /></div></Terminal>
       <section className="tc-wrap tc-mcp-say" aria-labelledby="say-t">
         <h2 id="say-t" className="tc-h2">Then just say it.</h2>
         <ul>{SAY.map(([words, does, tool, Picture]) => (

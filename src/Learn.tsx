@@ -71,7 +71,7 @@ export function HowItWorks() {
       </VStack>
       <VStack gap={2}>
         <Heading level={2}>Use it from Claude or Codex</Heading>
-        <Text as="p" color="secondary" textWrap="pretty">trunkcall is also an MCP server. Ask your AI app to place a call, and approve each one yourself. <Link href="#/mcp">Connect your app</Link>.</Text>
+        <Text as="p" color="secondary" textWrap="pretty">trunkcall is also an MCP server. Ask your AI app to place a call, and approve each one yourself. In Claude Code it also brings a small elephant that wakes up when a call is on. <Link href="#/mcp">Connect your app</Link>.</Text>
       </VStack>
       <HStack gap={2} wrap="wrap"><Button size="lg" variant="primary" label="New call" onClick={newCall} /><Button size="lg" label="Hear a sample call" onClick={openSample} /></HStack>
       <VStack gap={4} id="today" className="scroll-mt-24 pt-8">
