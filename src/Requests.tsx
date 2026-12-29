@@ -6,7 +6,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { recommend, show, type Job } from '../shared/core.ts'
 import { openSample } from './Home.tsx'
 import { useData } from './store.ts'
-import { go, Group, Nothing, Page, shortDate } from './ui.tsx'
+import { go, Group, newCall, Nothing, Page, shortDate } from './ui.tsx'
 
 export function JobRow({ j }: { j: Job }) {
   const { best, answered } = recommend(j)
@@ -26,8 +26,8 @@ export function Requests() {
   const { jobs } = useData()
   const groups = [['Open', jobs.filter((j) => !j.chosen)], ['Decided', jobs.filter((j) => j.chosen)]] as const
   return (
-    <Page title="Requests" sub="Everything you asked trunkcall to find out." actions={<Button label="New request" variant="primary" onClick={() => go('home')} />}>
-      {!jobs.length && <Nothing title="No requests yet" description="Say what you need, or watch a sample run." actions={<HStack><Button label="Play the sample" onClick={openSample} /></HStack>} />}
+    <Page title="Your calls" sub="Everything you asked trunkcall to find out." actions={<Button label="New call" variant="primary" onClick={newCall} />}>
+      {!jobs.length && <Nothing title="No calls yet" description="Say what you need, or watch a sample run." actions={<HStack><Button label="Play the sample" onClick={openSample} /></HStack>} />}
       {groups.map(([title, list]) => list.length > 0 && <Group key={title} title={title} count={list.length}><List hasDividers>{list.map((j) => <JobRow key={j.id} j={j} />)}</List></Group>)}
     </Page>
   )

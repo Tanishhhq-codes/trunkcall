@@ -54,7 +54,7 @@ export default function App() {
   }, [])
   const job = page === 'requests' && d.jobs.find((j) => j.id === rest)
   const message = page === 'people' && d.messages.find((m) => m.id === rest)
-  const title = job ? job.what : ({ try: 'Try it', requests: 'Requests', people: 'People', followups: 'Follow-ups', memory: 'Memory', settings: 'Settings', how: 'How it works', mcp: 'MCP: use it from Claude, Codex or Cursor', privacy: 'Privacy', terms: 'Terms of use' } as Record<string, string>)[page]
+  const title = job ? job.what : ({ try: 'Try it', requests: 'Your calls', people: 'People', followups: 'Follow-ups', memory: 'Memory', settings: 'Settings', how: 'How it works', mcp: 'MCP: use it from Claude, Codex or Cursor', privacy: 'Privacy', terms: 'Terms of use' } as Record<string, string>)[page]
   useEffect(() => void (document.title = title ? `${title} | trunkcall` : 'trunkcall: the AI that makes your phone calls for you'), [title])
   const { TryLine, TryStart } = pages.try ?? {}, { People, MessageView } = pages.people ?? {}, { Memory } = pages.memory ?? {}, { Settings } = pages.settings ?? {}, { HowItWorks, Privacy, Terms, NotFound } = pages.learn ?? {}, { Mcp } = pages.mcp ?? {}, { JobView } = pages.job ?? {}, { FollowUps } = pages.followups ?? {}
   const lost = NotFound && <NotFound />

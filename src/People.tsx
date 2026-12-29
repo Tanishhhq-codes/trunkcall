@@ -66,11 +66,11 @@ export function People() {
     go(`people/${m.id}`)
   }
   return (
-    <Page title="People" sub="Pass on a message or a question to someone you know. trunkcall calls only people you add here." width={768} actions={<Button label="Add a contact" onClick={() => setEditing('new')} />}>
+    <Page title="People" sub="Pass on a message or a question to someone you know. Practise the call here first." width={768} actions={contacts.length + messages.length > 0 && <Button label="Add a contact" onClick={() => setEditing('new')} />}>
       {!contacts.length && !messages.length && <Nothing title="Nobody here yet" description="Add someone, or say “Call Mom and tell her I’ll be late” on the home page." actions={<HStack><Button label="Add a contact" variant="primary" onClick={() => setEditing('new')} /></HStack>} />}
       {contacts.length > 0 && <Group title="Contacts" count={contacts.length}>
         <List hasDividers>{contacts.map((c) => <ListItem key={c.id} label={c.name} description={<Text type="supporting">{about(c)}</Text>} endContent={<HStack gap={1}><Button size="sm" label="Write a message" onClick={() => write(c)} /><MoreMenu size="sm" label={`More for ${c.name}`} items={[{ label: 'Change', onClick: () => setEditing(c) }, { label: 'Remove', onClick: () => setLeaving(c) }]} /></HStack>} />)}</List>
-        <Text type="supporting" color="secondary">Kept in this browser. For a real call, a contact is also saved on your own computer’s trunkcall server.</Text>
+        <Text type="supporting" color="secondary">{health?.personal ? 'Kept in this browser. For a real call, a contact is also saved on your own computer’s trunkcall server.' : 'Kept in this browser.'}</Text>
       </Group>}
       {messages.length > 0 && <Group title="Messages" count={messages.length}>
         <List hasDividers>{messages.map((m) => <ListItem key={m.id} label={<Text wordBreak="break-word">{m.text || 'Unfinished message'}</Text>} description={<Text type="supporting">{[contacts.find((c) => c.id === m.contact)?.name ?? m.to, `${STATUS[m.status][1]}${m.mode === 'practice' ? ' (practice)' : ''}`, shortDate(m.createdAt)].filter(Boolean).join(' · ')}</Text>} onClick={() => go(`people/${m.id}`)} />)}</List>
@@ -234,8 +234,9 @@ export function MessageView({ m }: { m: Message }) {
             <HStack gap={2} wrap="wrap">
               {real && <Button size="lg" variant="primary" label="Approve this call" isLoading={busy} isDisabled={!ready || !dialable(contact.phone) || !callingHours(new Date(), health?.until) || !s.code || m.status === 'refused'} onClick={() => void approve()} />}
               <Button size="lg" variant={real ? 'ghost' : 'primary'} label="Practise this call" isDisabled={!ready} onClick={() => setPractising(true)} />
+              {!real && health?.public?.people && <Button size="lg" label="Ring them for real on Try it" onClick={() => go('try')} />}
             </HStack>
-            <Text type="supporting">{!real ? 'Real personal calls work only when you run trunkcall on your own computer. In practice, you answer as them.' : !callingHours(new Date(), health?.until) ? `trunkcall calls between 10 am and ${(health?.until ?? 19) - 12} pm India time only.` : !s.code ? 'Enter your calling code in Settings first.' : !dialable(contact.phone) ? 'This contact needs a full Indian phone number.' : 'A real call. It says these words and nothing else on your behalf.'}</Text>
+            <Text type="supporting">{!real ? health?.public?.people ? 'In practice, you answer as them and no phone rings.' : 'You answer as them, and no phone rings. Real calls to people are closed right now.' : !callingHours(new Date(), health?.until) ? `trunkcall calls between 10 am and ${(health?.until ?? 19) - 12} pm India time only.` : !s.code ? 'Enter your calling code in Settings first.' : !dialable(contact.phone) ? 'This contact needs a full Indian phone number.' : 'A real call. It says these words and nothing else on your behalf.'}</Text>
           </VStack>
         </Card>
       )}

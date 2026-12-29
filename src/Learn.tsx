@@ -7,7 +7,7 @@ import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
 import { BadgeCheck, Bot, CalendarCheck, Clock, Compass, Database, Hash, Map, MessagesSquare, Mic, PhoneCall, Repeat, Scale, ShieldCheck, Trash2, type LucideIcon } from 'lucide-react'
 import { openSample } from './Home.tsx'
-import { go, Page } from './ui.tsx'
+import { go, newCall, Page } from './ui.tsx'
 import { Mascot } from './Elephant.tsx'
 
 const FLOW: [LucideIcon, string, string][] = [
@@ -73,7 +73,7 @@ export function HowItWorks() {
         <Heading level={2}>Use it from Claude or Codex</Heading>
         <Text as="p" color="secondary" textWrap="pretty">trunkcall is also an MCP server. Ask your AI app to place a call, and approve each one yourself. <Link href="#/mcp">Connect your app</Link>.</Text>
       </VStack>
-      <HStack gap={2} wrap="wrap"><Button size="lg" variant="primary" label="Make a request" onClick={() => go('home')} /><Button size="lg" label="Hear a sample call" onClick={openSample} /></HStack>
+      <HStack gap={2} wrap="wrap"><Button size="lg" variant="primary" label="New call" onClick={newCall} /><Button size="lg" label="Hear a sample call" onClick={openSample} /></HStack>
       <VStack gap={4} id="today" className="scroll-mt-24 pt-8">
         <Heading level={2} type="display-3">What works today</Heading>
         <Text as="p" color="secondary">trunkcall is a prototype. Check anything that matters with the shop itself.</Text>
@@ -144,7 +144,7 @@ export function NotFound() {
   return (
     <Page title="This line is dead" sub="That page does not exist. It may have moved, or the link was cut short." width={880}>
       <Mascot asleep className="max-w-80" />
-      <HStack gap={2} wrap="wrap"><Button size="lg" variant="primary" label="Back to a new call" onClick={() => go('home')} /><Button size="lg" label="See your requests" onClick={() => go('requests')} /></HStack>
+      <HStack gap={2} wrap="wrap"><Button size="lg" variant="primary" label="New call" onClick={newCall} /><Button size="lg" label="Your calls" onClick={() => go('requests')} /></HStack>
     </Page>
   )
 }

@@ -44,9 +44,10 @@ export function Memory() {
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
+  const kept = KINDS.filter(([k]) => d[k].length)
   const name = KINDS.find(([k]) => k === clearing)?.[1]
   return (
-    <Page title="Memory" sub="Every shop that answered, and what it said. Kept in this browser." width={768} actions={<Button label="Download a copy" onClick={download} />}>
+    <Page title="Memory" sub="Every shop that answered, and what it said. Kept in this browser." width={768} actions={kept.length > 0 && <Button label="Download a copy" onClick={download} />}>
       <Group title="Shops you know" count={shops.size}>
         {shops.size ? (
           <List hasDividers>
@@ -65,10 +66,10 @@ export function Memory() {
         {d.memories.length > 0 && <List hasDividers>{d.memories.map((m) => <ListItem key={m.id} label={<Text wordBreak="break-word">{m.text}</Text>} endContent={<IconButton size="sm" variant="ghost" label={`Forget: ${m.text}`} icon={<X />} onClick={() => update((x) => ({ ...x, memories: x.memories.filter((y) => y.id !== m.id) }))} />} />)}</List>}
       </Group>
       {d.log.length > 0 && <Group title="What you approved"><List hasDividers>{d.log.slice(0, 10).map((l, i) => <ListItem key={i} label={<Text wordBreak="break-word">{l.text}</Text>} description={new Date(l.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} />)}</List></Group>}
-      <Group title="Clear">
-        <List hasDividers>{KINDS.map(([k, label]) => <ListItem key={k} label={label} description={`${d[k].length} saved`} endContent={<Button size="sm" variant="ghost" label={`Clear ${label.toLowerCase()}`} isDisabled={!d[k].length} onClick={() => setClearing(k)} />} />)}</List>
+      {(kept.length > 0 || !!(d.settings.name || d.settings.mine || d.settings.code)) && <Group title="Clear">
+        <List hasDividers>{kept.map(([k, label]) => <ListItem key={k} label={label} description={`${d[k].length} saved`} endContent={<Button size="sm" variant="ghost" label={`Clear ${label.toLowerCase()}`} onClick={() => setClearing(k)} />} />)}</List>
         <HStack><Button label="Forget everything" variant="destructive" onClick={() => setClearing('all')} /></HStack>
-      </Group>
+      </Group>}
       <AlertDialog isOpen={!!clearing} onOpenChange={() => setClearing(undefined)} title={clearing === 'all' ? 'Forget everything?' : `Clear ${name?.toLowerCase()}?`} description={`${clearing === 'all' ? 'This also resets your name, calling code and settings. ' : ''}This cannot be undone. Download a copy first if you may want it back.`} actionLabel={clearing === 'all' ? 'Forget it all' : 'Clear'} onAction={() => (clearing && wipe(clearing), setClearing(undefined))} />
     </Page>
   )

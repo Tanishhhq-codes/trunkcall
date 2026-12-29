@@ -4,8 +4,8 @@ import { Herd } from './scenes/Herd.tsx'
 import { ring } from './sounds.ts'
 
 const LINKS = [
-  ['Use it', [['New call', '#/home'], ['Try it', '#/try'], ['Your calls', '#/requests'], ['People', '#/people'], ['MCP for AI apps', '#/mcp']]],
-  ['Know it', [['How it works', '#/how'], ['What works today', '#/how#today'], ['Safety rules', '#/how#safety'], ['Questions', '#/how#faq'], ['Roadmap', '#/how#roadmap']]],
+  ['Use it', [['New call', '#/home#ask'], ['Try it', '#/try'], ['Your calls', '#/requests'], ['People', '#/people'], ['MCP for AI apps', '#/mcp']]],
+  ['Know it', [['How it works', '#/how'], ['Safety rules', '#/how#safety'], ['Questions', '#/how#faq']]],
   ['Check it', [['Privacy', '#/privacy'], ['Terms', '#/terms'], ['GitHub', 'https://github.com/Tanishhhq-codes/trunkcall']]],
 ] as const
 

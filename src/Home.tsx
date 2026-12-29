@@ -14,10 +14,12 @@ import { JobRow } from './Requests.tsx'
 import { sampleJob, SCRIPTS } from './sample.ts'
 import { Field } from './scenes/Field.tsx'
 import { Slip } from './Slip.tsx'
-import { addJob, today, useData } from './store.ts'
+import { addJob, current, removeJob, today, useData } from './store.ts'
 import { go, Group } from './ui.tsx'
 
 export const openSample = () => {
+  // One sample at a time: a second look starts it afresh.
+  current().jobs.filter((x) => x.sample).forEach((x) => removeJob(x.id))
   const j = sampleJob()
   addJob(j)
   go(`requests/${j.id}`)
@@ -60,7 +62,7 @@ export function Home() {
         <VStack gap={8} className="tc-wrap pt-16">
           {brief && <Text as="p" type="large">{brief}</Text>}
           {TaskRow && due.length > 0 && <Group title="Due now" count={due.length}><List hasDividers>{due.map((t) => <TaskRow key={t.id} t={t} />)}</List></Group>}
-          {open.length > 0 && <Group title="Open requests"><List hasDividers>{open.map((j) => <JobRow key={j.id} j={j} />)}</List></Group>}
+          {open.length > 0 && <Group title="Open calls"><List hasDividers>{open.map((j) => <JobRow key={j.id} j={j} />)}</List></Group>}
         </VStack>
       )}
       <Listen />

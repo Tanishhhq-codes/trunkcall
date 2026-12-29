@@ -132,6 +132,12 @@ body { overflow-x: clip; }
 .tc-island-live b:nth-child(2), .tc-status b:nth-child(2) { animation-delay: -.35s; } .tc-island-live b:nth-child(3), .tc-status b:nth-child(3) { animation-delay: -.6s; } .tc-island-live b:nth-child(4), .tc-status b:nth-child(4) { animation-delay: -.15s; }
 @keyframes tc-bars { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
 
+.tc-island .tc-narrow { display: none; }
+@media (max-width: 479px) { .tc-island .tc-narrow { display: inline-flex; } }
+/* While a page is being fetched. The delay keeps quick ones quiet. */
+.is-turning::before { content: ''; position: fixed; inset: 0 0 auto; height: 3px; z-index: 70; background: linear-gradient(90deg, transparent, var(--color-accent), transparent) 0 0 / 45% 100% no-repeat; opacity: 0; animation: tc-turn 1.1s linear .15s infinite; }
+@keyframes tc-turn { from { opacity: 1; background-position: -80% 0; } to { opacity: 1; background-position: 180% 0; } }
+
 /* ---------- Hero ---------- */
 .tc-hero { position: relative; min-height: max(38rem, 100svh); display: flex; align-items: flex-end; overflow: hidden; color: #fff; isolation: isolate; }
 .tc-field { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
