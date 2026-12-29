@@ -361,7 +361,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
       <div className="tc-chat" role="log" aria-label="Chat with trunkcall">
         {/* Only the newest message can be tapped: an old "Yes" must never ring a newer number. */}
         {turns.map((t, i) => <div key={i} className={`tc-turn ${t.me ? 'is-you' : ''}`} inert={i < turns.length - 1 || busy}>{!t.me && typeof t.body === 'string' ? <Typed text={t.body} onGrow={() => keepUp()} /> : t.body}</div>)}
-        {busy && <div className="tc-turn tc-dots" aria-label="Thinking"><i /><i /><i /></div>}
+        {busy && <div className="tc-turn tc-thinking" aria-label="Thinking"><i /><i /><i /></div>}
         <div ref={end} />
       </div>
       <Typing label="Message" placeholder={HINT[step] ?? 'Ask for a shop or a person'} busy={wait} onSend={(t) => (rec.cancel(), send(t), true)} />
