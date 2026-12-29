@@ -8,6 +8,7 @@ import { isCurrency } from '../shared/money.ts'
 import { personResult } from '../shared/person.ts'
 import { agentVoices, approve, approvePerson, callCap, callsReady, callUntil, checkCall, guard, linesFree, NEED, personReady, placeCall, placedToday } from './calls.ts'
 import { contacts, removeContact, saveContact } from './contacts.ts'
+import { chat } from './chat.ts'
 import { join, leave, look, open, ring, sendCode, tryMode } from './party.ts'
 import { proveCaller, publicState, ringNow, sendCallerCode, setOpen, ticket, watch } from './open.ts'
 import { findPlaces } from './places.ts'
@@ -77,6 +78,9 @@ app.post('/api/plan', async (req, res) => {
   const named = String(raw?.job?.currency ?? '').toUpperCase()
   res.json({ ...cleanPlan(raw), currency: isCurrency(named) ? named : currencyOf(req.body.currency), message, search: String(raw?.job?.search ?? '').slice(0, 80) })
 })
+
+/** Small talk and questions around a call. It can only talk; nothing it says rings a phone. */
+app.post('/api/chat', async (req, res) => void res.json(await chat({ text: req.body.text, before: req.body.before, now: req.body.now })))
 
 /** Reads a conversation so far: what is proven, how it ended, and what to say next. For a real call the words come from the phone service, never from the browser. */
 app.post('/api/read', async (req, res) => {

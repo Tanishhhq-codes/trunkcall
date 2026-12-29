@@ -8,6 +8,7 @@ import { matches } from '../shared/person.ts'
 import { whichShop } from '../shared/pick.ts'
 import { getHealth, useHealth } from './health.ts'
 import { ask, current, id, saveContact, setSettings, today } from './store.ts'
+import { Typed } from './Typed.tsx'
 import { post, useRecorder } from './voice.ts'
 
 interface Found { id: string; name: string; phone: string; address: string; km?: number; map: string; rating?: number; ticket?: string }
@@ -21,8 +22,11 @@ const HINT: Partial<Record<Step, string>> = { where: 'Your area and city', pick:
 
 const YES = /^(yes|yeah|haan|han|ha|ji|ok|okay|sure|call|go ahead|kar ?do)( (ji|now|please|call|karo|kar|do|it|them))*[.!]*$/i
 const HELP = 'I can ring a shop and ask its price, or pass a message to someone you know. Try “bike servicing near me”, “call Mom and tell her I’ll be late”, or “call my phone”. After a call you can say “try again”, “change the message” or “what did they say”.'
+/** A question in the middle of a step, not the answer to it. */
+const QUESTION = /\?\s*$|^(why|who|what|how|when|where|which|is|are|does|do|can|should|kyu|kyun|kyon|kya|kaun|kaise|kitn[aei])\b/i
+const SMALL = /^(how are (you|u)|how('?s| is) it going|what'?s up|sup|yo|good (morning|afternoon|evening)|kaise ho|kya haal( hai)?|who (are|r|made|built) (you|u|this)|are (you|u) (an? )?(ai|bot|robot|human|real).*|(what|which) (ai|model|llm).*|bye|good ?night|lol|haha+|nice|cool|wow|great|tell me a joke)[\s?!.]*$/i
 /** Kept until the page is closed, so that going back does not forget the last call or who was proven. Numbers are kept for longer, in contacts and settings. */
-const kept: { last?: Draft; heard?: ReactNode; /** The last call was not answered, so a plain yes means again. */ offered?: boolean; /** The number being corrected, so that its contact is changed and not added twice. */ was: string; proof: string } = { was: '', proof: '' }
+const kept: { last?: Draft; heard?: ReactNode; /** The same result in plain words, for the AI to talk about. */ result?: string; /** The last call was not answered, so a plain yes means again. */ offered?: boolean; /** The number being corrected, so that its contact is changed and not added twice. */ was: string; proof: string } = { was: '', proof: '' }
 
 export function Typing({ label, placeholder, busy, onSend }: { label: string; placeholder: string; busy: boolean; onSend: (t: string) => Promise<boolean> | boolean }) {
   const [text, setText] = useState('')
@@ -51,12 +55,42 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
   const stopWaiting = useRef<() => void>(undefined)
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => (alive.current = true, () => void (alive.current = false)), [])
+  const keepUp = () => end.current?.parentElement?.scrollTo({ top: 1e6 })
   useEffect(() => void end.current?.parentElement?.scrollTo({ top: 1e6, behavior: 'smooth' }), [turns.length, busy])
 
-  const add = (t: Turn) => setTurns((all) => [...all, t])
+  /** The words of the chat, for the AI. Cards are noted by what they show. */
+  const log = useRef<{ me?: boolean; text: string }[]>([])
+  const note = (text: string, me?: boolean) => void (log.current = [...log.current, { me, text }].slice(-8))
+  const add = (t: Turn) => (typeof t.body === 'string' && note(t.body, t.me), setTurns((all) => [...all, t]))
   const bot = (body: ReactNode) => add({ body })
   const to = (s: Step, body: ReactNode) => (setStep(s), bot(body))
   const run = async (f: () => Promise<void>) => { setBusy(true); await f().catch((e) => bot((e as Error).message)); setBusy(false) }
+  /** What is on the screen now, in words. Phone numbers stay out of it. */
+  const scene = () => {
+    const j = d.current, want: Partial<Record<Step, string>> = { where: 'Waiting for their area and city.', pick: 'Waiting for them to pick a shop from the list.', who: 'Waiting for the name of the person to call.', number: 'Waiting for the mobile number to call.', name: 'Waiting for their name, which the call says it is for.', mine: 'Waiting for their own mobile number, to send the free code.', confirm: go.current ? 'The plan of the call is shown. Waiting for "Yes, call now", or cancel.' : 'The plan is shown, but real calls are closed, so they can only practise it.' }
+    return [step === 'pick' || (step === 'start' && shops.current.length) ? `Shops found: ${shops.current.map((s, i) => `${i + 1}. ${s.name}${near.current && s.km != null ? `, ${s.km} km away` : ''}${s.rating ? `, rated ${s.rating}` : ''}${dialable(s.phone) ? '' : ', no number'}`).join('; ')}.` : '',
+      step !== 'start' && (j.what ? `They want to ask about ${j.what}${j.questions.length ? ` (${j.questions.map((q) => q.label.toLowerCase()).join(', ')})` : ''}${j.to ? ` at ${j.to}` : ''}.` : j.to ? `They want to send ${j.to} a message${j.text ? `: “${j.text}”` : ''}.` : ''),
+      step === 'start' && kept.result, want[step] ?? 'Nothing is waiting.'].filter(Boolean).join(' ')
+  }
+  /** The AI's own words, or nothing when it is slow, over its limit or not sure of its facts. The fixed line is used then. */
+  const talk = async (said: string) => {
+    const before = log.current.slice(0, -1)
+    return Promise.race([post<{ say: string; request: boolean }>('chat', { text: said, before, now: scene() }), new Promise<undefined>((r) => setTimeout(r, 9000))]).catch(() => undefined)
+  }
+  /** Answers a remark, then shows again whatever was waiting. Anything that is really a new request is handled as one. */
+  const chatOr = (said: string, fixed: string | (() => Promise<unknown> | void)) => run(async () => {
+    const r = await talk(said)
+    if (!alive.current) return
+    if (r?.request && step !== 'start') return void (await understand(said))
+    if (r?.say) {
+      if (step === 'pick') return list(r.say)
+      bot(r.say)
+      if (step === 'confirm') await ready()
+      return
+    }
+    if (typeof fixed === 'string') bot(fixed)
+    else await fixed()
+  })
   const owner = !!current().settings.code && !!h?.calls
 
   const search = (where: { near: string } | { at: [number, number] }) => run(async () => {
@@ -69,15 +103,15 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     if (!shops.current.length) return to('where', `I found nothing for ${d.current.what} near ${got.around}. Try a bigger area name.`)
     list(`Here is what I found near ${got.around}, with their numbers. Which one should I call?`)
   })
-  const list = (lead: string) => to('pick', <>
-      <p>{lead}</p>
+  const list = (lead: string) => (note(lead), to('pick', <>
+      <p><Typed text={lead} onGrow={keepUp} /></p>
       <ol className="tc-found">{shops.current.map((s, i) => (
         <li key={s.id}>
           <button type="button" disabled={!dialable(s.phone)} onClick={() => pick(i)}><b>{i + 1}</b><span><strong>{s.name}</strong><small>{[near.current && s.km != null && `${s.km} km`, s.rating && `${s.rating}★`, s.phone || 'no number listed'].filter(Boolean).join(' · ')}</small><small>{s.address}</small></span></button>
           {s.map && <a href={s.map} target="_blank" rel="noreferrer">Map</a>}
         </li>
       ))}</ol>
-    </>)
+    </>))
   const locate = () => {
     if (!navigator.geolocation) return bot('This browser cannot share a location. Type your area.')
     add({ me: true, body: 'Use my location' })
@@ -113,6 +147,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     }
     const proven = !!kept.proof && (!j.self || current().settings.mine === j.phone)
     kept.last = j
+    note(`Here is the plan: I ring ${j.to} ${j.kind === 'shop' ? `about ${j.what}` : 'with your message'}. Shall I?`)
     const saved = j.kind === 'person' && remember(j.to, j.phone)
     go.current = can ? () => (owner || proven ? void ring() : j.self ? prove(j.phone) : current().settings.mine ? prove(current().settings.mine) : to('mine', 'First, your own mobile number. I check it with a free code, so nobody can prank people from behind this site. It is only needed once a day.')) : undefined
     to('confirm', <>
@@ -178,6 +213,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
       const r = await post<{ state: string; say?: string; lines?: { who: string; text: string }[]; facts?: { label: string; value?: string | number; quote?: string }[] }>('public/watch', call).catch(() => undefined)
       if (!r || r.state === 'calling') continue
       kept.offered = r.state === 'no_answer' || r.state === 'failed'
+      kept.result = `Last call, to ${who}: ${r.state !== 'ended' ? (r.state === 'no_answer' ? 'nobody picked up' : r.state === 'refused' ? 'they did not want the call' : 'it did not go through') : r.facts?.map((f) => `${f.label}: ${f.value ?? 'not said'}${f.quote ? ` (they said “${f.quote}”)` : ''}`).join('; ') || r.say || 'finished'}.`
       kept.heard = r.state !== 'ended' ? <p>{r.state === 'no_answer' ? `${who} did not pick up.` : r.state === 'refused' ? `${who} did not want the call.` : 'The call did not go through.'}</p> : <>
         <p>{r.say ?? `Here is what ${who} said.`}</p>
         {r.facts && <ul>{r.facts.map((f) => <li key={f.label}><strong>{f.label}:</strong> {f.value ?? 'not said'}{f.quote && ` (“${f.quote}”)`}</li>)}</ul>}
@@ -220,8 +256,8 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     if (step === 'start' && kept.offered && last && YES.test(said)) return (again(), true)
     if (!n) return false
     if (n.do === 'cancel') return (step === 'start' ? (kept.offered = false, bot('Okay. Nothing is waiting. What next?')) : reset(), true)
-    if (n.do === 'help') return (bot(HELP), true)
-    if (n.do === 'thanks') return (bot('Happy to help. Anyone else I should call?'), true)
+    if (n.do === 'help') return (void chatOr(said, HELP), true)
+    if (n.do === 'thanks') return (void chatOr(said, 'Happy to help. Anyone else I should call?'), true)
     if (n.do === 'repeat') return (bot(kept.heard ?? 'I have not finished a call for you yet.'), true)
     if (!last) return n.do === 'again' && !n.who ? (bot('There is no earlier call to repeat. Who should I call?'), true) : false
     if (n.do === 'again') {
@@ -245,7 +281,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     if (p.message) return isThem(p.message.to) ? (last ? someone(last.to, last.phone, p.message.text) : (d.current = { ...BLANK, kind: 'person', text: p.message.text }, askWho('Who should I call?'))) : someone(p.message.to, typed, p.message.text)
     const known = PEOPLE.exec(said)
     if (!p.job && known) return someone(known[0], typed)
-    if (!p.job) return to('start', `I did not get that. ${HELP}`)
+    if (!p.job) return to('start', (await talk(said))?.say || `I did not get that. ${HELP}`)
     const questions = ask(p.job.questions.length ? p.job.questions : BASICS)
     d.current = { ...BLANK, what: p.job.what, search: p.job.business && !p.job.business.phone ? p.job.business.name : p.search ?? '', questions, to: p.job.business?.name ?? '', phone: p.job.business?.phone ?? '' }
     if (p.job.business && dialable(p.job.business.phone)) {
@@ -275,17 +311,22 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     }
     // While it waits for a name, a number or a message, only a cancel is not the answer.
     if (step !== 'start' && step !== 'confirm' && step !== 'pick' ? n?.do === 'cancel' && follows(said) : follows(said)) return
-    if (step === 'where') return void search({ near: said })
+    if (step === 'where' && !QUESTION.test(said)) return void search({ near: said })
     if (step === 'pick' || (shops.current.length && step !== 'confirm' && step === 'start' && whichShop(said, shops.current.map((s) => s.name)).length)) {
       const at = whichShop(said, shops.current.map((s) => s.name))
       if (at.length === 1) return pick(at[0]!, true)
       if (at.length) return bot(`Which one: ${at.map((i) => `${i + 1}, ${shops.current[i]!.name}`).join(' or ')}?`)
       if (/^\d+$/.test(said)) return bot(`Pick a number from 1 to ${shops.current.length}.`)
+      if (step === 'pick' && QUESTION.test(said)) return void chatOr(said, () => understand(said))
     }
     if (step === 'confirm') {
       if (/^(no|nahi|nahin|cancel|stop|mat karo|rehne do)\b/i.test(said)) return reset()
       if (YES.test(said)) return go.current ? go.current() : bot(shut())
+      if (QUESTION.test(said)) return void chatOr(said, () => understand(said))
     }
+    // "Why do you need it?" is not a name, a number or a place. A message may well be a question, so that step is left alone.
+    if ((step === 'where' || step === 'who' || step === 'number' || step === 'name' || step === 'mine') && QUESTION.test(said)) return void chatOr(said, { where: 'I only need your area and city, to find shops near you.', who: 'I need the name of the person to call.', number: 'I need a full 10 digit Indian mobile number.', name: 'The call says who it is for, so I need a name.', mine: 'It proves the call comes from a real person. The code is free.' }[step])
+    if (step === 'start' && SMALL.test(said)) return void chatOr(said, HELP)
     if (step === 'who') {
       const { phone, rest } = numberIn(said)
       return rest ? void someone(rest, phone || j.phone, j.text) : (d.current = { ...j, phone }, bot('And their name?'))
@@ -304,8 +345,8 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     <div className="tc-app is-call is-chat">
       <div className="tc-chat" role="log" aria-label="Chat with trunkcall">
         {/* Only the newest message can be tapped: an old "Yes" must never ring a newer number. */}
-        {turns.map((t, i) => <div key={i} className={`tc-turn ${t.me ? 'is-you' : ''}`} inert={i < turns.length - 1 || busy}>{t.body}</div>)}
-        {busy && <div className="tc-turn" aria-label="Thinking">…</div>}
+        {turns.map((t, i) => <div key={i} className={`tc-turn ${t.me ? 'is-you' : ''}`} inert={i < turns.length - 1 || busy}>{!t.me && typeof t.body === 'string' ? <Typed text={t.body} onGrow={keepUp} /> : t.body}</div>)}
+        {busy && <div className="tc-turn tc-dots" aria-label="Thinking"><i /><i /><i /></div>}
         <div ref={end} />
       </div>
       <Typing label="Message" placeholder={HINT[step] ?? 'Ask for a shop or a person'} busy={wait} onSend={(t) => (rec.cancel(), send(t), true)} />

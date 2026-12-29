@@ -84,7 +84,7 @@ export function HowItWorks() {
 export const ISSUES = 'https://github.com/Tanishhhq-codes/trunkcall/issues'
 const KEPT: [LucideIcon, string, string][] = [
   [Database, 'Kept in this browser', 'Your requests, answers, contacts, your own number, messages, follow-ups and notes are saved in this browser. A number you give the phone on Try it is saved to People, so you need not type it twice. They do not sync. Anyone who can use this browser can see them.'],
-  [PhoneCall, 'Sent to the AI', 'What you type or say goes to Sarvam, an Indian AI company, to be understood, translated and checked, and so do practice replies. For a real call, the number, the name you gave and the questions or message go to Sarvam Voice Agents, which also keeps the transcript.'],
+  [PhoneCall, 'Sent to the AI', 'What you type or say, with the last few messages around it, goes to Sarvam, an Indian AI company, to be understood, translated and checked, and so do practice replies. For a real call, the number, the name you gave and the questions or message go to Sarvam Voice Agents, which also keeps the transcript.'],
   [Map, 'Sent to find shops', 'The kind of shop and the area (or your location, if you allow it) go to the map service to find shops.'],
   [Trash2, 'Yours to delete', 'In Memory you can download everything or forget it all at once. Turn off “Keep transcripts” in Settings to keep only the answers.'],
 ]
