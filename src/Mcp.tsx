@@ -20,7 +20,7 @@ interface App { id: string; label: string; how: ReactNode; code: string }
 const out = (href: string, label: string) => <a href={href} target="_blank" rel="noreferrer">{label}</a>
 const APPS: App[] = [
   { id: 'claude', label: 'Claude', how: <>{out(`https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=trunkcall&connectorUrl=${encodeURIComponent(address)}`, 'Open Claude’s connectors')}. If the form is empty, add a custom connector with this address. Then press Connect and sign in.</>, code: address },
-  { id: 'code', label: 'Claude Code', how: 'Run this in your terminal. Then type /mcp inside Claude Code and sign in.', code: `claude mcp add --transport http trunkcall ${address}` },
+  { id: 'code', label: 'Claude Code', how: 'Run this in your terminal. It adds trunkcall and the elephant that sits above your prompt. Then type /mcp inside Claude Code and sign in.', code: 'claude plugin install trunkcall-elephant --marketplace Tanishhhq-codes/trunkcall' },
   { id: 'codex', label: 'Codex', how: <>Run this in your terminal and the sign-in page opens. If it does not, run <code>codex mcp login trunkcall</code>.</>, code: `codex mcp add trunkcall --url ${address}` },
   { id: 'cursor', label: 'Cursor', how: 'Put this in ~/.cursor/mcp.json. Then find trunkcall in Cursor’s MCP settings and sign in.', code: `{\n  "mcpServers": {\n    "trunkcall": { "url": "${address}" }\n  }\n}` },
   { id: 'other', label: 'Any other', how: 'Give this address to any app that takes a remote MCP server with sign-in.', code: address },

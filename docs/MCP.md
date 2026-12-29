@@ -14,7 +14,7 @@ Claude, Codex or another MCP app does the thinking. Sarvam does the talking. Cal
 ## Connect an app
 The page at `https://your-site/#/mcp` shows this for each app. The address is `https://your-site/mcp`:
 - **Claude:** Customize → Connectors → Add → Add custom connector.
-- **Claude Code:** `claude mcp add --transport http trunkcall https://your-site/mcp`, then `/mcp` to sign in.
+- **Claude Code:** `claude plugin install trunkcall-elephant --marketplace Tanishhhq-codes/trunkcall`, then `/mcp` to sign in. This adds the elephant too, and always connects to trunkcall-ten.vercel.app. For your own site, or without the elephant: `claude mcp add --transport http trunkcall https://your-site/mcp`.
 - **Codex:** `codex mcp add trunkcall --url https://your-site/mcp`. It opens the sign-in page. If not, run `codex mcp login trunkcall`.
 - **Cursor:** in `~/.cursor/mcp.json`, add `"trunkcall": { "url": "https://your-site/mcp" }` under `mcpServers`.
 
@@ -26,7 +26,7 @@ Asked to call your own phone, the app first asks which scene and which voice you
 "Don't call me again", said in a practice call, does not block the number: it is your own, and it may be part of the scene.
 
 ## The elephant in Claude Code
-An MCP server cannot draw in Claude Code, so the elephant above the prompt is a plugin, in [plugin/](../plugin). It sleeps until trunkcall is on the phone. In a terminal session:
+An MCP server cannot draw in Claude Code, so the elephant above the prompt is a plugin, in [plugin/](../plugin). It brings the MCP server with it, and sleeps until trunkcall is on the phone. In a Claude Code session:
 
 `/plugin install trunkcall-elephant --marketplace Tanishhhq-codes/trunkcall`
 
