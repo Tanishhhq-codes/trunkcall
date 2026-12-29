@@ -9,7 +9,7 @@ import { objects, voiced } from '../shared/talk.ts'
 import { callVoice, his, KABIR, spokenBy, voiceOf, VOICES } from '../shared/voices.ts'
 import { contacts } from './contacts.ts'
 import { UserError } from './error.ts'
-import { addWithin, claim, day, get, hidden, limit, remove, set, unlessOff } from './store.ts'
+import { addWithin, claim, day, get, hidden, limit, remove, set, unlessOff, use } from './store.ts'
 
 export const NEED = ['SARVAM_AGENT_KEY', 'SARVAM_ORG_ID', 'SARVAM_WORKSPACE_ID', 'SARVAM_APP_ID', 'SARVAM_APP_VERSION', 'SARVAM_CONNECTION_ID', 'SARVAM_AGENT_PHONE', 'CALL_CODE'] as const
 const env = (k: (typeof NEED)[number]) => process.env[k]?.trim() ?? ''
@@ -25,7 +25,9 @@ export function agentVoices(kind: 'shop' | 'person'): Record<string, number> {
   const extra = (more ?? '').split(',').flatMap((x) => { const [id = '', n] = x.trim().split(':'); return VOICES.some((v) => v.id === id) && Number.isInteger(Number(n)) && Number(n) > 0 ? [[id, Number(n)] as const] : [] })
   return { [KABIR]: main, ...Object.fromEntries(extra) }
 }
-export const callCap = () => unlessOff(limit(process.env.CALLS_PER_DAY, 6))
+/** Three minutes with the line and tax, in rupees. Most calls cost less, and one nobody answers is free. */
+const CALL_COST = 14
+export const callCap = () => unlessOff(limit(process.env.CALLS_PER_DAY, 6), 5)
 /** The hour, in India, when calling stops. */
 export const callUntil = () => limit(process.env.CALL_UNTIL, 19)
 export const placedToday = async () => (await get<number>(`calls:${day()}`)) ?? 0
@@ -181,6 +183,7 @@ export async function placeCall(approval: string, until = callUntil(), cap = cal
     await remove(busyKey(phone))
     return stop('cap')
   }
+  await use(CALL_COST)
   const app = { id: draft.kind === 'person' ? PERSON().id : env('SARVAM_APP_ID'), version }
   const { attempt_id } = await api('outbounds', `v1/orgs/${env('SARVAM_ORG_ID')}/workspaces/${env('SARVAM_WORKSPACE_ID')}/outbounds`, {
     method: 'POST',
@@ -200,7 +203,7 @@ export async function placeCall(approval: string, until = callUntil(), cap = cal
     if (e.notDialled) await Promise.all([remove(busyKey(phone)), letGo(line, holder)])
     if (!e.tooMany) throw e
     // Sarvam had no line after all. No phone rang, so it does not count and the same approval may be tried again.
-    await Promise.all([remove(`used:${a.id}`), addWithin(`calls:${day()}`, -1, Number.MAX_SAFE_INTEGER)])
+    await Promise.all([remove(`used:${a.id}`), addWithin(`calls:${day()}`, -1, Number.MAX_SAFE_INTEGER), use(-CALL_COST)])
     throw allBusy()
   })
   const id = String(attempt_id)

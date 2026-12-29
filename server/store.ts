@@ -105,8 +105,21 @@ export const day = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().sli
 /** On the public site the daily limits are off, so nobody testing it is stopped. LIMITS=on brings them back. Five calls a day for each number always stays. */
 export const limitsOff = () => !!process.env.VERCEL && process.env.LIMITS?.trim() !== 'on'
 const PLENTY = 1_000_000
-/** This limit, or one nobody will reach while limits are off. */
-export const unlessOff = (n: number) => (limitsOff() ? PLENTY : n)
+/** Rupees the site may use before the limits come back by themselves, so the credit never runs dry. A note after the number, such as a date, starts the count again. */
+const allowance = () => process.env.FREE_SPEND_INR?.trim() || '680 2026-12-29'
+const usedKey = () => `used:${allowance()}`
+let low = false, looked = 0
+/** Adds to what has been used, in rupees. Give a minus to take it back. */
+export const use = (inr: number) => addWithin(usedKey(), Math.ceil(inr * 1000), Number.MAX_SAFE_INTEGER, 400 * DAY)
+/** Looks at most every five seconds. Call it before anything that has a limit. */
+export async function lookAtFunds() {
+  if (!limitsOff() || Date.now() - looked < 5000) return
+  const most = parseFloat(allowance())
+  low = !(((await get<number>(usedKey())) ?? 0) < most * 1000)
+  looked = Date.now()
+}
+/** This limit, or one nobody will reach while limits are off. Once the credit is low, the limit is back and never above `least`. */
+export const unlessOff = (n: number, least = n) => (!limitsOff() ? n : low ? Math.min(n, least) : PLENTY)
 export const limit = (text = '', usual: number) => { const [n, date, once] = text.trim().split(/[ :]+/); return Number(date === day() ? once : n || usual) }
 /** So that numbers and addresses are not lying about in plain sight. It hides them from a glance, not from someone determined to test every number. */
 export const hidden = (s: string) => createHash('sha256').update(`trunkcall ${s}`).digest('hex').slice(0, 32)

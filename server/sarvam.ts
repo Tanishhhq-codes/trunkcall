@@ -6,13 +6,13 @@ import { voiced } from '../shared/talk.ts'
 import { VOICED_QUESTIONS } from '../src/hear.ts'
 import { his, KABIR, SIMRAN, spokenBy, voiceOf, type Voice } from '../shared/voices.ts'
 import { UserError } from './error.ts'
-import { addWithin, day, get, limit, unlessOff } from './store.ts'
+import { addWithin, day, get, limit, unlessOff, use } from './store.ts'
 
 export { UserError }
 
-export const cap = () => unlessOff(limit(process.env.DAILY_BUDGET_INR, 8))
+export const cap = () => unlessOff(limit(process.env.DAILY_BUDGET_INR, 8), 25)
 /** One visitor's share of the day, so a single person cannot use up everyone's. */
-export const visitorCap = () => unlessOff(Number(process.env.VISITOR_BUDGET_INR ?? cap()))
+export const visitorCap = () => unlessOff(Number(process.env.VISITOR_BUDGET_INR ?? cap()), 10)
 /** Who the current request is for. Set once in index.ts; empty in scripts. */
 export const visitor = new AsyncLocalStorage<string>()
 export const spent = async () => ((await get<number>(`spend:${day()}`)) ?? 0) / 1000
@@ -22,6 +22,8 @@ async function charge(inr: number) {
   const n = Math.ceil(inr * 1000), who = visitor.getStore()
   if (who && !(await addWithin(`spend:${day()}:${who}`, n, visitorCap() * 1000))) throw new UserError('You have used your free share of the AI for today. It starts again at midnight India time. The sample calls still work.', 429)
   if (!(await addWithin(`spend:${day()}`, n, cap() * 1000))) throw new UserError("Today's shared AI limit is used up. It starts again at midnight India time. The sample calls still work.", 429)
+  // Tax, and a little to spare.
+  await use(inr * 1.2)
 }
 
 async function cached<T>(kind: string, input: string | Buffer, cost: number, run: () => Promise<T>): Promise<T> {

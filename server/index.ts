@@ -15,7 +15,7 @@ import { findPlaces } from './places.ts'
 import { asked, currencyOf, plan, readTalk } from './read.ts'
 import { cap, prime, speak, spent, transcribe, translate, UserError, visitor } from './sarvam.ts'
 import { exampleOf } from '../shared/examples.ts'
-import { addWithin, day, get, hidden, lasting, limitsOff, set } from './store.ts'
+import { addWithin, day, get, hidden, lasting, limitsOff, lookAtFunds, set } from './store.ts'
 import { hook } from './telegram.ts'
 import { mcp } from './mcp.ts'
 import { mcpInvite, mcpReady, signIn } from './mcp-auth.ts'
@@ -36,6 +36,8 @@ app.use((_req, res, next) => {
   next()
 })
 app.use('/api', express.json({ limit: '4mb' }), (req, _res, next) => ((req.body ??= {}), next()))
+
+app.use(['/api', '/mcp'], async (_req, _res, next) => (await lookAtFunds(), next()))
 
 // Claude, Codex and other AI apps connect here. Open to anyone who proves their number, unless MCP_INVITE says otherwise.
 app.use(signIn)
