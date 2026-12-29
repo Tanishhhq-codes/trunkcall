@@ -36,7 +36,7 @@ const FAQ: [string, string][] = [
 /** Keep this in step with "Measured" and "Not proven yet" in README.md. */
 const TODAY: [string, string][] = [
   ['Works now', 'Finding shops, practice calls by voice or typing, comparing answers, follow-ups, and calling from Claude, Codex or Cursor.'],
-  ['Early days', 'The real calls we know of were short ones to personal phones. We have not tested one with a real shop yet.'],
+  ['Early days', 'We have rung personal phones and some local businesses. Some businesses were confused by an AI calling, and some got angry. We have not measured how often a shop gives a usable answer.'],
   ['Still learning', 'In a test of 106 typed replies it read 72 fully right. Most misses were shown as Maybe. It wrongly confirmed none of 79.'],
   ['Not built yet', 'Bookings, and open-ended calls to other people. Practice calls to your own phone from an AI app are open-ended already.'],
 ]

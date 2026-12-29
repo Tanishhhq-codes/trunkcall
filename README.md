@@ -96,10 +96,10 @@ This was one run on 27 Dec 2026, on written Hindi, Hinglish and English replies.
 
 619 automated tests pass. They include visiting every state of a small model of the call flow: 201,698 states with two calls at once.
 
-**Real calls so far.** Short ones to personal phones. One was placed from Claude Code through the MCP server on 29 Dec 2026. She answered the question, and it came back in her own words.
+**Real calls so far.** Short ones to personal phones, and informal calls to local businesses that were not told beforehand. Some of those businesses did not understand the call, some were confused and some got angry. One personal call was placed from Claude Code through the MCP server on 29 Dec 2026. She answered the question, and it came back in her own words.
 
 **Known problems**
-- We have not tested a call with a real shop yet.
+- Calls to real shops do not work reliably yet. We have not measured how often they give a usable answer.
 - On that call she spoke before the message was finished, and the agent ended the call without saying the rest. The report now says which part was left out, and the agent now has instructions to say the unheard part before it ends. That worked in typed tests. It has not been tried on a real call yet.
 - Sarvam's agent does the talking. It follows our instructions, but our code cannot stop it mid-sentence.
 - The queue for a free line is tested with stand-ins, not with four real calls.

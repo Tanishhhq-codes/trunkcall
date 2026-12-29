@@ -35,7 +35,7 @@ Anyone can try it without signing up, from any country: https://trunkcall-ten.ve
 | Mayura | Carries practice calls into nine more languages and back |
 | Sarvam 105B | Plans the questions, reads each call, writes the next reply |
 | Bulbul v4 | The voice on practice and sample calls |
-| Voice Agents | Places the real calls (tested on personal phones, not yet on a real shop) |
+| Voice Agents | Places the real calls (tested on personal phones and informally on local businesses, some of which were confused or got angry) |
 
 ## Measured
 - Reading 106 Hindi, Hinglish and English replies not used for tuning (27 Dec 2026, typed text): 72 fully correct, 67.9% (95% interval 58.5% to 76.0%). It was 63 the day before.
