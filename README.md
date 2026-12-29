@@ -100,7 +100,7 @@ This was one run on 27 Dec 2026, on written Hindi, Hinglish and English replies.
 
 **Known problems**
 - We have not tested a call with a real shop yet.
-- On that call she spoke before the message was finished, and the agent ended the call without saying the rest. The report now says which part was left out. The agent's new instructions are written, but not switched on yet.
+- On that call she spoke before the message was finished, and the agent ended the call without saying the rest. The report now says which part was left out, and the agent now has instructions to say the unheard part before it ends. That worked in typed tests. It has not been tried on a real call yet.
 - Sarvam's agent does the talking. It follows our instructions, but our code cannot stop it mid-sentence.
 - The queue for a free line is tested with stand-ins, not with four real calls.
 - Native speakers have not checked the nine extra practice languages.
