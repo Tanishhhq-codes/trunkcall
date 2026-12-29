@@ -46,7 +46,7 @@ Anyone can try it without signing up, from any country: https://trunkcall-ten.ve
 ## Roadmap
 Not built yet, and not shown as working anywhere.
 - **Bookings,** only after an explicit yes to the exact time and price.
-- **Open-ended conversations,** without a fixed list of questions.
+- **Open-ended calls to other people,** without a fixed list of questions. Practice calls to your own phone from an AI app are open-ended already.
 
 ## 60-second demo video
 | Time | Show | Say |

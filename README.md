@@ -2,55 +2,70 @@
 
 # trunkcall
 
-**The AI that makes your phone calls for you.** Say what you need once and approve who gets called. trunkcall rings them, asks your questions in Hindi, Hinglish or English, and shows you what each person said, with their own words as proof.
+**The AI that makes your phone calls for you.** Say what you need once and approve who gets called. trunkcall rings them, asks your questions in Hindi, Hinglish or English, and shows you what they said, in their own words.
 
-**[Try it live](https://trunkcall-ten.vercel.app/#/try)** (no sign-up) · [The pitch](PITCH.md) · [What is proven](docs/PROOFS.md)
+**[Try it live](https://trunkcall-ten.vercel.app/#/try)** · [Use it from Claude, Codex or Cursor](#use-it-from-your-ai-app) · [The pitch](PITCH.md) · [What is proven](docs/PROOFS.md)
 
-*Working prototype for the Sarvam Year-End Hackathon. Track: Stop Procrastinating.*
+*A working prototype for the Sarvam Year-End Hackathon. Track: Stop Procrastinating.*
 
 ## The problem
 Most small shops, mechanics and clinics in India don't put prices online. To compare, you ring them one by one, ask the same questions, and remember who said what. So people put it off, or take the first price.
 
-## What trunkcall does
+## How it works
 1. **You say it once.** "1TB SSD chahiye, ₹6,000 ke andar."
-2. **It finds who to call,** with phone numbers, ratings and distance.
-3. **You approve** the number and see the exact first sentence.
-4. **It makes the call.** It says it is an AI, then asks. It is built for "saadhe paanch hazaar", a changed price, or a question back.
-5. **You get a slip.** Clear answers are stamped PAKKA, vague ones MAYBE. Only shops with every answer confirmed can be the best pick.
+2. **It finds who to call,** with phone numbers and ratings.
+3. **You approve** the number and the exact first sentence. Nothing rings before that.
+4. **It makes the call.** It says it is an AI and who it is calling for, then asks.
+5. **You get a slip.** Clear answers are stamped PAKKA, vague ones MAYBE. Only a shop with every answer confirmed can be the best pick.
 
-It calls people too: "Call Mom and tell her I'll be late."
+It passes on messages to people too: "Call Mom and ask what's for dinner."
 
-![A result: the best pick is ₹5,500. A cheaper ₹5,200 shop is not picked because it did not confirm availability and warranty.](docs/result.png)
-*Sample data. The ₹5,200 shop is cheaper, but it never confirmed stock or warranty, so trunkcall does not recommend it.*
+![A result. The best pick is ₹5,500. A shop that said ₹5,200 is not picked, because it did not confirm availability and warranty.](docs/result.png)
+*Sample data. The ₹5,200 shop is cheaper but never confirmed stock or warranty, so it is not recommended.*
 
-## Try it in two minutes
-Open **[Try it](https://trunkcall-ten.vercel.app/#/try)** and choose:
+## Try it
+![The Try it page. Someone asks for bike servicing in Meerut, then which shop is best, and the chat answers from the ratings.](docs/try-it.jpg)
+*Sample shops and a sample reply.*
 
-| Choice | What happens |
+| On the [Try it](https://trunkcall-ten.vercel.app/#/try) page | What happens |
 |---|---|
-| **Practise a call** (start here) | You play the shopkeeper in the browser. No phone rings. Works from any country, in 12 languages. |
+| **Practise a call** (start here) | You play the shopkeeper in the browser. No phone rings. Works from any country. |
 | **Call my phone** | Your own phone rings and you play the shopkeeper. |
 | **Call a friend or family** | It passes on a short message, if they agree to hear it. |
 | **Call a business** | It finds shops near you and rings the one you pick. |
 
-Real calls ring Indian numbers only, from 10 am to 7 pm India time. The whole site shares **5 real calls a day** to control cost. Before any real call, you first prove your own number with a [free Telegram code](#why-telegram).
+There is no account to make. Real calls ring Indian numbers only, normally from 10 am to 7 pm India time. Before your first one you prove your own number with a [free Telegram code](docs/TELEGRAM.md). Each person gets up to five calls a day, and the whole site shares one daily limit to control cost.
 
-![The Try it page, with a phone offering four choices](docs/try-it.png)
+## Use it from your AI app
+![The MCP page: Give your AI a phone. Pick Claude, Claude Code, Codex, Cursor or any other app, and copy the address.](docs/mcp.jpg)
 
-## Why it is different
+trunkcall is also a public MCP server, with five tools: `find_businesses`, `call_business`, `call_person`, `call_me` and `get_call`. Your AI prepares the call, and you approve the number and the words.
+
+```
+https://trunkcall-ten.vercel.app/mcp
+```
+
+In Claude Code, one command adds the server and a small elephant that sleeps above your prompt and wakes up during a call:
+
+```
+claude plugin install trunkcall-elephant --marketplace Tanishhhq-codes/trunkcall
+```
+
+Steps for each app are on the [MCP page](https://trunkcall-ten.vercel.app/#/mcp). Details are in [docs/MCP.md](docs/MCP.md).
+
+## What makes it trustworthy
 - **It shows its proof.** The language model can suggest an answer, but code checks that the quote was really said and supports the value. No matching quote, no answer.
-- **It prefers doubt to a wrong answer.** In our test of 106 replies 79 could have led to a wrong confirmation, and none did.
-- **You stay in control.** The server refuses to dial without your approval of that number and those words. trunkcall has no way to book, order or pay.
-- **It is honest on the phone.** The first sentence says it is an AI and who it is calling for. Anyone who asks not to be called is never rung again.
+- **It prefers doubt to a wrong answer.** A range, a guess or "I'll confirm tomorrow" becomes MAYBE.
+- **You stay in control.** The server refuses to dial without a saved approval of that number and those words. There is no code that books, orders or pays.
+- **It is honest on the phone.** The first sentence says it is an AI. Someone who asks not to be called is blocked.
+- **It is hard to misuse.** Callers prove their number, visitors' messages are screened for abuse, and one number can be rung five times a day at most.
 
 ## Built on Sarvam
-Six Sarvam products, each with one job:
-
 | Product | Job in trunkcall |
 |---|---|
 | **Voice Agents** | Places the real calls and holds the conversation |
 | **Saaras v4** | Turns speech into text, including mixed Hindi and English |
-| **Sarvam 105B** | Plans the questions and reads each reply |
+| **Sarvam 105B** | Plans the questions, reads each reply and answers in the chat |
 | **Prism** | Second opinion: did they firmly mean it? Also screens visitors' calls for abuse |
 | **Mayura** | Carries practice calls into nine more languages and back |
 | **Bulbul v4** | The voice in practice and sample calls, six to choose from |
@@ -67,68 +82,33 @@ flowchart LR
   G --> H["PAKKA or MAYBE"]
 ```
 
-## Why Telegram
-trunkcall lets a visitor ring another person without signing up. Without a check, anyone could type someone else's number as their own and use the AI to prank or bother people. So before it rings anyone for you, a shop included, you prove your number is yours through our bot, [@Trunkcallbot](https://t.me/Trunkcallbot).
+The site is React and Vite with an Express server, hosted on Vercel, with Upstash Redis for approvals and limits. Up to four calls run at once, which is Sarvam's limit on our plan. On the site, anyone else waits for a free line.
 
-**How it works**
-1. You approve the call on the site and enter your number.
-2. The site opens the bot. You tap **Share my number**.
-3. The bot replies with a 6 digit code, which works once and lasts 10 minutes.
-4. You type the code on the site, and the call is placed. While the page stays open, you need no second code that day.
-
-**Why Telegram and not a text message**
-- **It is free.** Text message codes cost money each time. A free prototype open to everyone would pay for every attempt, including abuse.
-- **The number is hard to fake.** Telegram marks a shared contact with the account it belongs to. The bot accepts only your own contact, so forwarding a friend's contact card does not work.
-- **No sign-up on trunkcall.** You use the Telegram account you already have.
-
-**What protects it**
-- The site believes a message only if it carries a secret that Telegram sends with it.
-- Five wrong tries cancel a code, and a number can get five codes a day.
-- A proven number can place five calls a day, even from different devices.
-- The server keeps only a scrambled form of your number, for up to two days. Telegram keeps its own records.
-
-**What it does not do:** it does not place calls, carry the conversation or read your other chats. Sarvam does the calling. Practice calls do not need Telegram. The limit is that you need a Telegram account on an Indian number. The code also supports text messages through Twilio, for anyone who prefers to pay for them.
-
-The code is in [server/telegram.ts](server/telegram.ts), with tests in [tests/open.test.ts](tests/open.test.ts).
-
-## Use it from Claude or Codex
-trunkcall is also an MCP server, so an AI app can call a business, a friend or your own phone for you. Anyone can connect it at https://trunkcall-ten.vercel.app/#/mcp by proving their own number, and nothing rings until you say yes to the number and the words. [How it works](docs/MCP.md).
-
-## Who it is for, and the business
-- **Now, people:** anyone comparing prices, stock or timings across local shops.
-- **Next, small businesses** that ring several suppliers every day for rates and stock. They have the same problem, more often.
-
-| | |
-|---|---|
-| **What we sell** | Time saved, and answers you can check |
-| **How we would charge** | A small fee per request for people, a monthly plan for businesses |
-| **Cost today** | About ₹9 for a two-minute call, with GST |
-
-The prices we would charge are not set, and we have no paying customers yet.
-
-## Measured, not promised
-106 written Hindi, Hinglish and English replies, run on 27 Dec 2026:
+## Where it stands
+**Measured**
 
 | | Result | 95% interval |
 |---|---|---|
 | Replies read fully right | **72 of 106 (67.9%)** | 58.5% to 76.0% |
 | Wrongly confirmed | **0 of 79** | up to about 3.8% |
 
-- Most misses were a correct answer shown as MAYBE.
-- We did not tune on these replies, but we did not write them blind either. They are typed text, so speech recognition errors are not included.
-- The nine extra practice languages passed 27 of 27 simple spoken round trips, in a computer voice. Native speakers have not checked them.
-- 584 automated tests pass. They include visiting every state of a small model of the call flow: 201,698 states with two calls at once.
+This was one run on 27 Dec 2026, on written Hindi, Hinglish and English replies. We did not tune on them, but we did not write them blind either, and typed text leaves out speech recognition errors. Most misses were correct answers shown as MAYBE.
 
-## Not proven yet
-- We have not tested a call with a real shop. The real calls we know of were a few short ones to personal phones.
+619 automated tests pass. They include visiting every state of a small model of the call flow: 201,698 states with two calls at once.
+
+**Real calls so far.** Short ones to personal phones. One was placed from Claude Code through the MCP server on 29 Dec 2026. She answered the question, and it came back in her own words.
+
+**Known problems**
+- We have not tested a call with a real shop yet.
+- On that call she spoke before the message was finished, and the agent ended the call without saying the rest. The report now says which part was left out. The agent's new instructions are written, but not switched on yet.
 - Sarvam's agent does the talking. It follows our instructions, but our code cannot stop it mid-sentence.
-- The time it takes to reply on a real phone call has not been measured.
+- The queue for a free line is tested with stand-ins, not with four real calls.
+- Native speakers have not checked the nine extra practice languages.
 - Automated calls are regulated in India. TRAI's rules must be checked before calling at scale.
 
-## What comes next
-1. Calls to shops that agree to be tested.
-2. Bookings, only after you say yes to the exact time and price.
-3. Accounts, so your requests are not kept in one browser.
+**Cost.** About ₹8 to ₹9 for a two-minute call, worked out from Sarvam's published rates.
+
+**Next:** calls with shops that agree to be tested, then bookings, only after you say yes to the exact time and price.
 
 ## Run it yourself
 Needs Node 22.12 or newer and a Sarvam API key.
@@ -143,17 +123,16 @@ npm run build
 npm start        # http://localhost:8790
 ```
 
-React and Vite in front, Express behind, hosted on Vercel with Upstash Redis for shared limits.
+Practice calls work with only the Sarvam key. Real calls need the setup in [AGENT_PROMPT.md](AGENT_PROMPT.md).
 
 | Where | What |
 |---|---|
 | `shared/` | The rules: call flow, checking answers, ranking, money |
-| `server/` | Sarvam, shop search, approvals, limits and calling |
+| `server/` | Sarvam, shop search, approvals, limits, calling and the MCP server |
 | `src/` | The website |
+| `plugin/` | The Claude Code plugin with the elephant |
 | `tests/` | Run with `npm test`. Free, and no phone rings |
 | [.env.example](.env.example) | Every setting, explained |
-| [AGENT_PROMPT.md](AGENT_PROMPT.md) | Setting up real calls and voices |
-| [docs/MCP.md](docs/MCP.md) | Using trunkcall from Claude, Codex and other AI apps |
 | [docs/PROOFS.md](docs/PROOFS.md) | Each safety rule, its test, and what is not proven |
 
 <details>
@@ -166,12 +145,15 @@ React and Vite in front, Express behind, hosted on Vercel with Upstash Redis for
 | `npx tsx scripts/tongues.ts` | The nine extra languages, spoken and heard. A few rupees. |
 | `npm run latency` | Time per practice turn. About ₹14. |
 
-**Public calling** is off by default. It needs the Voice Agents settings and Upstash Redis, then `PUBLIC_CALLS=open`. Calling people, or a visitor's own phone, also needs the second agent and a Telegram bot (`npm run telegram -- https://your-site`) or Twilio Verify. Each visitor gets five calls a day and each number can be rung five times a day, within `CALLS_PER_DAY`.
+**Public calling** is off by default. It needs the Voice Agents settings and Upstash Redis, then `PUBLIC_CALLS=open`, and a Telegram bot (`npm run telegram -- https://your-site`) or Twilio Verify to check callers. Calling people also needs the second agent. `CALLS_PER_DAY` limits the whole site, and `CALL_LINES` how many calls run at once.
 
 **Hosting:** `npx vercel deploy --prod`. Vercel runs several copies of the server, so do not turn on real calls there without Upstash Redis.
 
 **Ranking:** `0.6 × cheapest/price + 0.25 × rating/5 + 0.15 × nearness`, with ratings adjusted for the number of reviews.
 
 </details>
+
+## License
+Copyright © 2026 Tanishiq Jaiswal. All rights reserved. The code is public so it can be read and judged. The Claude Code plugin may be installed and used under [its own license](plugin/LICENSE).
 
 Shop data © Google, or © OpenStreetMap contributors.

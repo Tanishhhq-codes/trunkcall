@@ -53,6 +53,6 @@ Five calls a day for each person and to each number, shared with the site. Each 
 A person's name and number, for up to 30 days after they last used it, so that trunkcall can ring them. Results and transcripts for a day. This differs from the public site, which does not keep a visitor's number.
 
 ## Not proven yet
-- The tests use a real MCP client, sign-in and HTTP, with Sarvam and Telegram replaced by stand-ins. The Codex command line has signed in to it on one computer, with the same stand-ins. No real call has been placed through the MCP server yet, and it has not been tried in the Claude apps or Cursor.
+- The tests use a real MCP client, sign-in and HTTP, with Sarvam and Telegram replaced by stand-ins. The Codex command line has signed in to it on one computer, with the same stand-ins. One real call to a personal phone has been placed through the MCP server, from Claude Code on 29 Dec 2026. It has not been tried in the Claude apps or Cursor.
 - Whether a chat app checks back by itself when a call ends. If it does not, ask it "how did the call go?"
 - Permission from Sarvam for other people to call through one account, and who declares AI calls to the telecom operator under TRAI's rules. Ask before many people use it.
