@@ -16,7 +16,7 @@ import { cap, prime, speak, spent, transcribe, translate, UserError, visitor } f
 import { addWithin, hidden, lasting } from './store.ts'
 import { hook } from './telegram.ts'
 import { mcp } from './mcp.ts'
-import { signIn } from './mcp-auth.ts'
+import { mcpInvite, mcpReady, signIn } from './mcp-auth.ts'
 
 // trunkcall can share the key of the project it sits inside.
 const env = ['.env', '../.env'].find((f) => existsSync(f))
@@ -35,7 +35,7 @@ app.use((_req, res, next) => {
 })
 app.use('/api', express.json({ limit: '4mb' }), (req, _res, next) => ((req.body ??= {}), next()))
 
-// Claude, Codex and other AI apps connect here. Off unless MCP_INVITE is set.
+// Claude, Codex and other AI apps connect here. Open to anyone who proves their number, unless MCP_INVITE says otherwise.
 app.use(signIn)
 app.use(mcp)
 
@@ -56,7 +56,7 @@ app.post('/api/usage', async (req, res) => {
 })
 // Anyone can read this on the public site, so usage is added only on the admin's own computer.
 app.get('/api/health', async (_req, res) => {
-  res.json({ ok: true, live: !!process.env.SARVAM_API_KEY, calls: callsReady(), until: callUntil(), lasting: lasting(), personal: personReady(), voices: { shop: Object.keys(agentVoices('shop')), person: Object.keys(agentVoices('person')) }, public: await publicState(), try: tryMode(), ...(process.env.VERCEL ? {} : await usage()) })
+  res.json({ ok: true, live: !!process.env.SARVAM_API_KEY, calls: callsReady(), until: callUntil(), lasting: lasting(), personal: personReady(), voices: { shop: Object.keys(agentVoices('shop')), person: Object.keys(agentVoices('person')) }, public: await publicState(), mcp: mcpReady() ? (mcpInvite() ? 'invite' : 'open') : 'off', try: tryMode(), ...(process.env.VERCEL ? {} : await usage()) })
 })
 
 app.post('/api/plan', async (req, res) => {

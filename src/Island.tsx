@@ -7,8 +7,8 @@ import { setSettings, today, useData } from './store.ts'
 import { usePath } from './ui.tsx'
 import { hush } from './voice.ts'
 
-const MAIN = [['try', 'Try it'], ['requests', 'Calls'], ['how', 'How it works']] as const
-const MORE = [['home', 'New call'], ['people', 'People'], ['followups', 'Follow-ups'], ['memory', 'Memory'], ['connect', 'Use it in Claude'], ['settings', 'Settings']] as const
+const MAIN = [['try', 'Try it'], ['requests', 'Calls'], ['mcp', 'MCP'], ['how', 'How it works']] as const
+const MORE = [['home#ask', 'New call'], ['people', 'People'], ['followups', 'Follow-ups'], ['memory', 'Memory'], ['settings', 'Settings']] as const
 
 export function Island({ onSearch }: { onSearch: () => void }) {
   const d = useData()
@@ -40,7 +40,8 @@ export function Island({ onSearch }: { onSearch: () => void }) {
         </div>
         <div id="tc-more" className="tc-island-more" inert={!open}>
           <div>
-            {[...MORE, ...MAIN.slice(2)].map(([id, label]) => <a key={id} href={`#/${id}`} aria-current={here(id)} onClick={() => setOpen(false)}>{label}{id === 'followups' && due > 0 && <small>{due}</small>}</a>)}
+            {/* The bar's own links are here only when the bar has no room for them. */}
+            {[...MORE, ...(calling ? MAIN : MAIN.slice(3))].map(([id, label]) => <a key={id} href={`#/${id}`} className={id === 'how' && !calling ? 'tc-narrow' : ''} aria-current={here(id)} onClick={() => setOpen(false)}>{label}{id === 'followups' && due > 0 && <small>{due}</small>}</a>)}
             <button type="button" onClick={() => (setOpen(false), onSearch())}><Search size={16} />Search</button>
             <button type="button" onClick={() => (hush(), setSettings({ voice: quiet ? 'sarvam' : 'off' }))}>{quiet ? <VolumeX size={16} /> : <Volume2 size={16} />}{quiet ? 'Sound is off' : 'Sound is on'}</button>
           </div>

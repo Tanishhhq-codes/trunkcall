@@ -7,7 +7,7 @@ import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
 import { BadgeCheck, Bot, CalendarCheck, Clock, Compass, Database, Hash, Map, MessagesSquare, Mic, PhoneCall, Repeat, Scale, ShieldCheck, Trash2, type LucideIcon } from 'lucide-react'
 import { openSample } from './Home.tsx'
-import { go, Page } from './ui.tsx'
+import { go, newCall, Page } from './ui.tsx'
 import { Mascot } from './Elephant.tsx'
 
 const FLOW: [LucideIcon, string, string][] = [
@@ -71,9 +71,9 @@ export function HowItWorks() {
       </VStack>
       <VStack gap={2}>
         <Heading level={2}>Use it from Claude or Codex</Heading>
-        <Text as="p" color="secondary" textWrap="pretty">Coming soon: invited testers will be able to ask their AI app to place a call, and still approve each one. <Link href="#/connect">See how it will work</Link>.</Text>
+        <Text as="p" color="secondary" textWrap="pretty">trunkcall is also an MCP server. Ask your AI app to place a call, and approve each one yourself. <Link href="#/mcp">Connect your app</Link>.</Text>
       </VStack>
-      <HStack gap={2} wrap="wrap"><Button size="lg" variant="primary" label="Make a request" onClick={() => go('home')} /><Button size="lg" label="Hear a sample call" onClick={openSample} /></HStack>
+      <HStack gap={2} wrap="wrap"><Button size="lg" variant="primary" label="New call" onClick={newCall} /><Button size="lg" label="Hear a sample call" onClick={openSample} /></HStack>
       <VStack gap={4} id="today" className="scroll-mt-24 pt-8">
         <Heading level={2} type="display-3">What works today</Heading>
         <Text as="p" color="secondary">trunkcall is a prototype. Check anything that matters with the shop itself.</Text>
@@ -125,7 +125,7 @@ const TERMS: [string, string][] = [
   ['A free prototype', 'trunkcall is a hackathon prototype by TJ, offered free so that people can try it. It may change, pause or stop at any time, and it comes with no guarantee.'],
   ['Check before you act', 'The AI can mishear or misread. Look at the exact words under each answer, and check a price or a time with the shop before you spend money or travel. Do not use trunkcall for emergencies, or for medical, legal or financial decisions.'],
   ['Use it honestly', 'Ask real questions of real businesses, and send messages only to people who would expect to hear from you. No selling, threats, pranks, harassment or pretending to be someone else.'],
-  ['Real calls', 'Visitors can place a few calls a day while public calling is open. To ring yourself or someone you know, you first prove your own number with a code. On a “Try it” line you may join only with your own number. Calls ring Indian numbers between 10 am and 7 pm India time, or until 10 pm on a “Try it” line, always say that an AI is calling, and never ring anyone who asked not to be called.'],
+  ['Real calls', 'Visitors can place a few calls a day while public calling is open, here or from an AI app connected to trunkcall. To ring yourself or someone you know, you first prove your own number with a code. On a “Try it” line you may join only with your own number. Calls ring Indian numbers between 10 am and 7 pm India time, or until 10 pm on a “Try it” line, always say that an AI is calling, and never ring anyone who asked not to be called.'],
   ['What you type', 'Do not enter passwords, card numbers, one-time codes or other people’s private details. What you type stays yours.'],
   ['Limits', 'Each visitor shares a daily allowance. Trying to get around it, or overloading the site, may get an address blocked.'],
 ]
@@ -134,7 +134,7 @@ export function Terms() {
     <Page title="Terms of use" sub="Short and in plain words. By using trunkcall you agree to them." width={768}>
       <VStack gap={6}>
         {TERMS.map(([title, body]) => <VStack key={title} gap={1}><Heading level={2}>{title}</Heading><Text as="p" color="secondary" textWrap="pretty">{body}</Text></VStack>)}
-        <Text as="p" type="supporting" color="secondary">Last changed on 26 December 2026.</Text>
+        <Text as="p" type="supporting" color="secondary">Last changed on 29 December 2026.</Text>
       </VStack>
     </Page>
   )
@@ -144,7 +144,7 @@ export function NotFound() {
   return (
     <Page title="This line is dead" sub="That page does not exist. It may have moved, or the link was cut short." width={880}>
       <Mascot asleep className="max-w-80" />
-      <HStack gap={2} wrap="wrap"><Button size="lg" variant="primary" label="Back to a new call" onClick={() => go('home')} /><Button size="lg" label="See your requests" onClick={() => go('requests')} /></HStack>
+      <HStack gap={2} wrap="wrap"><Button size="lg" variant="primary" label="New call" onClick={newCall} /><Button size="lg" label="Your calls" onClick={() => go('requests')} /></HStack>
     </Page>
   )
 }

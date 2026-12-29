@@ -222,6 +222,8 @@ async function personCall(t: Tester, a: { to: string; phone: string; kind: 'tell
 
 export const mcp = Router()
 const UUID = /^[\w-]{36}$/
+/** Someone who pastes the address into a browser wants the page that explains it. */
+mcp.get('/mcp', (req, res, next) => (/\btext\/html\b/.test(req.get('accept') ?? '') ? res.redirect(302, '/#/mcp') : next()))
 mcp.use('/mcp', (_req, res, next) => (mcpReady() ? next() : void res.status(404).json({ error: 'The MCP server is not switched on here.' })))
 
 /** For apps that cannot show a form. Only a browser signed in as the same tester can approve. */

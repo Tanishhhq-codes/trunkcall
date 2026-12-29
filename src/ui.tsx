@@ -12,17 +12,33 @@ import { load } from './pages.ts'
 import { zone } from './store.ts'
 import { hush } from './voice.ts'
 
-/** The address after "#/" is the page, so Back and bookmarks work. */
-export const path = () => location.hash.replace(/^#\/?/, '').split('#')[0] || 'home'
+/** The address after "#/" is the page, so Back and bookmarks work. The MCP page used to be called "connect". */
+export const path = () => location.hash.replace(/^#\/?/, '').split('#')[0]!.replace(/^connect$/, 'mcp') || 'home'
 /** "#/how#faq" opens the page, then scrolls to that part of it. */
 const anchor = () => location.hash.replace(/^#\/?/, '').split('#')[1]
 /** A new page opens at its top, or at the part the address names. */
 const toAnchor = () => {
   const a = anchor()
+  // "New call" goes to the box on the home page, ready to type in.
+  if (a === 'ask') return void requestAnimationFrame(() => {
+    const box = document.querySelector<HTMLElement>('#ask textarea')
+    scrollTo(0, 0)
+    box?.focus({ preventScroll: true })
+    box?.scrollIntoView({ block: 'nearest' })
+    box?.closest('form')?.animate([{ boxShadow: '0 0 0 0 rgb(255 185 31 / .9)' }, { boxShadow: '0 0 0 1.4rem rgb(255 185 31 / 0)' }], { duration: 900, iterations: 2, easing: 'ease-out' })
+  })
   if (a) return void requestAnimationFrame(() => document.getElementById(a)?.scrollIntoView({ block: 'start' }))
   scrollTo(0, 0)
 }
 let shown = path()
+export const homeInstead = () => (history.replaceState(null, '', '#/home'), (shown = 'home'))
+// The browser says nothing when a link leads to where you already are, so take the reader back to the top, or to that part.
+addEventListener('click', (e) => {
+  const to = (e.target as Element | null)?.closest?.('a[href^="#/"]')?.getAttribute('href')
+  if (to && to === location.hash) toAnchor()
+})
+/** A line of light at the top while a page is being fetched, so a slow connection never looks like a dead button. */
+const turning = (on: boolean) => document.documentElement.classList.toggle('is-turning', on)
 export const usePath = () =>
   useSyncExternalStore((changed) => {
     const go = () => {
@@ -35,12 +51,14 @@ export const usePath = () =>
       const to = path(), wait = load(to)
       if (!wait) return go()
       // A page that cannot be fetched usually means a newer version is out: open it afresh, on the same address.
-      wait.then(() => path() === to && go(), () => path() === to && location.reload())
+      turning(true)
+      wait.finally(() => turning(false)).then(() => path() === to && go(), () => path() === to && location.reload())
     }
     addEventListener('hashchange', turn)
     return () => removeEventListener('hashchange', turn)
   }, () => shown)
-export const go = (to: string) => void (location.hash = `/${to}`)
+export const go = (to: string) => void (location.hash === `#/${to}` ? toAnchor() : (location.hash = `/${to}`))
+export const newCall = () => go('home#ask')
 
 export const Page = ({ title, sub, actions, width = 1080, children }: { title: string; sub?: string; actions?: ReactNode; width?: number; children: ReactNode }) => (
   <VStack gap={0} className="tc-page">
