@@ -54,7 +54,7 @@ function Hero({ health }: { health?: Health }) {
   }, [plugs])
   return (
     <section className="tc-mcp" aria-labelledby="mcp-title">
-      <Wires burst={plugs} className="tc-mcp-wires" />
+      <Wires burst={plugs} behind=".tc-mcp-elephant canvas" className="tc-mcp-wires" />
       <div className="tc-mcp-in">
         <header>
           <h1 id="mcp-title" className="tc-h1">Give your AI a phone.</h1>
