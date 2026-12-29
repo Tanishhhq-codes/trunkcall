@@ -19,7 +19,7 @@ export function SiteFooter() {
         <div className="tc-footer-about">
           <Logo />
           <p>An AI that phones shops and people for you, and brings back what they really said. A prototype.</p>
-          <button type="button" className="tc-pill tc-glass" onClick={() => (ring(), setCall((n) => n + 1))}>Ring the herd</button>
+          <button type="button" className="h-link" onClick={() => (ring(), setCall((n) => n + 1))}>Ring the herd</button>
         </div>
         {LINKS.map(([title, links]) => (
           <nav key={title} aria-label={title}>

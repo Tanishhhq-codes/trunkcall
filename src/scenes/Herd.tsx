@@ -1,6 +1,6 @@
 /** The footer: thousands of dots that make a moonlit road, a trunk line and a family of elephants walking home along it. The dots step aside for the pointer. */
 import { useRef } from 'react'
-import { COBALT, CREAM, DIM, GOLD, LEGS, type Dot, type elephant } from './art.ts'
+import { COBALT, CREAM, DIM, GOLD, LEGS, RED, type Dot, type elephant } from './art.ts'
 import { paint } from './paint.ts'
 import { dice, useScene } from './stage.ts'
 
@@ -69,7 +69,7 @@ export function Herd({ call }: { call: number }) {
           const cos = Math.cos(a), sin = Math.sin(a)
           for (const [px, py, tone] of list) {
             const dx = px - ox, dy = py - oy
-            put(X + (ox + dx * cos - dy * sin) * s, foot + (oy + dx * sin + dy * cos + bob) * s, red ? tone : CREAM)
+            put(X + (ox + dx * cos - dy * sin) * s, foot + (oy + dx * sin + dy * cos + bob) * s, red ? (tone === RED ? COBALT : tone) : CREAM)
           }
         }
         b.legs.forEach((l, i) => part(l, Math.sin(stride + LEGS[i]![1] * Math.PI + (i > 1 ? 0.6 : 0)) * 0.17, LEGS[i]![0] + 11, 84))

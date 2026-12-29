@@ -10,7 +10,7 @@ import { useRecorder } from './voice.ts'
 
 
 /** One sentence, spoken or typed. Speaking sends it by itself: nothing is dialled until you approve it on the next page. */
-export function Composer() {
+export function Composer({ id }: { id?: string }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -29,9 +29,9 @@ export function Composer() {
   const rec = useRecorder((t) => void run(text ? `${text} ${t}` : t), setError, true)
   const on = rec.state === 'recording'
   return (
-    <div className="tc-ask" id="ask">
-      <form className={`tc-glass ${on ? 'is-on' : ''}`} onSubmit={(e) => (e.preventDefault(), void run(text))}>
-        <textarea aria-label="What do you need, and where?" rows={2} value={text} disabled={busy} placeholder={busy ? 'On it…' : on ? 'Listening. Stop talking and I’ll start.' : rec.state === 'writing' ? 'Writing that down…' : 'What do you need, and where?'}
+    <div className="tc-ask" id={id}>
+      <form className={on ? 'is-on' : ''} onSubmit={(e) => (e.preventDefault(), void run(text))}>
+        <textarea aria-label="What do you need, and where?" rows={1} value={text} disabled={busy} placeholder={busy ? 'On it…' : on ? 'Listening. Stop talking and I’ll start.' : rec.state === 'writing' ? 'Writing that down…' : 'What do you need, and where?'}
           onChange={(e) => (setText(e.target.value), setError(''))} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) e.preventDefault(), void run(text) }} />
         <button type="button" className="tc-round" aria-label={on ? 'Stop recording' : 'Speak'} disabled={busy || rec.state === 'writing'} onClick={rec.toggle}>{on ? <Square size={18} /> : <Mic size={20} />}</button>
         <button type="submit" className="tc-round is-main" aria-label="Set up the calls" disabled={busy || !text.trim()}><ArrowUp size={20} /></button>

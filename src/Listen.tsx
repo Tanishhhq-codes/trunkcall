@@ -1,16 +1,13 @@
 /** The recorded sample call on the home page. It plays one file: no microphone, no server, no phone. */
-import { Button } from '@astryxdesign/core/Button'
-import { Text } from '@astryxdesign/core/Text'
 import { Pause, Play, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { CUES } from './hear-cues.ts'
 import { phrases, proof, SCENARIOS } from './hear.ts'
-import { Paper } from './Paper.tsx'
-import { Ascii } from './scenes/Ascii.tsx'
-import { SlipRow } from './Slip.tsx'
+import { Rise, useLean, useRise } from './reveal.tsx'
+import { speech, strike } from './scenes/Bloom.tsx'
+import { Stamp, Typed } from './Stamp.tsx'
 import { plugIn, ring, thump } from './sounds.ts'
 import { useData } from './store.ts'
-import { go } from './ui.tsx'
 import { hush, onHush } from './voice.ts'
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
@@ -98,36 +95,62 @@ export function Listen() {
     setTimeout(ring, 160)
   }
   const said = phrases(s), now = reached > 0 || live ? said[Math.max(0, cues.findIndex(([, end]) => player.at < end))] ?? said.at(-1) : undefined
-  // Loud in the middle of a phrase, silent between two.
-  const level = () => { if (!player.playing) return ringing ? 0.5 : 0; const t = performance.now() / 1000; return 0.35 + 0.3 * Math.abs(Math.sin(t * 7)) + 0.25 * Math.abs(Math.sin(t * 17)) }
+  // The flower speaks: loud in the middle of a phrase, silent between two.
+  const mouth = useRef({ playing: false, ringing: false, at: 0, since: 0 })
+  mouth.current = { playing: player.playing, ringing, at: player.at, since: performance.now() }
+  useEffect(() => {
+    speech.level = () => {
+      const m = mouth.current, t = performance.now() / 1000
+      if (m.ringing) return Math.sin(t * 16) > 0 ? 0.55 : 0.15
+      if (!m.playing) return 0
+      const c = cues.find(([, end]) => m.at < end)
+      return c && m.at >= c[0] ? 0.3 + 0.35 * Math.abs(Math.sin(t * 6.5)) + 0.3 * Math.abs(Math.sin(t * 15.3)) : 0
+    }
+    return () => void (speech.level = () => 0)
+  }, [cues])
+  useEffect(() => void (speech.from = now?.who === 'shop' && player.playing ? 'rim' : 'centre'), [now?.who, player.playing])
+  const label = live ? 'Pause' : over ? 'Hear it again' : player.place > 0 ? 'Resume' : 'Hear the call'
+  const play = useRef<HTMLButtonElement>(null)
+  useLean(play, 0.18)
+  const rows = useRise<HTMLDivElement>()
   return (
-    <section id="hear" aria-labelledby="hear-t" className="tc-wrap tc-listen">
-      <div className="tc-listen-art">
-        <Ascii shape="elephant" live={live} level={level} className="tc-ascii" />
-        <div className="tc-caption" aria-live="off">
-          {ringing ? <p>{`Ringing ${s.shop}…`}</p> : now ? <><span className={`tc-who ${now.who === 'shop' ? 'is-shop' : ''}`}>{now.who === 'shop' ? s.shop : 'trunkcall'}</span><p className="tc-hear-caption">{now.caption}</p><p className="tc-english">{now.english}</p></> : <p>A recorded sample with a made-up shop. No phone rings.</p>}
+    <section id="hear" aria-labelledby="hear-t" className="h-hear">
+      <span data-wire className="h-mark is-hear-in" />
+      <div className="h-grid">
+        <div className="h-hear-art"><div data-bloom="1,-0.12,0.32" /></div>
+        <div className="h-hear-side">
+          <Rise id="hear-t" className="h-t6" lines={['Hear it ask, so', 'you don’t have to.']} />
+          <fieldset className="h-tabs">
+            <legend className="sr-only">Pick a sample call</legend>
+            {SCENARIOS.map((x) => <label key={x.id}><input type="radio" name="sample-call" checked={x.id === id} onChange={() => (hush(), hangUp(), setId(x.id))} /><span>{x.label}</span></label>)}
+          </fieldset>
+          <div className="h-play">
+            <button ref={play} type="button" className={live ? 'is-live' : ''} onClick={() => (live ? (hush(), hangUp()) : (strike(), start()))}>
+              <i aria-hidden>{live ? <Pause size={26} fill="currentColor" strokeWidth={0} /> : over ? <RotateCcw size={24} /> : <Play size={26} fill="currentColor" strokeWidth={0} />}</i><span>{label}</span>
+            </button>
+            <span className="tc-timer">{`${clock(player.at)} / ${clock(length)}`}</span>
+          </div>
+          <div className="h-caption" aria-live="off">
+            {ringing ? <p className="is-quiet">{`Ringing ${s.shop}…`}</p>
+              : now ? <><small>{now.who === 'shop' ? s.shop : 'trunkcall'}</small><p key={now.caption} className={now.who === 'shop' ? 'is-shop' : ''}>{now.caption}</p><p className="tc-english">{now.english}</p></>
+              : <><small>A recorded sample with a made-up shop. No phone rings.</small><p className="is-quiet">{said[0]!.caption}</p></>}
+          </div>
+          <div ref={rows} className="h-answers" aria-live="polite">
+            {s.questions.map((q) => {
+              const a = s.answers.find((x) => x.id === q.id)!, words = cues[proof(s, a)]!, got = reached >= words[1] - 0.05
+              return (
+                <div key={`${s.id}${q.id}`} data-answer={q.id} className={`h-up ${got ? 'is-got' : ''}`}>
+                  <span>{q.label}</span>
+                  {got ? <button type="button" aria-label={`${a.value} Replay`} onClick={() => (hangUp(), player.play(words))}><strong><Typed text={a.value} on /></strong><Stamp sure fresh /></button> : <em>Waiting</em>}
+                </div>
+              )
+            })}
+          </div>
+          {player.failed && <p role="alert">The recording did not load. Check your connection and try again.</p>}
+          <a href="#/try" className="h-link">Now you be the shopkeeper</a>
         </div>
       </div>
-      <div className="tc-listen-side">
-        <h2 id="hear-t" className="tc-h2">Hear it ask, so you don’t have to.</h2>
-        <fieldset className="tc-tabs">
-          <legend className="sr-only">Pick a sample call</legend>
-          {SCENARIOS.map((x) => <label key={x.id}><input type="radio" name="sample-call" checked={x.id === id} onChange={() => (hush(), hangUp(), setId(x.id))} />{x.label}</label>)}
-        </fieldset>
-        <Paper aria-live="polite" className="tc-listen-slip">
-          <div className="tc-slip-head"><strong>{s.shop}</strong><span className="tc-timer">{`${clock(player.at)} / ${clock(length)}`}</span></div>
-          {s.questions.map((q) => {
-            const a = s.answers.find((x) => x.id === q.id)!, words = cues[proof(s, a)]!
-            return <div key={`${s.id}${q.id}`} data-answer={q.id}>{reached >= words[1] - 0.05 ? <SlipRow label={q.label} value={a.value} words={`“${a.quote}”`} sure fresh tapWord="Replay" onTap={() => (hangUp(), player.play(words))} /> : <SlipRow label={q.label} />}</div>
-          })}
-        </Paper>
-        {player.failed && <Text color="secondary" role="alert" as="p">The recording did not load. Check your connection and try again.</Text>}
-        <div className="tc-row-of">
-          {live ? <Button size="lg" variant="primary" label="Pause" icon={<Pause size={16} />} onClick={() => (hush(), hangUp())} />
-            : <Button size="lg" variant="primary" label={over ? 'Hear it again' : player.place > 0 ? 'Resume' : 'Hear the call'} icon={over ? <RotateCcw size={16} /> : <Play size={16} />} onClick={start} />}
-          <Button size="lg" variant="ghost" label="Now you be the shopkeeper" onClick={() => go('try')} />
-        </div>
-      </div>
+      <span data-wire className="h-mark is-hear" />
     </section>
   )
 }
