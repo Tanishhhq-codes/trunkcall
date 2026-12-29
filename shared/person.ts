@@ -16,6 +16,8 @@ export interface PersonResult {
   outcome: 'answered' | 'declined' | 'call_later' | 'wrong_number' | 'refused'
   /** Whether your exact words were spoken on the call. */
   delivered: boolean
+  /** They talked over it, so only the start was said. */
+  partly?: { said: string; unsaid: string }
   /** Everything they said after hearing it, word for word. */
   words: string[]
   /** For a question: their answer, sure only when their own words prove it. */
@@ -63,19 +65,37 @@ export function hear(text: string): Heard {
   return 'answer'
 }
 
+/** How much of the message was spoken, word for word and in order. It may take more than one turn when they talk over it. */
+function spokenPart(lines: Line[], own: string) {
+  const words = own.split(/\s+/).filter((w) => norm(w)), plain = words.map(norm)
+  let at = -1, done = 0
+  lines.forEach((l, i) => {
+    if (l.who !== 'rova' || done === words.length) return
+    const said = ` ${norm(l.text)} `
+    let n = words.length - done
+    while (n && !said.includes(` ${plain.slice(done, done + n).join(' ')} `)) n--
+    // One or two matching words prove nothing, unless they are all that was left.
+    if (n < Math.min(3, words.length - done)) return
+    if (at < 0) at = i
+    done += n
+  })
+  return { at, said: words.slice(0, done).join(' '), unsaid: words.slice(done).join(' ') }
+}
+
 /** What came of a call, from its transcript alone. `read` is the AI's reading of a question's answer, already checked against their words. */
 export function personResult(lines: Line[], message: string, read?: { reply?: Fact; outcome?: string }): PersonResult {
   // The agent may write "TJ ka message hai" in Devanagari. What must be word for word is the part in quotes.
   const own = message.match(/"([\s\S]+)"$/)?.[1] ?? message
-  const at = lines.findIndex((l) => l.who === 'rova' && norm(l.text).includes(norm(own)))
+  const whole = lines.findIndex((l) => l.who === 'rova' && norm(l.text).includes(norm(own))), part = spokenPart(lines, own)
+  const at = whole >= 0 ? whole : part.at
   const theirs = (from: number) => lines.slice(from).filter((l) => l.who === 'shop').map((l) => l.text)
   const before = lines.slice(0, at < 0 ? undefined : at).filter((l) => l.who === 'shop').map((l) => hear(l.text))
   const heard = theirs(0).map(hear)
-  const delivered = at >= 0
-  const outcome = objects(lines) ? 'refused' : heard.includes('wrongNumber') || read?.outcome === 'wrong_number' ? 'wrong_number' : !delivered && before.at(-1) === 'no' ? 'declined' : heard.at(-1) === 'callLater' || read?.outcome === 'call_later' ? 'call_later' : 'answered'
-  const words = delivered ? theirs(at + 1) : theirs(0)
+  const delivered = whole >= 0 || (part.at >= 0 && !part.unsaid)
+  const outcome = objects(lines) ? 'refused' : heard.includes('wrongNumber') || read?.outcome === 'wrong_number' ? 'wrong_number' : at < 0 && before.at(-1) === 'no' ? 'declined' : heard.at(-1) === 'callLater' || read?.outcome === 'call_later' ? 'call_later' : 'answered'
+  const words = at >= 0 ? theirs(at + 1) : theirs(0)
   return {
-    outcome, delivered, words, ...(outcome === 'answered' && delivered && read?.reply && { reply: read.reply }),
+    outcome, delivered, words, ...(!delivered && at >= 0 && { partly: { said: part.said, unsaid: part.unsaid } }), ...(outcome === 'answered' && delivered && read?.reply && { reply: read.reply }),
     asks: words.flatMap((w) => w.split(/(?<=[?!।])\s*|(?<=\.)\s+/)).filter((w) => /\?\s*$/.test(w) && hear(w) === 'asks').map((w) => w.trim().slice(0, 200)),
   }
 }

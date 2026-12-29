@@ -163,7 +163,8 @@ function Report({ m, contact }: { m: Message; contact?: Contact }) {
         {r.words.map((w, i) => <Text key={i} as="p" type="large" wordBreak="break-word">{`“${w}”`}</Text>)}
       </VStack>
       {r.asks.length > 0 && <Text as="p">{`${r.asks.length === 1 ? 'Their question is' : 'Their questions are'} in your follow-ups. trunkcall said you would get back to them.`}</Text>}
-      {!r.delivered && r.outcome === 'answered' && <Text as="p">trunkcall could not confirm that your exact words were spoken on this call. Read the call to check.</Text>}
+      {r.partly && <Text as="p">{`They talked over it, so only part was said: “${r.partly.said}”. Not said: “${r.partly.unsaid}”.`}</Text>}
+      {!r.delivered && !r.partly && r.outcome === 'answered' && <Text as="p">trunkcall could not confirm that your exact words were spoken on this call. Read the call to check.</Text>}
       {r.outcome === 'refused' && <Text as="p">{m.mode === 'practice' ? 'On a real call, this number would never be rung again.' : 'trunkcall will not ring this number again.'}</Text>}
     </Paper>
   )

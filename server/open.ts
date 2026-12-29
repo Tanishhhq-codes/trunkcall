@@ -139,7 +139,7 @@ export async function watch(o: { id: unknown; watch: unknown }) {
   if (placed.message) {
     const r = personResult(lines, placed.message)
     const said = r.words.length ? ` They said: “${r.words.join(' ')}”` : ''
-    out = { state: 'ended', lines, say: `${r.delivered ? 'Your message was passed on.' : 'The message was not passed on.'}${said}` }
+    out = { state: 'ended', lines, say: `${r.delivered ? 'Your message was passed on.' : r.partly ? `Only part of your message was said: “${r.partly.said}”. Not said: “${r.partly.unsaid}”.` : 'trunkcall could not confirm that your message was said word for word. Read the transcript.'}${said}` }
   }
   else if (placed.practice && !placed.questions.length) out = { state: 'ended', lines, say: 'The practice call is over.' }
   else {

@@ -44,6 +44,17 @@ describe('the report', () => {
     expect(personResult(talk('Hi', 'Yes', 'Asha wants to know if you will come.', 'Yes'), M, { reply: { value: 'Yes', quote: 'Yes', by: 'shop' } })).toMatchObject({ delivered: false })
     expect(personResult(talk('Hi', 'Yes', 'Something else', 'Yes'), M, { reply: { value: 'Yes', quote: 'Yes', by: 'shop' } }).reply).toBeUndefined()
   })
+  const MOM = messageLine('TJ', 'ask', 'Mummy, aaj khane mein kya banaya hai? Ready hai ya nahi?', 'hinglish')
+  it('says which part was heard when they talk over it', () => {
+    const r = personResult(talk('Hi', 'haan bolo', 'TJ ne poocha hai: "Mummy, aaj khane mein kya banaya', 'गाजर मटर की सब्जी', 'Dhanyavaad'), MOM)
+    expect(r).toMatchObject({ outcome: 'answered', delivered: false, words: ['गाजर मटर की सब्जी'], partly: { said: 'Mummy, aaj khane mein kya banaya', unsaid: 'hai? Ready hai ya nahi?' } })
+  })
+  it('counts it as passed on when the rest was said in a second turn', () => {
+    const r = personResult(talk('Hi', 'haan', 'TJ ne poocha hai: "Mummy, aaj khane mein kya banaya hai?', 'gajar matar', 'Ready hai ya nahi?', 'haan ready hai'), MOM)
+    expect(r).toMatchObject({ delivered: true, words: ['gajar matar', 'haan ready hai'] })
+    expect(r.partly).toBeUndefined()
+  })
+  it('does not call a few stray words a part of the message', () => expect(personResult(talk('Hi', 'haan', 'Mummy, kaise ho?', 'theek'), MOM).partly).toBeUndefined())
   it('tells a refusal to hear it from an objection', () => {
     expect(personResult(talk('Hi', 'No, not now', 'No problem.'), M).outcome).toBe('declined')
     expect(personResult(talk('Hi', 'Yes', M, 'Never call me again'), M).outcome).toBe('refused')
