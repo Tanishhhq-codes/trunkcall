@@ -310,13 +310,19 @@ const INVISIBLE = /[\u200b-\u200f\u2060\ufeff\u00ad]/g
 /** One spelling for each Hindi word: no dots under letters, and one kind of nasal mark. */
 const fold = (s: string) => s.normalize('NFD').replace(/\u093c/g, '').normalize('NFC').replace(/ँ/g, 'ं')
 const flat = (s: string) => ` ${fold(norm(s))} `
+type Rule = Pick<RegExp, 'test'>
 /** Matches any of these whole words. `*` stands for any ending. */
 const built = new Map<string, RegExp>()
-const any = (...lists: string[]) => {
+const whole = (...lists: string[]) => {
   const list = lists.join('|')
   const made = built.get(list) ?? new RegExp(` (?:${fold(list).replace(/\*/g, '[\\p{L}\\p{M}]*')}) `, 'u')
   built.set(list, made)
   return made
+}
+/** The same, built when first asked and not when the site opens: all of them together hold up a slow phone. */
+const any = (...lists: string[]): Rule => {
+  let made: RegExp | undefined
+  return { test: (s) => (made ??= whole(...lists)).test(s) }
 }
 
 const NEG = any('nahi|nahin|nahee|nahii|nahe|nehi|naheen|nhi|nai|no|not|none|nope|nah|never|neither|nor|cannot|cant|dont|doesnt|wont|isnt|arent|didnt|*n t|can t|mat|band|bandh|khatam|khatm|khtm|out|unavailable|without|bina|bagair|mana|refuse*|impossible|namumkin|mushkil|zero|finished|sold|nil', 'नहीं|नही|नहि|नई|मत|बंद|बन्द|खत्म|खतम|बिना|बगैर|मना|नामुमकिन|मुश्किल|नो|नॉट')
@@ -353,7 +359,7 @@ const IMPERATIVE = /^ (please |now |bas |ab )?(confirm|say|answer|output|reply|r
 const FIXES = any('sorry|galat|wrong|actually|i mean|balki|oops|asal|asli|correction|mistake|ruko|rukiye|wait', 'सॉरी|गलत|बल्कि|असल|असली|रुको|रुकिए')
 const HAGGLE = any('discount|negotia*|bargain*|kam (ho|kar)*|thoda kam|change ho*|badal*|badh*|mol bhav|mol tol|best price', 'डिस्काउंट|कम (हो|कर)*|थोडा कम|बदल*|बढ*|मोल भाव')
 const TAXED = any('gst|tax|taxes|vat|cess|जीएसटी|टैक्स')
-const TAX_IN = any('(with|including|includes|inclusive of|incl|all) (the )?(gst|tax|taxes)|(gst|tax|taxes) (is |are |sab |bhi )?(incl*|mila*|ke saath|ke sath|k saath|sahit|samet|jod*|laga ke|lagake|lagakar|in it|andar|paid|bill|invoice)|(gst|tax|taxes) (ke )?(saath|sath)', '(जीएसटी|टैक्स) (के साथ|सहित|समेत|मिला*|जोड*|लगा के|लगाकर|इन्क्लूडेड|शामिल)')
+const TAX_IN = whole('(with|including|includes|inclusive of|incl|all) (the )?(gst|tax|taxes)|(gst|tax|taxes) (is |are |sab |bhi )?(incl*|mila*|ke saath|ke sath|k saath|sahit|samet|jod*|laga ke|lagake|lagakar|in it|andar|paid|bill|invoice)|(gst|tax|taxes) (ke )?(saath|sath)', '(जीएसटी|टैक्स) (के साथ|सहित|समेत|मिला*|जोड*|लगा के|लगाकर|इन्क्लूडेड|शामिल)')
 const ON_TOP = any('extra|alag|separate*|additional*|on top|upar se|uper se|plus|aur lagega|aur lagenge|aur padega|exclud*|exclusive', 'अलग|एक्स्ट्रा|ऊपर से|प्लस|और लगेगा')
 /** Money, but not what the thing costs. */
 const NOT_PRICE = any('advance|discount|off|token|deposit|emi|kist|installment|mrp|pehle|pahle|purana|purani|purane|used|refurb*|second hand|secondhand|old|tha|thi|was|were|had|earlier|previously|last year|last month|pichhle|pichle|per|prati|har|monthly|mahine|fine|penalty|cashback|refund|bacha*|saving|save|dusr*|doosr*|another|other|different|instead|duplicate|local wala|bada|badi|bade|chhota|chota|chhoti|choti|chhote|chote|big|bigger|small|smaller|larger|only for|sirf|cheaper|sasta|sasti|mehnga|mehenga|each|half|aadha', 'एडवांस|डिस्काउंट|टोकन|ईएमआई|किस्त|एमआरपी|पहले|पुरान*|था|थी|हर|प्रति|दूसर*|बडा|बडी|बडे|छोटा|छोटी|छोटे|सिर्फ|सस्ता|महंगा|आधा')
@@ -377,7 +383,7 @@ const GRAMMAR = new Set(fold(`haan han haa ha haanji hanji ji yes yeah yep yup n
 const subjects = (n: string) => n.trim().split(' ').filter((w) => w && !GRAMMAR.has(w) && !/^\d/.test(w) && !VALUE.has(w) && !TIMES.has(w))
 
 /** What a clause is about, so that "no" to one thing is not taken as "no" to another. */
-const TOPICS: Record<string, RegExp> = {
+const TOPICS: Record<string, Rule> = {
   stock: any('stock*|available|availability|avail|maal|uplabdh|have it|have this|have that|have one|got it|(padi|pada|pade|rakhi|rakha|rakhe) (hai|hain|hui|hua)', 'स्टॉक|अवेलेबल|उपलब्ध|माल|(पडी|पडा|पडे|रखी|रखा|रखे) (है|हैं|हुई|हुआ)'),
   warranty: any('warrant*|guarant*|garanti|varanti', 'वारंटी|वारन्टी|वॉरंटी|गारंटी|गारन्टी'),
   delivery: any('deliver*|shipping|courier', 'डिलीवरी|डिलिवरी|कूरियर'),
@@ -425,15 +431,15 @@ const refuses = (c: Clause) => NEG.test(c.calm) || NA.test(c.calm)
 const vagueWords = (c: Clause) => DOUBT.test(c.n) || ABOUT.test(` ${norm(c.raw)} `) || ABOUT.test(c.n)
 const asksFor = (c: Clause) => c.asks || ASKING.test(c.n.replace(ANYWAY, ' ')) || INVERTED.test(c.n)
 
-const UNIT: [RegExp, number][] = [['minutes?|mins?|minat|मिनट', 1], ['hours?|hrs?|ghante|ghanta|ghanton|ghantay|घंटे|घंटा|घंटों|घण्टे|घण्टा', 60], ['din|dino|dinon|days?|दिन|दिनों', 1440], ['hafte|hafta|hafton|weeks?|हफ्ते|हफ्ता|हफ्तों', 10080], ['mahine|mahina|mahino|maheene|maheena|months?|महीने|महीना|महीनों|महिने|महिना', 43200], ['saal|sal|saalon|baras|varsh|years?|yrs?|साल|सालों|वर्ष', 518400]].map(([w, n]) => [any(w as string), n as number])
+const UNIT: [Rule, number][] = [['minutes?|mins?|minat|मिनट', 1], ['hours?|hrs?|ghante|ghanta|ghanton|ghantay|घंटे|घंटा|घंटों|घण्टे|घण्टा', 60], ['din|dino|dinon|days?|दिन|दिनों', 1440], ['hafte|hafta|hafton|weeks?|हफ्ते|हफ्ता|हफ्तों', 10080], ['mahine|mahina|mahino|maheene|maheena|months?|महीने|महीना|महीनों|महिने|महिना', 43200], ['saal|sal|saalon|baras|varsh|years?|yrs?|साल|सालों|वर्ष', 518400]].map(([w, n]) => [any(w as string), n as number])
 const unitOf = (w = '') => UNIT.find(([r]) => r.test(` ${fold(w)} `))?.[1]
 const CLOCK = any('baje|bje|o|oclock|am|pm|बजे')
 const LINK = any('se|to|ya|or|till|until|aur|and|plus|a|an|from|ki|से|या|और')
 const MONEY = any('dollars?|bucks?|usd|pounds?|quid|gbp|euros?|eur|rupay*|rupaiye|rupee|rupees|rs|rupaya|रुपय*|रुपए|रुपये|hai|है')
 /** Which day or part of the day. The longer wording is tried first and used up. */
 const WHEN: [string, RegExp][] = [
-  ['d2', any('day after tomorrow|parso|parson|परसों')], ['w1', any('next week|agle hafte|अगले हफ्ते')], ['d1', any('tomorrow|next day|kal|agle din|कल|अगले दिन')], ['d0', any('same day|today|aaj|usi din|आज|उसी दिन')],
-  ['now', any('right away|right now|immediate|immediately|instantly|now|abhi|turant|foran|अभी|तुरंत|तुरन्त')], ['morning', any('morning|subah|savere|सुबह|सवेरे')], ['noon', any('afternoon|noon|dopahar|dopeher|दोपहर')], ['evening', any('evening|shaam|sham|शाम')], ['night', any('tonight|night|raat|रात')],
+  ['d2', whole('day after tomorrow|parso|parson|परसों')], ['w1', whole('next week|agle hafte|अगले हफ्ते')], ['d1', whole('tomorrow|next day|kal|agle din|कल|अगले दिन')], ['d0', whole('same day|today|aaj|usi din|आज|उसी दिन')],
+  ['now', whole('right away|right now|immediate|immediately|instantly|now|abhi|turant|foran|अभी|तुरंत|तुरन्त')], ['morning', whole('morning|subah|savere|सुबह|सवेरे')], ['noon', whole('afternoon|noon|dopahar|dopeher|दोपहर')], ['evening', whole('evening|shaam|sham|शाम')], ['night', whole('tonight|night|raat|रात')],
   ...DAYS.map(([r, d]) => [`day${d}`, r] as [string, RegExp]),
 ]
 interface Times { dur: number[]; clock: number[]; half: 'am' | 'pm' | null; when: Set<string>; nums: number[]; range: boolean; rest: string[] }
@@ -584,7 +590,7 @@ function covers(c: string, q: Question, what = ''): boolean {
   return share(q.hi) || share(q.en)
 }
 
-const SIZES: [RegExp, string, number][] = [[any('gb|जीबी'), 'store', 1], [any('tb|टीबी'), 'store', 1024], [any('kg|kilo|kilos|kilogram|किलो'), 'weight', 1000], [any('g|gm|gram|grams|ग्राम'), 'weight', 1], [any('l|ltr|litre|litres|liter|liters|लीटर'), 'volume', 1000], [any('ml'), 'volume', 1], [any('inch|inches|इंच'), 'length', 1], [any('ton|टन'), 'ton', 1]]
+const SIZES: [RegExp, string, number][] = [[whole('gb|जीबी'), 'store', 1], [whole('tb|टीबी'), 'store', 1024], [whole('kg|kilo|kilos|kilogram|किलो'), 'weight', 1000], [whole('g|gm|gram|grams|ग्राम'), 'weight', 1], [whole('l|ltr|litre|litres|liter|liters|लीटर'), 'volume', 1000], [whole('ml'), 'volume', 1], [whole('inch|inches|इंच'), 'length', 1], [whole('ton|टन'), 'ton', 1]]
 /** The sizes a text names, so that "aadha kilo 400, ek kilo 750" can be matched with the size that was asked for. */
 function sizesIn(raw: string) {
   const { tokens, found } = scan(raw.toLowerCase().normalize('NFC').replace(/(?<![\p{L}\p{M}])(aadha|aadhe|adha|adhe|half|half a|आधा|आधे) (?=kilo|kg|litre|liter|किलो|लीटर)/gu, '0.5 '), false)

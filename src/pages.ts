@@ -18,8 +18,10 @@ export const load = (path: string): Promise<unknown> | undefined => {
   const need = [fileOf(path), path.includes('/') ? 'learn' as const : undefined].filter((k) => k && !pages[k]) as (keyof Files)[]
   return need.length ? Promise.all(need.map(fetchFile)) : undefined
 }
-/** The rest, one at a time, once the first page has settled. */
+/** Safari has no idle callback. */
+const quiet = () => new Promise<unknown>((done) => (window.requestIdleCallback ?? setTimeout)(done))
+/** The rest, one at a time, once the first page has settled and whenever the browser has nothing better to do. */
 export const loadRest = async () => {
-  for (const k of Object.keys(FILES) as (keyof Files)[]) await fetchFile(k).catch(() => {})
+  for (const k of Object.keys(FILES) as (keyof Files)[]) await quiet(), await fetchFile(k).catch(() => {})
   await import('./Palette.tsx').catch(() => {})
 }

@@ -23,7 +23,7 @@ export function Bloom() {
     const slots = [...document.querySelectorAll<HTMLElement>('[data-bloom]')]
     const wave = new Float32Array(24), past = new Float32Array(90)
     const pointer: [number, number] = [9, 9]
-    let W = 0, H = 0, raf = 0, last = 0, born = 0, press = 0, over = false, scrolled = scrollY, drift = 0, blow = 0, head = 0, beat = 0, fall = 1, pace = 10, late = 0, soft = false, weak = false, stuck = 0, rest = 0, dpr = 1, shown = true
+    let W = 0, H = 0, raf = 0, last = 0, born = 0, press = 0, over = false, scrolled = scrollY, drift = 0, blow = 0, head = 0, beat = 0, fall = 1, pace = 10, late = 0, soft = false, weak = false, stuck = 0, rest = 0, dpr = 1, shown = true, covered = false, looked = -1, lookedAt = 0
     let pose: Pose | undefined
 
     const place = (el: HTMLElement): Pose => {
@@ -45,6 +45,7 @@ export function Bloom() {
     const calm = () => still.matches || weak
     const size = () => {
       if (W === c.clientWidth && H === c.clientHeight) return
+      looked = -1
       W = c.clientWidth
       H = c.clientHeight
       dpr = Math.min(devicePixelRatio || 1, soft ? 1 : small ? 1.5 : 1.75)
@@ -63,7 +64,8 @@ export function Bloom() {
       // It never lags far behind its place, and never stays on screen after its place has left.
       pose.y = Math.abs(to.y) > 1 + to.r ? to.y : Math.max(to.y - 0.2, Math.min(to.y + 0.2, pose.y))
       const gone = Math.abs(pose.y) > 1 + pose.r * 1.3
-      const covered = !!document.elementFromPoint(W / 2, 4)?.closest('[data-cover]') && !!document.elementFromPoint(W / 2, H - 4)?.closest('[data-cover]')
+      // Asking the page what lies on top is slow, so only after a scroll, and now and then.
+      if (looked !== scrollY || now - lookedAt > 400) (looked = scrollY), (lookedAt = now), (covered = !!document.elementFromPoint(W / 2, 4)?.closest('[data-cover]') && !!document.elementFromPoint(W / 2, H - 4)?.closest('[data-cover]'))
       if (covered) { if (shown) (c.style.visibility = 'hidden'), (shown = false); return }
       if (!shown) (c.style.visibility = ''), (shown = true)
 
