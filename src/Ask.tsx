@@ -24,6 +24,9 @@ const YES = /^(yes|yeah|haan|han|ha|ji|ok|okay|sure|call|go ahead|kar ?do)( (ji|
 const HELP = 'I can ring a shop and ask its price, or pass a message to someone you know. Try “bike servicing near me”, “call Mom and tell her I’ll be late”, or “call my phone”. After a call you can say “try again”, “change the message” or “what did they say”.'
 /** A question in the middle of a step, not the answer to it. */
 const QUESTION = /\?\s*$|^(why|who|what|how|when|where|which|is|are|does|do|can|should|kyu|kyun|kyon|kya|kaun|kaise|kitn[aei])\b/i
+/** "Bhai, tu robot hai kya?" speaks to the app. It is not a message for a brother. */
+const toMe = (said: string, who = '') => (/(?<!\p{L})(robot|bot|ai|insaan|human|machine)(?!\p{L})/iu.test(said) && /(?<!\p{L})(tu|tum|aap|you|u)(?!\p{L})/iu.test(said) && !/(?<!\p{L})(call|ring|tell|ko|bol ?do)(?!\p{L})/iu.test(said))
+  || (/^(bhai|bhaiya|bro|yaar|dost|dude|boss|sir|ji|man|trunk ?call)$/i.test(who.trim()) && !/(?<!\p{L})(call|ring|phone|tell|ask|remind|inform|message|ko|se)(?!\p{L})/iu.test(said))
 const SMALL = /^(how are (you|u)|how('?s| is) it going|what'?s up|sup|yo|good (morning|afternoon|evening)|kaise ho|kya haal( hai)?|who (are|r|made|built) (you|u|this)|are (you|u) (an? )?(ai|bot|robot|human|real).*|(what|which) (ai|model|llm).*|bye|good ?night|lol|haha+|nice|cool|wow|great|tell me a joke)[\s?!.]*$/i
 /** Kept until the page is closed, so that going back does not forget the last call or who was proven. Numbers are kept for longer, in contacts and settings. */
 const kept: { last?: Draft; heard?: ReactNode; /** The same result in plain words, for the AI to talk about. */ result?: string; /** The last call was not answered, so a plain yes means again. */ offered?: boolean; /** The number being corrected, so that its contact is changed and not added twice. */ was: string; proof: string } = { was: '', proof: '' }
@@ -276,8 +279,10 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     const { phone: typed, rest } = numberIn(said)
     if (typed && /^((please|call|ring|phone|dial|this|number|on|ko|karo|lagao)\b\s*)*$/i.test(rest)) return (d.current = { ...BLANK, kind: 'person', phone: typed }, to('who', 'Whose number is that?'))
     if (/call (a |my )?(friend|family)( or family)?$/i.test(said)) return (d.current = { ...BLANK, kind: 'person' }, askWho('Sure. Who should I call?'))
+    if (toMe(said)) return to('start', (await talk(said))?.say || 'Yes, I am an AI, and I say so at the start of every call.')
     const p = await post<Plan & { message?: { to: string; text: string } | null; search?: string }>('plan', { text: said, today: today(), currency: 'INR', notes: [] })
     const last = kept.last?.kind === 'person' ? kept.last : undefined
+    if (toMe(said, p.message?.to || (p.job ? '' : PEOPLE.exec(said)?.[0]))) return to('start', (await talk(said))?.say || HELP)
     if (p.message) return isThem(p.message.to) ? (last ? someone(last.to, last.phone, p.message.text) : (d.current = { ...BLANK, kind: 'person', text: p.message.text }, askWho('Who should I call?'))) : someone(p.message.to, typed, p.message.text)
     const known = PEOPLE.exec(said)
     if (!p.job && known) return someone(known[0], typed)
@@ -326,6 +331,10 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     }
     // "Why do you need it?" is not a name, a number or a place. A message may well be a question, so that step is left alone.
     if ((step === 'where' || step === 'who' || step === 'number' || step === 'name' || step === 'mine') && QUESTION.test(said)) return void chatOr(said, { where: 'I only need your area and city, to find shops near you.', who: 'I need the name of the person to call.', number: 'I need a full 10 digit Indian mobile number.', name: 'The call says who it is for, so I need a name.', mine: 'It proves the call comes from a real person. The code is free.' }[step])
+    // Words where a number should be, or a whole sentence where a name should be, are a remark or a change of mind.
+    if ((step === 'number' || step === 'mine') && said.replace(/\D/g, '').length < 5) return void chatOr(said, 'I need a full 10 digit Indian mobile number.')
+    const named = said.replace(/^(hi,? )?(my name is|i am|i'?m|this is|it'?s|mera naam|main)\s+/i, '').replace(/\s+(hai|hoon|here)[.!]*$/i, '')
+    if (step === 'name' && named.split(/\s+/).length > 3) return void chatOr(said, 'The call says who it is for, so I need a name.')
     if (step === 'start' && SMALL.test(said)) return void chatOr(said, HELP)
     if (step === 'who') {
       const { phone, rest } = numberIn(said)
@@ -333,7 +342,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     }
     if (step === 'number') return dialable(said) ? (d.current = { ...j, phone: dialable(said)! }, ready()) : bot('I need a full 10 digit Indian mobile number.')
     if (step === 'text') return (d.current = { ...j, text: said.slice(0, 240) }, ready())
-    if (step === 'name') return (setSettings({ name: said.slice(0, 30) }), ready())
+    if (step === 'name') return (setSettings({ name: named.slice(0, 30) }), ready())
     if (step === 'mine') return dialable(said) ? prove(dialable(said)!) : bot('I need a full 10 digit Indian mobile number.')
     void run(() => understand(said))
   }
