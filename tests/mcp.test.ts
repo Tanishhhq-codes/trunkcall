@@ -116,7 +116,7 @@ it('lets anyone in with only a proven number when there is no invite code, past 
   for (const n of ['1', '2', '3']) expect((await connect(`+91980000000${n}`, '')).status).toBe(303)
   const { access_token } = await connect(ME, ''), { c, use } = await app(access_token!, yes)
   expect((await c.listTools()).tools.map((t) => t.name).sort()).toEqual(['call_business', 'call_me', 'call_person', 'find_businesses', 'get_call'])
-  expect((await use('call_me')).text).toContain('call_id: a1')
+  expect((await use('call_me', { scene: 'friend' })).text).toContain('call_id: a1')
   expect(dialled[0]!.phone).toBe(ME)
 })
 

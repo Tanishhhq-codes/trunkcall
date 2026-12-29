@@ -163,7 +163,7 @@ function Demo() {
 }
 
 const SAY: [words: string, does: string, tool: string, picture: () => ReactNode][] = [
-  ['Use trunkcall to call my phone.', 'Rings the number you proved is yours. The best first try: you play the shopkeeper.', 'call_me', Rings],
+  ['Use trunkcall to call my phone.', 'Rings the number you proved is yours. The best first try: a practice call. Pick a scene and a voice.', 'call_me', Rings],
   ['Find a cycle shop near Andheri and ask what a full service costs.', 'Finds shops with phone numbers, then rings the one you pick with your questions.', 'call_business', Finds],
   ['Call Rahul and tell him I’ll be ten minutes late.', 'Passes on your exact words, or asks one question. Give it his number, and check he is fine with an AI calling.', 'call_person', Carries],
   ['How did the call go?', 'Brings back each answer with the words that prove it. PAKKA is confirmed, MAYBE is not.', 'get_call', Prints],
