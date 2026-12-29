@@ -164,6 +164,10 @@ describe('memory', () => {
   it('finds an earlier request', () => {
     expect(similar([old], 'servicing for my bike')).toHaveLength(1)
     expect(similar([old], '1TB SSD')).toHaveLength(0)
+    expect(similar([old], 'AC servicing')).toHaveLength(0)
+    expect(similar([{ ...old, what: 'TV repair' }], 'AC repair')).toHaveLength(0)
+    expect(similar([{ ...old, what: 'AC servicing' }], 'AC service')).toHaveLength(1)
+    expect(similar([{ ...old, shops: old.shops.map((s) => ({ ...s, name: 'Sharma Store (you)' })) }], 'Bike servicing')).toHaveLength(0)
   })
   it('says what needs you', () => expect(briefing({ jobs: [old], tasks: [{ id: 't', title: 'x', who: 'me', due: '2026-12-01', done: false }] }, '2026-12-23')).toBe('1 follow-up is due. 1 comparison is ready for you.'))
 })

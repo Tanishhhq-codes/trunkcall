@@ -979,13 +979,17 @@ export function history(jobs: Job[], s: Pick<Shop, 'name' | 'phone'>, except?: s
     return { job: j, at: x.at!, text: `${f ? `${show(f, 'money', j.currency)} for ` : ''}${j.what}`, chosen: j.chosen === x.id }
   })).sort((a, b) => b.at.localeCompare(a.at))
 }
-/** Earlier requests about nearly the same thing. */
+/** Words that many different requests share: "AC servicing" is not "bike servicing". */
+const COMMON = new Set('servicing service services repair repairs repairing appointment booking price rate cost shop store under near for the and with my in of to a an on at new full'.split(' '))
+/** Earlier requests about nearly the same thing. Practice, where you were the shop, does not count. */
 export function similar(jobs: Job[], what: string, except?: string) {
-  const words = new Set(norm(what).split(' ').filter((w) => w.length > 2))
+  const all = (t: string) => new Set(norm(t).split(' ').filter((w) => w.length > 1)), telling = (t: Set<string>) => [...t].filter((w) => !COMMON.has(w))
+  const words = all(what), own = telling(words)
   return jobs.filter((j) => {
-    if (j.id === except || j.sample || !j.shops.some((s) => s.status === 'answered')) return false
-    const mine = norm(j.what).split(' ').filter((w) => w.length > 2)
-    return mine.length > 0 && words.size > 0 && mine.filter((w) => words.has(w)).length / Math.min(mine.length, words.size) >= 0.6
+    if (j.id === except || j.sample || !j.shops.some((s) => s.status === 'answered' && !s.name.endsWith(' (you)'))) return false
+    const before = all(j.what), its = telling(before)
+    const [a, b] = own.length && its.length ? [its, new Set(own)] : own.length || its.length ? [[], words] : [[...before], words]
+    return a.length > 0 && a.filter((w) => b.has(w)).length / Math.min(a.length, b.size) >= 0.6
   })
 }
 
