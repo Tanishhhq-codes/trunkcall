@@ -78,13 +78,13 @@ const yes = () => ({ action: 'accept', content: { answer: 'Call now' } })
 const late = { name: 'Rahul', phone: '9811111111', kind: 'tell', message: 'I will be late', language: 'english' }
 const ASK = { what: '1TB SSD', questions: [{ label: 'Price', kind: 'money', hinglish: 'final price kitna hoga', english: 'what the final price would be' }] }
 
-it('is off without an invite code, and asks strangers to sign in', async () => {
+it('can be switched off, and asks strangers to sign in', async () => {
   const hello = () => real(`${site}/mcp`, { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json' } })
   const no = await hello()
   expect(no.status).toBe(401)
   const meta = await (await real(/resource_metadata="([^"]+)"/.exec(no.headers.get('www-authenticate')!)![1]!)).json() as { resource: string; authorization_servers: string[] }
   expect(meta).toMatchObject({ resource: `${site}/mcp`, authorization_servers: [site] })
-  vi.stubEnv('MCP_INVITE', '')
+  vi.stubEnv('MCP_INVITE', 'off')
   expect((await hello()).status).toBe(404)
   expect((await real(`${site}/.well-known/oauth-authorization-server`)).status).toBe(404)
 })
@@ -103,6 +103,39 @@ it('signs in only with the invite code and a proven number, and shows the app na
   const ok = await connect()
   expect(ok.to!.searchParams.get('state')).toBe('s1')
   expect(ok.access_token).toBeTruthy()
+})
+
+it('lets anyone in with only a proven number when there is no invite code, past the invited limit', async () => {
+  vi.stubEnv('MCP_INVITE', '')
+  expect((await start()).html).not.toContain('Invite code')
+  const wrong = await start()
+  await form('/oauth/start', { id: wrong.id, name: 'TJ', phone: ME })
+  expect((await form('/oauth/finish', { id: wrong.id, code: '000000' })).status).toBe(400)
+  for (const n of ['1', '2', '3']) expect((await connect(`+91980000000${n}`, '')).status).toBe(303)
+  const { access_token } = await connect(ME, ''), { c, use } = await app(access_token!, yes)
+  expect((await c.listTools()).tools.map((t) => t.name).sort()).toEqual(['call_business', 'call_me', 'call_person', 'find_businesses', 'get_call'])
+  expect((await use('call_me')).text).toContain('call_id: a1')
+  expect(dialled[0]!.phone).toBe(ME)
+})
+
+it('works with the three addresses Cursor registers, and no other app scheme', async () => {
+  const reg = (...redirect_uris: string[]) => real(`${site}/oauth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_name: 'Cursor', redirect_uris }) })
+  const back = 'cursor://anysphere.cursor-mcp/oauth/callback', ok = await reg(back, 'https://www.cursor.com/agents/mcp/oauth/callback', 'http://localhost:8787/callback')
+  expect(ok.status).toBe(201)
+  for (const bad of ['cursor://evil/oauth/callback', 'evil://anysphere.cursor-mcp/oauth/callback', 'javascript:alert(1)']) expect((await reg(bad)).status).toBe(400)
+  const { client_id } = await ok.json() as { client_id: string }
+  const q = new URLSearchParams({ response_type: 'code', client_id, redirect_uri: back, state: 's', code_challenge_method: 'S256', code_challenge: createHash('sha256').update(VERIFIER).digest('base64url') })
+  const id = /name="id" value="([^"]+)"/.exec(await (await real(`${site}/oauth/authorize?${q}`)).text())![1]!
+  await form('/oauth/start', { id, invite: 'marigold-2026', name: 'TJ', phone: ME })
+  const to = (await form('/oauth/finish', { id, code: await code() })).headers.get('location')!
+  expect(to).toMatch(/^cursor:\/\/anysphere\.cursor-mcp\/oauth\/callback\?code=/)
+  expect((await form('/oauth/token', { grant_type: 'authorization_code', client_id, redirect_uri: back, code: new URL(to).searchParams.get('code')!, code_verifier: VERIFIER })).status).toBe(200)
+})
+
+it('sends a person who opens the address in a browser to the page about it', async () => {
+  const res = await real(`${site}/mcp`, { headers: { Accept: 'text/html,*/*' }, redirect: 'manual' })
+  expect([res.status, res.headers.get('location')]).toEqual([302, '/#/mcp'])
+  expect((await real(`${site}/mcp`, { headers: { Accept: 'text/event-stream' } })).status).toBe(405)
 })
 
 it('uses each code and refresh token once, and needs the right verifier', async () => {

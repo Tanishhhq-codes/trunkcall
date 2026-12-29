@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { useData } from './store.ts'
 import { go } from './ui.tsx'
 
-const PLACES = [['home', 'New call'], ['try', 'Try it'], ['requests', 'Calls'], ['people', 'People'], ['followups', 'Follow-ups'], ['memory', 'Memory'], ['how', 'How it works'], ['connect', 'Use it in Claude']] as const
+const PLACES = [['home', 'New call'], ['try', 'Try it'], ['requests', 'Calls'], ['people', 'People'], ['followups', 'Follow-ups'], ['memory', 'Memory'], ['how', 'How it works'], ['mcp', 'MCP: use it from Claude or Codex']] as const
 
 export default function Palette({ isOpen, onOpenChange }: { isOpen: boolean; onOpenChange: (open: boolean) => void }) {
   const { jobs } = useData()

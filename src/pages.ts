@@ -3,7 +3,7 @@ import { current, today } from './store.ts'
 
 /** Every page but home and the list of calls is its own file, so the site opens without waiting for all of them. A page is fetched before it is shown, never after, so nothing blanks. */
 const FILES = {
-  try: () => import('./Try.tsx'), people: () => import('./People.tsx'), memory: () => import('./Memory.tsx'), settings: () => import('./Settings.tsx'), learn: () => import('./Learn.tsx'), connect: () => import('./Connect.tsx'), job: () => import('./Job.tsx'), followups: () => import('./FollowUps.tsx'),
+  try: () => import('./Try.tsx'), people: () => import('./People.tsx'), memory: () => import('./Memory.tsx'), settings: () => import('./Settings.tsx'), learn: () => import('./Learn.tsx'), mcp: () => import('./Mcp.tsx'), job: () => import('./Job.tsx'), followups: () => import('./FollowUps.tsx'),
 }
 type Files = { [K in keyof typeof FILES]: Awaited<ReturnType<(typeof FILES)[K]>> }
 export const pages: Partial<Files> = {}

@@ -1,0 +1,182 @@
+/** trunkcall inside other AI apps. You plug the elephant's cord into the app you use, and it shows how to connect it. */
+import { Check, Copy, PhoneCall, RotateCcw } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { callingHours } from '../shared/core.ts'
+import { Cord } from './Cord.tsx'
+import { Mascot } from './Elephant.tsx'
+import { SiteFooter } from './Footer.tsx'
+import { useHealth, type Health } from './health.ts'
+import { ISSUES } from './Learn.tsx'
+import { Paper } from './Paper.tsx'
+import { Ascii } from './scenes/Ascii.tsx'
+import { Wires } from './scenes/Wires.tsx'
+import { SlipRow } from './Slip.tsx'
+import { plugIn, ring } from './sounds.ts'
+import { useClock } from './ui.tsx'
+
+const address = `${location.origin}/mcp`
+interface App { id: string; label: string; how: ReactNode; code: string }
+const out = (href: string, label: string) => <a href={href} target="_blank" rel="noreferrer">{label}</a>
+const APPS: App[] = [
+  { id: 'claude', label: 'Claude', how: <>Open {out('https://claude.ai/customize/connectors', 'Customize, then Connectors')}. Press Add, then Add custom connector, and paste this address. Then press Connect.</>, code: address },
+  { id: 'code', label: 'Claude Code', how: 'Run this in your terminal. Then type /mcp inside Claude Code and sign in.', code: `claude mcp add --transport http trunkcall ${address}` },
+  { id: 'codex', label: 'Codex', how: <>Run this in your terminal and the sign-in page opens. If it does not, run <code>codex mcp login trunkcall</code>.</>, code: `codex mcp add trunkcall --url ${address}` },
+  { id: 'cursor', label: 'Cursor', how: 'Put this in ~/.cursor/mcp.json. Then find trunkcall in Cursor’s MCP settings and sign in.', code: `{\n  "mcpServers": {\n    "trunkcall": { "url": "${address}" }\n  }\n}` },
+  { id: 'other', label: 'Any other', how: 'Give this address to any app that takes a remote MCP server with sign-in.', code: address },
+]
+
+function CopyButton({ text, label = 'Copy', main }: { text: string; label?: string; main?: boolean }) {
+  const [done, setDone] = useState<'yes' | 'no'>()
+  useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(undefined), 2200); return () => clearTimeout(t) }, [done])
+  const copy = () => void (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('none'))).then(() => setDone('yes'), () => setDone('no'))
+  return <button type="button" className={`tc-pill tc-copy ${main ? 'is-main' : ''}`} onClick={copy}>{done === 'yes' ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}<span aria-live="polite">{done === 'yes' ? 'Copied' : done === 'no' ? 'Select it to copy' : label}</span></button>
+}
+
+/** What a visitor can do at this moment, said plainly. */
+function state(h: Health): [open: boolean, words: string] {
+  const until = h.until ?? 19, end = `${until - 12} pm`
+  if (!h.mcp || h.mcp === 'off') return [false, 'Not open yet. This is how it will work.']
+  if (!h.public?.open) return [false, 'You can connect, but calling is closed right now']
+  if (!callingHours(new Date(), until)) return [true, 'Open to connect. Phones ring from 10 am in India.']
+  return [true, `Open now. Phones ring until ${end} in India.`]
+}
+
+function Hero({ health }: { health?: Health }) {
+  const [id, setId] = useState('claude'), [plugs, setPlugs] = useState(0), [live, setLive] = useState(false)
+  const app = APPS.find((a) => a.id === id)!, now = health ? state(health) : [false, 'Checking the line…'] as const
+  const plug = (to: string) => { setId(to); setPlugs((n) => n + 1); plugIn() }
+  useEffect(() => {
+    if (!plugs) return
+    setLive(true)
+    const t = setTimeout(() => setLive(false), 1800)
+    return () => clearTimeout(t)
+  }, [plugs])
+  return (
+    <section className="tc-mcp" aria-labelledby="mcp-title">
+      <Wires burst={plugs} className="tc-mcp-wires" />
+      <div className="tc-mcp-in">
+        <header>
+          <h1 id="mcp-title" className="tc-h1">Give your AI a phone.</h1>
+          <p>Add trunkcall to Claude, Codex or Cursor. Your AI rings real shops and people in India, once you say yes, and tells you what they said.</p>
+        </header>
+        <div className="tc-mcp-board">
+          <div className="tc-mcp-elephant" aria-hidden><Ascii shape="elephant" live={live} level={() => 0} className="tc-ascii" /><i className="tc-mcp-ear" /></div>
+          <div className="tc-mcp-side">
+            <div className="tc-mcp-jacks" role="group" aria-label="Which AI app do you use?">
+              {APPS.map((a) => (
+                <button key={a.id} type="button" aria-pressed={a.id === id} onClick={() => plug(a.id)}>
+                  <i id={`jack-${a.id}`} data-drop={a.id} className={`tc-jack ${a.id === id ? 'is-live' : ''}`} aria-hidden /><span>{a.label}</span>
+                </button>
+              ))}
+            </div>
+            <div className="tc-mcp-panel tc-glass" key={id}>
+              <p>{app.how}</p>
+              <pre tabIndex={0} aria-label={`What to paste for ${app.label}`}><code>{app.code}</code></pre>
+              <CopyButton main text={app.code} label={app.code === address ? 'Copy the address' : app.code.startsWith('{') ? 'Copy the settings' : 'Copy the command'} />
+            </div>
+            {/* Always here, so that nothing moves away from the plug when the answer comes. */}
+            <p className={`tc-open ${now[0] ? 'is-open' : ''}`} role="status"><i aria-hidden />{now[1]}</p>
+          </div>
+          <Cord from=".tc-mcp-ear" to={`#jack-${id}`} sag={34} onPlug={plug} />
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** How far the example has got. It stops at "ask" until you answer. */
+const STEPS = ['say', 'find', 'ask', 'ring', 'talk', 'done'] as const
+type Step = (typeof STEPS)[number] | 'no'
+const LASTS: Partial<Record<Step, number>> = { say: 1500, find: 1700, ring: 2600, talk: 5200 }
+const TALK = [['trunkcall', 'Namaste, main TJ ki taraf se ek AI assistant bol raha hoon. Full service kitne ki hogi?'], ['Shop', 'Full service saade chaar sau.'], ['trunkcall', 'Aur aaj ho jayegi?'], ['Shop', 'Haan, shaam tak ho jayegi.']] as const
+
+function Demo() {
+  const [step, setStep] = useState<Step>('say'), [seen, setSeen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const see = new IntersectionObserver(([e]) => e!.isIntersecting && setSeen(true), { threshold: 0.35 })
+    see.observe(box.current!)
+    return () => see.disconnect()
+  }, [])
+  useEffect(() => {
+    const ms = LASTS[step]
+    if (!seen || !ms) return
+    const t = setTimeout(() => setStep(STEPS[STEPS.indexOf(step as 'say') + 1]!), ms)
+    return () => clearTimeout(t)
+  }, [step, seen])
+  const past = (s: Step) => step === 'no' ? s !== 'ring' && s !== 'talk' && s !== 'done' : STEPS.indexOf(step as 'say') >= STEPS.indexOf(s as 'say')
+  const over = step === 'done' || step === 'no'
+  return (
+    <section className="tc-wrap tc-mcp-demo" aria-labelledby="demo-t">
+      <div className="tc-mcp-head"><h2 id="demo-t" className="tc-h2">It asks you before it rings anyone.</h2><p>Try it here. The shop is made up, and no phone rings.</p></div>
+      <div className="tc-mcp-window" ref={box}>
+        <div className="tc-mcp-chat" role="log" aria-label="Example chat">
+          <p className="is-you">Ask a cycle shop near Andheri what a full service costs, and if it can be done today.</p>
+          {past('find') && <p className="tc-mcp-tool"><code>find_businesses</code>{step === 'find' ? 'Looking near Andheri…' : 'Found 3 shops with phone numbers'}</p>}
+          {past('ask') && (
+            <div className="tc-mcp-yes">
+              <strong>Ring Sharma Cycle Works?</strong>
+              <span>It will ask the price, and whether it can be done today.</span>
+              {step === 'ask' ? <div className="tc-row-of"><button type="button" className="tc-pill is-main" onClick={() => (ring(), setStep('ring'))}>Call now</button><button type="button" className="tc-pill" onClick={() => setStep('no')}>Do not call</button></div>
+                : <em>{step === 'no' ? 'You said no' : 'You said yes'}</em>}
+            </div>
+          )}
+          {step === 'no' && <p>Nothing was dialled, and I won’t ask again unless you do.</p>}
+          {step === 'done' && <p>A full service is ₹450, and they can finish it by this evening.</p>}
+        </div>
+        <div className={`tc-mcp-line is-${step}`} style={{ '--tone': '#ffb91f' } as React.CSSProperties}>
+          {step === 'ring' ? <div className="tc-relay-ring" aria-hidden><i /><i /><i /><PhoneCall size={44} /></div>
+            : step === 'talk' ? <><span className="tc-wave" aria-hidden>{Array.from({ length: 34 }, (_, i) => <i key={i} style={{ animationDelay: `${(i % 9) * -0.13}s`, height: `${25 + 75 * Math.abs(Math.sin(i * 0.7))}%` }} />)}</span><div className="tc-mcp-talk">{TALK.map(([who, words], i) => <p key={words} style={{ animationDelay: `${i * 1.1}s` }}><b>{who}</b>{words}</p>)}</div></>
+              : step === 'done' ? <Paper best className="tc-mcp-slip"><strong>Sharma Cycle Works</strong><SlipRow label="Price" value="₹450" words="“Full service saade chaar sau.”" sure fresh /><SlipRow label="Today" value="Yes" words="“Haan, shaam tak ho jayegi.”" sure fresh /></Paper>
+                : <><Mascot asleep={step !== 'ask'} className="tc-nap" /><p className="tc-mcp-quiet">{step === 'no' ? 'The line stayed quiet.' : step === 'ask' ? 'Waiting for your yes' : 'No call yet'}</p></>}
+          {over && <button type="button" className="tc-pill tc-copy" onClick={() => setStep('ask')}><RotateCcw size={16} aria-hidden />Answer again</button>}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const SAY: [words: string, does: string, tool: string][] = [
+  ['Use trunkcall to call my phone.', 'Rings the number you proved is yours. The best first try: you play the shopkeeper.', 'call_me'],
+  ['Find a cycle shop near Andheri and ask what a full service costs.', 'Finds shops with phone numbers, then rings the one you pick with your questions.', 'call_business'],
+  ['Call Rahul and tell him I’ll be ten minutes late.', 'Passes on your exact words, or asks one question. Give it his number, and check he is fine with an AI calling.', 'call_person'],
+  ['How did the call go?', 'Brings back each answer with the words that prove it. PAKKA is confirmed, MAYBE is not.', 'get_call'],
+]
+
+const signIn = (invite: boolean): [string, string][] => [
+  [invite ? 'Give your code and number' : 'Give your name and number', `Your app opens a trunkcall page. ${invite ? 'Type your invite code, your' : 'Type your'} name and your Indian mobile number.`],
+  ['Prove it is yours', 'Share the number with our Telegram bot and type the code it sends back.'],
+  ['Go back and ask', 'Your app is connected for about a month. Start with a call to yourself.'],
+]
+
+export function Mcp() {
+  const health = useHealth()
+  useClock()
+  const invite = health?.mcp === 'invite', until = (health?.until ?? 19) - 12
+  return (
+    <>
+      <Hero health={health} />
+      <Demo />
+      <section className="tc-wrap tc-mcp-say" aria-labelledby="say-t">
+        <h2 id="say-t" className="tc-h2">Then just say it.</h2>
+        <ul>{SAY.map(([words, does, tool]) => <li key={tool}><h3>“{words}”</h3><p>{does} <code>{tool}</code></p><CopyButton text={words} /></li>)}</ul>
+      </section>
+      <section className="tc-wrap tc-mcp-once" aria-labelledby="once-t">
+        <h2 id="once-t" className="tc-h2">Sign in once.</h2>
+        <ol>{signIn(invite).map(([title, body]) => <li key={title}><h3>{title}</h3><p>{body}</p></li>)}</ol>
+        {invite && <p className="tc-mcp-fine">This is an invited test for now. To ask for a code, {out(ISSUES, 'open an issue on GitHub')}. Issues are public, so leave out your phone number.</p>}
+      </section>
+      <section className="tc-wrap tc-mcp-rules" aria-labelledby="rules-t">
+        <h2 id="rules-t" className="tc-h2">What it won’t do.</h2>
+        <div>
+          <p><b>Ring without your yes.</b> You see the number and the words first. If you set your app to approve by itself, that yes is no longer yours.</p>
+          <p><b>Pretend to be human.</b> Every call opens by saying that an AI is calling, and for whom.</p>
+          <p><b>Book, order or pay.</b> It asks questions and passes on messages. The decision stays with you.</p>
+          <p><b>Ring at night, or endlessly.</b> Indian numbers only, 10 am to {until} pm there, up to five calls a day each. Everyone shares one daily limit.</p>
+          <p><b>Keep your number for long.</b> Your name and number go after 30 days without use. <a href="#/privacy">Read what it keeps</a>.</p>
+        </div>
+      </section>
+      <SiteFooter />
+    </>
+  )
+}

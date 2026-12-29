@@ -12,8 +12,8 @@ import { load } from './pages.ts'
 import { zone } from './store.ts'
 import { hush } from './voice.ts'
 
-/** The address after "#/" is the page, so Back and bookmarks work. */
-export const path = () => location.hash.replace(/^#\/?/, '').split('#')[0] || 'home'
+/** The address after "#/" is the page, so Back and bookmarks work. The MCP page used to be called "connect". */
+export const path = () => location.hash.replace(/^#\/?/, '').split('#')[0]!.replace(/^connect$/, 'mcp') || 'home'
 /** "#/how#faq" opens the page, then scrolls to that part of it. */
 const anchor = () => location.hash.replace(/^#\/?/, '').split('#')[1]
 /** A new page opens at its top, or at the part the address names. */

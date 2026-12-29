@@ -92,7 +92,7 @@ trunkcall lets a visitor ring another person without signing up. Without a check
 The code is in [server/telegram.ts](server/telegram.ts), with tests in [tests/open.test.ts](tests/open.test.ts).
 
 ## Use it from Claude or Codex
-trunkcall is also an MCP server, so an AI app can call a business, a friend or your own phone for you. It is an invited test, and nothing rings until you say yes to the number and the words. [How to set it up](docs/MCP.md).
+trunkcall is also an MCP server, so an AI app can call a business, a friend or your own phone for you. Anyone can connect it at https://trunkcall-ten.vercel.app/#/mcp by proving their own number, and nothing rings until you say yes to the number and the words. [How it works](docs/MCP.md).
 
 ## Who it is for, and the business
 - **Now, people:** anyone comparing prices, stock or timings across local shops.
