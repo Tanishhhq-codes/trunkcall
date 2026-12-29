@@ -315,6 +315,13 @@ body { overflow-x: clip; }
 .tc-copy { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; }
 :is(.tc-mcp, .tc-mcp-window, .tc-mcp-say, .tc-mcp-once, .tc-mcp-rules) :is(a, button, pre):focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
 
+/* The film's own backdrop is the hero's blue, so its rounded frame reads as part of the page. */
+.tc-film { position: relative; max-width: 84rem; margin-block: 1rem 0; } .tc-film > div { position: relative; border-radius: clamp(1.4rem, 2.6vw, 2.5rem); overflow: hidden; isolation: isolate; aspect-ratio: 16 / 9; background: #143099; box-shadow: 0 0 0 1px rgb(169 189 247 / .28), 0 40px 120px rgb(40 80 220 / .35); } .tc-film.is-tall > div { aspect-ratio: 4 / 5; }
+.tc-film video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tc-film button { position: absolute; top: clamp(.4rem, 1.2vw, 1rem); right: calc(clamp(1.25rem, 4vw, 2.5rem) + clamp(.4rem, 1.2vw, 1rem)); width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgb(5 10 36 / .6); cursor: pointer; transition: background-color .2s; } .tc-film button:hover { background: rgb(5 10 36 / .9); } .tc-film button:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+/* The tall cut has no empty corner, so the button goes under it. */
+.tc-film.is-tall button { position: static; margin: .75rem 0 0 auto; background: rgb(255 255 255 / .14); }
+
 .tc-mcp-demo { display: grid; gap: 2.25rem; padding-block: clamp(4rem, 8vw, 7rem); }
 .tc-mcp-head { display: grid; gap: .6rem; color: var(--color-text-secondary); font-size: 1.1rem; } .tc-mcp-head h2 { color: var(--color-text-primary); }
 .tc-mcp-window { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); min-height: 28rem; border-radius: 2rem; overflow: hidden; border: 1px solid var(--color-border); background: var(--color-background-card); }

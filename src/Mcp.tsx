@@ -1,5 +1,5 @@
 /** trunkcall inside other AI apps. You plug the elephant's cord into the app you use, and it shows how to connect it. */
-import { Check, Copy, PhoneCall, RotateCcw } from 'lucide-react'
+import { Check, Copy, Pause, PhoneCall, Play, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { callingHours } from '../shared/core.ts'
 import { Cord } from './Cord.tsx'
@@ -18,7 +18,7 @@ const address = `${location.origin}/mcp`
 interface App { id: string; label: string; how: ReactNode; code: string }
 const out = (href: string, label: string) => <a href={href} target="_blank" rel="noreferrer">{label}</a>
 const APPS: App[] = [
-  { id: 'claude', label: 'Claude', how: <>Open {out('https://claude.ai/customize/connectors', 'Customize, then Connectors')}. Press Add, then Add custom connector, and paste this address. Then press Connect.</>, code: address },
+  { id: 'claude', label: 'Claude', how: <>{out(`https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=trunkcall&connectorUrl=${encodeURIComponent(address)}`, 'Open Claude’s connectors')}. If the form is empty, add a custom connector with this address. Then press Connect and sign in.</>, code: address },
   { id: 'code', label: 'Claude Code', how: 'Run this in your terminal. Then type /mcp inside Claude Code and sign in.', code: `claude mcp add --transport http trunkcall ${address}` },
   { id: 'codex', label: 'Codex', how: <>Run this in your terminal and the sign-in page opens. If it does not, run <code>codex mcp login trunkcall</code>.</>, code: `codex mcp add trunkcall --url ${address}` },
   { id: 'cursor', label: 'Cursor', how: 'Put this in ~/.cursor/mcp.json. Then find trunkcall in Cursor’s MCP settings and sign in.', code: `{\n  "mcpServers": {\n    "trunkcall": { "url": "${address}" }\n  }\n}` },
@@ -81,6 +81,31 @@ function Hero({ health }: { health?: Health }) {
         </div>
       </div>
     </section>
+  )
+}
+
+/** A silent film of the whole thing, made by scripts/film. It plays only while it is on screen, and stays paused once you pause it. */
+function Film() {
+  const cut = useState(() => (matchMedia('(max-width: 639px)').matches ? 'tall' : 'wide'))[0]
+  const [stopped, setStopped] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches), [seen, setSeen] = useState(false)
+  const film = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const see = new IntersectionObserver(([e]) => setSeen(e!.isIntersecting), { threshold: 0.25 })
+    see.observe(film.current!)
+    return () => see.disconnect()
+  }, [])
+  useEffect(() => {
+    if (!seen || stopped) return film.current!.pause()
+    // Some phones refuse to start a film by themselves, to save power.
+    film.current!.play().catch((e: Error) => e.name === 'NotAllowedError' && setStopped(true))
+  }, [seen, stopped])
+  return (
+    <figure className={`tc-wrap tc-film is-${cut}`}>
+      <div>
+        <video ref={film} src={`/film/${cut}.mp4`} poster={`/film/${cut}.jpg`} muted loop playsInline preload="none" aria-label="Silent example with made-up shops. Someone connects trunkcall to their AI and asks for the price of a 1TB SSD. They approve the call, a shop answers ₹5,200, in stock, with a three year warranty. Then trunkcall tells Rahul they will be ten minutes late." />
+      </div>
+      <button type="button" aria-label={stopped ? 'Play the film' : 'Pause the film'} onClick={() => setStopped(!stopped)}>{stopped ? <Play size={20} /> : <Pause size={20} />}</button>
+    </figure>
   )
 }
 
@@ -156,6 +181,7 @@ export function Mcp() {
   return (
     <>
       <Hero health={health} />
+      <Film />
       <Demo />
       <section className="tc-wrap tc-mcp-say" aria-labelledby="say-t">
         <h2 id="say-t" className="tc-h2">Then just say it.</h2>

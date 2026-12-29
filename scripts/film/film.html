@@ -1,0 +1,135 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>trunkcall film</title>
+<!-- Every frame is drawn from the time alone, by frame(t). scripts/film/film.ts films it. -->
+<style>
+@font-face{font-family:Anek;src:url(../../node_modules/@fontsource-variable/anek-latin/files/anek-latin-latin-standard-normal.woff2);font-weight:100 800;font-stretch:75% 125%}
+@font-face{font-family:Anek;src:url(../../node_modules/@fontsource-variable/anek-latin/files/anek-latin-latin-ext-standard-normal.woff2);font-weight:100 800;unicode-range:U+20A0-20C0}
+@font-face{font-family:Courier;src:url(../../node_modules/@fontsource/courier-prime/files/courier-prime-latin-400-normal.woff2)}
+@font-face{font-family:Courier;font-weight:700;src:url(../../node_modules/@fontsource/courier-prime/files/courier-prime-latin-700-normal.woff2)}
+*{box-sizing:border-box;margin:0}
+body{width:100vw;height:100vh;overflow:hidden;font:500 38px/1.3 Anek;color:#f7efe0;background:radial-gradient(90% 75% at 50% 116%,#c9731ccc,#5a3a6c88 45%,transparent 75%),linear-gradient(#0b1d78,#1a3fb0 70%,#17338f)}
+#wires{position:absolute;inset:0;width:100%;height:100%}
+#win{position:absolute;inset:78px 150px;border-radius:52px;overflow:hidden;background:#0a1030;border:2px solid #5267c4;box-shadow:0 50px 120px #02061fb0}
+#bar{height:86px;display:flex;align-items:center;gap:18px;padding:0 40px;border-bottom:2px solid #26336b;font-weight:640;font-size:34px}#bar i{width:20px;height:20px;border-radius:50%;background:#ffb91f}#bar span{margin-left:auto;font:400 26px Courier;color:#a9b3d9}
+#body{position:absolute;inset:86px 0 0}
+.abs{position:absolute;left:50%;width:var(--w);margin-left:calc(var(--w)/-2)}
+:root{--w:1240px;--h1:80px}
+h1{font-size:var(--h1);line-height:1.04;letter-spacing:-.035em;font-weight:640}h1 b{font-weight:inherit;color:#ffb91f}h1 span{display:inline-block;white-space:pre}
+.mid{text-align:center}
+.field{height:104px;border-radius:32px;background:#050a24;border:2px solid #4a5ba8;display:flex;align-items:center;padding:0 36px;font:400 38px Courier;color:#ffd98a;white-space:pre}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:88px;padding:0 48px;border-radius:99px;font-weight:660;font-size:38px;background:#ffb91f;color:#0b1030}.btn.no{background:#26336b;color:#f7efe0}
+.jack{width:112px;height:112px;border-radius:50%;border:7px solid #8ea3ee;background:#0b1850;display:grid;place-items:center;flex:none}.jack::after{content:"";width:54px;height:54px;border-radius:50%;background:#050a24;border:6px solid #4a5ba8}
+#comp{height:178px;border-radius:40px;background:#141d4a;border:2px solid #4a5ba8;padding:26px 34px}#comp p{font-size:42px;height:56px;white-space:pre}#comp .chip{position:absolute;left:28px;bottom:20px;height:58px;display:flex;align-items:center;gap:12px;padding:0 24px 0 14px;border-radius:99px;border:2px solid #4a5ba8;font-size:29px;font-weight:620}#comp .chip svg{width:42px}
+#send{position:absolute;right:24px;bottom:22px;width:72px;height:72px;border-radius:50%;background:#ffb91f;display:grid;place-items:center}
+.say{position:absolute;right:calc(50% - var(--w)/2);max-width:82%;top:34px;padding:22px 36px;border-radius:40px 40px 12px;background:#26336b;font-size:42px;line-height:1.2;transform-origin:100% 0}
+.tool{display:flex;gap:18px;align-items:center;font-size:34px;color:#b4bde0}.tool svg{width:54px}
+.shops{display:grid;grid-template-columns:repeat(3,1fr);gap:30px}.shop{display:grid;justify-items:center;gap:16px;text-align:center;font-weight:640;font-size:38px;line-height:1.1}.shop small{display:block;font-weight:500;font-size:31px;color:#a9b3d9;margin-top:6px}
+.card{padding:42px 48px;border-radius:44px;background:#141d4a;border:2px solid #6b7cc9}.card h2{font-size:58px;letter-spacing:-.03em;line-height:1.05;font-weight:640}.card p{color:#b4bde0;font-size:38px;margin:12px 0 32px}.card div{display:flex;gap:20px}
+#wave{height:150px;display:flex;align-items:center;justify-content:center;gap:9px}#wave i{width:13px;border-radius:9px;background:#ffb91f}
+.line{text-align:center}.line small{display:block;font-size:34px;font-weight:640;color:#ffb91f;margin-bottom:10px}.line q{quotes:"“" "”";font-size:60px;line-height:1.1;font-weight:600;letter-spacing:-.025em}
+.slip{background:#f6ead2;color:#0b1030;border-top:10px solid #ffb91f;border-radius:14px 14px 0 0;padding:12px 44px 32px;font-family:Courier;mask:conic-gradient(from -45deg at bottom,transparent,#000 1deg 89deg,transparent 90deg) 50% 0/28px calc(100% - 1px) repeat-x}
+.row{display:grid;grid-template-columns:230px 1fr auto;align-items:center;gap:24px;padding:10px 0;border-top:3px dashed #c9b993;font-size:34px}.row:first-child{border:0}.row b{font-size:42px}.row em{display:block;font-style:normal;font-size:29px;color:#5f5545}
+.stamp{font:700 34px/1 Courier;letter-spacing:.06em;color:#1c6239;border:5px solid;border-radius:7px;padding:13px 14px 7px}
+#cur{position:absolute;left:0;top:0;width:58px;z-index:9;filter:drop-shadow(0 6px 10px #0008)}
+#cord{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ok{display:flex;justify-content:center;gap:48px;font-size:38px;font-weight:600}.ok span{display:flex;align-items:center;gap:14px}.ok i{width:22px;height:22px;border-radius:50%;background:#5fd08a;box-shadow:0 0 0 8px #5fd08a40}
+.tall{--w:880px;--h1:78px}.tall #win{inset:44px 40px}.tall .shops{grid-template-columns:1fr;gap:24px}.tall .shop{grid-template-columns:112px 1fr;align-items:center;justify-items:start;text-align:left;gap:34px;font-size:46px}.tall .shop small{font-size:36px}.tall .slip{padding:22px 44px 44px}.tall .row{padding:20px 0;grid-template-columns:1fr auto;gap:4px 20px}.tall .row>span{grid-column:1/-1}.tall #comp{height:228px}.tall #comp p{white-space:normal;height:auto;line-height:1.15}.tall .ok{flex-direction:column;align-items:center;gap:22px}
+</style>
+<svg id="wires"></svg>
+<div id="win"><div id="bar"><i></i>Your AI<span>Example with made-up shops</span></div><div id="body">
+ <div id="A" style="position:absolute;inset:0"><h1 class="abs mid" id="a1"></h1><div class="abs field" id="a2"></div><div class="abs mid" id="a3"><span class="btn" id="a3b">Connect</span></div>
+  <div id="ele" style="position:absolute;width:330px"></div><div class="jack" id="aj" style="position:absolute"></div><svg id="cord"><path fill="none" stroke="#ffb91f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><g><circle r="22" fill="#ffb91f"/><circle r="9" fill="#0b1030"/></g></svg>
+  <div class="abs ok" id="a4"><span><i></i>Number proved</span><span><i></i>Ready to call</span></div></div>
+ <h1 class="abs mid" id="b1">What can I help with?</h1>
+ <div class="say" id="s1"></div><div class="abs tool" id="t1"></div><h1 class="abs" id="h1"></h1>
+ <div class="abs shops" id="shops"><div class="shop"><div class="jack"></div><span>Verma Infotech<small>1.1 km</small></span></div><div class="shop"><div class="jack"></div><span>ABC Computers<small>0.6 km</small></span></div><div class="shop"><div class="jack"></div><span>Gupta Digital<small>2.2 km</small></span></div></div>
+ <div class="abs card" id="c1"><h2></h2><p></p><div><span class="btn">Call now</span><span class="btn no">Do not call</span></div></div>
+ <div class="abs mid" id="ringing"><svg id="rings" viewBox="-200 -200 400 400" width="400" height="400"></svg></div>
+ <div class="abs" id="wave"></div><div class="abs line" id="l0"></div><div class="abs line" id="l1"></div><div class="abs line" id="l2"></div>
+ <div class="abs slip" id="slip"></div><div class="abs line" id="r1"></div>
+ <div class="abs" id="comp"><p></p><span class="chip"><span></span>trunkcall</span><span id="send"><svg width="34" viewBox="0 0 24 24" fill="none" stroke="#0b1030" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg></span></div>
+</div></div>
+<svg id="cur" viewBox="0 0 24 24"><path d="M4 2l15 11.500-6.800.9L9 21z" fill="#fff" stroke="#0b1030" stroke-width="1.500" stroke-linejoin="round"/></svg>
+<script>
+const LONG = 31, $ = (s) => document.querySelector(s), clamp = (x) => Math.max(0, Math.min(1, x))
+const out = (x) => 1 - (1 - x) ** 4, inOut = (x) => x * x * (3 - 2 * x), spring = (x) => x >= 1 ? 1 : 1 - Math.exp(-6.5 * x) * Math.cos(9 * x)
+const p = (t, a, d = .6, e = out) => e(clamp((t - a) / d)), mix = (a, b, k) => a + (b - a) * k
+/** Comes in at `a` from below, leaves at `b` upwards. */
+function put(el, t, a, b, { y = 46, s = 1, x = 0 } = {}) { const i = p(t, a), o = b === undefined ? 0 : p(t, b, .35, inOut), on = i * (1 - o); el.style.visibility = on > .002 ? 'visible' : 'hidden'; el.style.opacity = on; el.style.transform = `translate(${x}px,${(1 - i) * y - o * 34}px) scale(${mix(s, 1, i)})` }
+const words = (el, html) => { el.innerHTML = html.split(' ').map((w) => `<span>${w.startsWith('*') ? `<b>${w.slice(1)}</b>` : w} </span>`).join('') }
+function rise(el, t, a, b) { const o = b === undefined ? 0 : p(t, b, .35, inOut); el.style.visibility = t >= a && o < .99 ? 'visible' : 'hidden'; el.style.opacity = 1 - o; el.style.transform = `translateY(${-o * 34}px)`; [...el.children].forEach((w, i) => { const k = p(t, a + i * .07, .7); w.style.opacity = k; w.style.transform = `translateY(${(1 - k) * 60}px)` }) }
+const typed = (s, t, a, d) => s.slice(0, Math.round(s.length * clamp((t - a) / d)))
+const caret = (t) => `<span style="display:inline-block;width:4px;height:1em;vertical-align:-.12em;margin-left:3px;background:#ffb91f;opacity:${Math.floor(t * 2) % 2 ? .15 : 1}"></span>`
+const ASK = 'Ask a shop in Nehru Place the price of a 1TB SSD', TELL = 'Now tell Rahul I’ll be ten minutes late'
+let H, W, tall, mark
+function setup(d) {
+  window.D = d; W = innerWidth; H = innerHeight; tall = H > W; document.body.classList.toggle('tall', tall)
+  const face = (turn) => `<svg viewBox="0 0 720 620" style="display:block;overflow:visible">${d.face.map(([path, tone]) => `<path d="${path}" fill="${{ '#f00': '#e2452f', '#fff': '#f7efe0', '#ff0': '#ffb91f' }[tone]}"/>`).join('')}<circle cx="179" cy="211" r="13" fill="#0b1030"/><circle cx="${d.dial.x}" cy="${d.dial.y}" r="236" fill="#0a1030"/><circle cx="${d.dial.x}" cy="${d.dial.y}" r="84" fill="#f7efe0"/><path ${turn} d="${d.dial.path}" fill="#ffb91f" fill-rule="evenodd"/></svg>`
+  mark = face(''); $('#ele').innerHTML = face('id="dial"'); $('.chip>span').innerHTML = mark
+  words($('#a1'), 'Connect it *once.'); words($('#h1'), '3 shops have a number.')
+  $('#slip').innerHTML = [['Price', '₹5,200', 'Paanch hazaar do sau, final.'], ['In stock', 'Yes', 'Stock mein hai.'], ['Warranty', '3 years', 'Teen saal warranty.']].map(([k, v, q]) => `<div class="row"><span>${k}</span><span style="grid-column:auto"><b>${v}</b><em>“${q}”</em></span><span class="stamp" style="grid-column:auto">PAKKA</span></div>`).join('')
+  $('#l0').innerHTML = '<small>trunkcall</small><q>Namaste, main ek AI assistant bol raha hoon. 1TB SSD ka final price?</q>'
+  $('#l1').innerHTML = '<small>Shop</small><q>Paanch hazaar do sau, final.</q>'; $('#l2').innerHTML = '<small>Shop</small><q>Stock mein hai. Teen saal warranty.</q>'
+  $('#r1').innerHTML = '<small>Rahul</small><q>Theek hai, main wait karta hoon.</q>'
+  $('#wave').innerHTML = '<i></i>'.repeat(tall ? 34 : 48)
+}
+const at = (el) => { const a = el.getBoundingClientRect(); return [a.left + a.width / 2, a.top + a.height / 2] }
+const press = (el, t, a) => { const k = t > a - .12 && t < a + .16 ? 1 - Math.abs(t - a - .02) / .15 : 0; el.style.transform = `scale(${1 - .07 * clamp(k)})` }
+function frame(t) {
+  t = Math.min(t, LONG)
+  const B = $('#body').clientHeight, end = p(t, LONG - .5, .5, inOut), top = (el, y) => (el.style.top = `${y}px`)
+  // Behind the window. Each light goes round a whole number of times, so the loop has no seam.
+  $('#wires').innerHTML = Array.from({ length: 11 }, (_, i) => { const y = H * (.03 + i * .092), s = H * (.07 + (i * 37 % 5) * .02), path = `M-20 ${y}Q${W / 2} ${y + s * 2} ${W + 20} ${y + H * .05}`, u = ((t / LONG) * (3 + i % 4) + i * .37) % 1; return `<path d="${path}" fill="none" stroke="#a9bdf7" stroke-opacity=".34" stroke-width="2"/><path d="${path}" pathLength="1000" fill="none" stroke="${['#ffb91f', '#f6ead2', '#ff7a5e'][i % 3]}" stroke-width="5" stroke-linecap="round" stroke-dasharray="46 2000" stroke-dashoffset="${60 - u * 1120}"/>` }).join('')
+
+  // 1. Connect
+  const A = $('#A'), away = p(t, 5.3, .45, inOut), url = 'trunkcall-ten.vercel.app/mcp'
+  A.style.visibility = away < 1 ? 'visible' : 'hidden'; A.style.opacity = 1 - away; A.style.transform = `scale(${1 + away * .04})`
+  top($('#a1'), B * (tall ? .06 : .07)); rise($('#a1'), t, -1)
+  top($('#a2'), B * (tall ? .17 : .22)); $('#a2').innerHTML = `${typed(url, t, .5, 1.5) || ''}${t < 3 ? caret(t) : ''}`
+  top($('#a3'), B * (tall ? .285 : .375)); press($('#a3b'), t, 2.75); const con = t > 2.8
+  $('#a3b').textContent = t > 3.5 ? 'Connected' : 'Connect'; $('#a3b').style.background = t > 3.5 ? '#5fd08a' : '#ffb91f'
+  const ele = $('#ele'), aj = $('#aj'), ww = $('#body').clientWidth, ew = tall ? 400 : 330, ex = tall ? ww * .09 : ww * .19, ey = B * (tall ? .47 : .55)
+  Object.assign(ele.style, { width: `${ew}px`, left: `${ex}px`, top: `${ey}px` }); const jx = tall ? ww * .74 : ww * .7, jy = ey + ew * .32; Object.assign(aj.style, { left: `${jx}px`, top: `${jy}px`, borderColor: t > 3.35 ? '#ffb91f' : '#8ea3ee' })
+  $('#dial')?.setAttribute('transform', `rotate(${p(t, 3.2, 2, out) * 300} ${D.dial.x} ${D.dial.y})`)
+  const f = [ex + ew * (D.dial.x / 720), ey + ew * (D.dial.y / 720)], rest = [ex + ew * 1.16, ey + ew * .72], goal = [jx + 56, jy + 56], k = con ? spring(clamp((t - 2.85) / 1.1)) : 0, end2 = [mix(rest[0], goal[0], k), mix(rest[1], goal[1], k)]
+  $('#cord path').setAttribute('d', D.coil(f, end2, mix(70, 46, clamp(k)), 13, 17)); $('#cord g').setAttribute('transform', `translate(${end2})`)
+  top($('#a4'), B * (tall ? .84 : .875)); put($('#a4'), t, 3.7)
+
+  // 2. The message box: in the middle at first, then at the foot
+  const comp = $('#comp'), ch = tall ? 228 : 178, down = p(t, 8.35, .7, (x) => 1 - (1 - x) ** 3), txt = t < 8.35 ? typed(ASK, t, 6.1, 1.9) : t < 23.9 ? typed(TELL, t, 22.1, 1.5) : ''
+  put(comp, t, 5.65); top(comp, mix(B * .44, B - ch - 34, down))
+  $('#comp p').innerHTML = txt ? txt + caret(0) : `<span style="color:#8e9bd0">${caret(t)} ${t < 8.35 ? 'Ask anything' : 'Reply to your AI'}</span>`
+  $('#send').style.opacity = txt ? 1 : .35; if (t < 12) press($('#send'), t, 8.25); else press($('#send'), t, 23.85)
+  top($('#b1'), B * .24); put($('#b1'), t, 5.6, 8.3)
+
+  // 3. Finding shops, and the yes
+  const say = $('#s1'), first = t < 23; say.textContent = first ? ASK : TELL; put(say, t, first ? 8.4 : 23.95, first ? 13.2 : 30.4, { s: .8 })
+  const y0 = tall ? 210 : 158
+  const tool = $('#t1'); top(tool, y0); tool.innerHTML = `${mark}<span>${t < 9.7 ? `Looking near Nehru Place${'.'.repeat(1 + Math.floor(t * 3) % 3)}` : 'Looked near Nehru Place'}</span>`; if (first) put(tool, t, 8.75, 11.35); else { tool.innerHTML = `${mark}<span>${t < 27.2 ? `Calling Rahul${'.'.repeat(1 + Math.floor(t * 3) % 3)}` : 'Called Rahul'}</span>`; put(tool, t, 26, 30.4) }
+  top($('#h1'), y0 + 74); rise($('#h1'), t, 9.75, 11.35)
+  top($('#shops'), y0 + (tall ? 200 : 210)); put($('#shops'), t, 9.7, 11.35); [...$('#shops').children].forEach((s, i) => { const k = p(t, 9.95 + i * .13, .7, spring); s.style.opacity = clamp(k * 2); s.style.transform = `scale(${mix(.7, 1, k)})`; s.firstElementChild.style.borderColor = i === 0 && t > 10.9 ? '#ffb91f' : '#8ea3ee' })
+  const card = $('#c1'); card.querySelector('h2').textContent = first ? 'Ring Verma Infotech?' : 'Ring Rahul?'; card.querySelector('p').textContent = first ? 'It asks the price, the stock and the warranty.' : 'It says: “TJ will be ten minutes late.”'
+  top(card, tall ? 230 : 190); put(card, t, first ? 11.6 : 24.35, first ? 13.2 : 25.95, { s: .94 }); press(card.querySelector('.btn'), t, first ? 13 : 25.75)
+
+  // 4. The call. The box steps aside, so the voice has the window.
+  const live = p(t, 13.3, .4, inOut) * (1 - p(t, 18.3, .4, inOut)); comp.style.opacity = +comp.style.opacity * (1 - live); comp.style.transform += ` translateY(${live * 260}px)`
+  const rg = $('#ringing'); top(rg, B / 2 - 200); put(rg, t, 13.35, 14.45, { y: 0 }); $('#rings').innerHTML = [0, 1, 2].map((i) => { const u = ((t - 13.35) * .75 + i / 3) % 1; return `<circle r="${60 + u * 130}" fill="none" stroke="#ffb91f" stroke-width="5" opacity="${1 - u}"/>` }).join('') + `<circle r="62" fill="#ffb91f"/><g transform="rotate(${Math.sin(t * 46) * 9}) scale(2.5) translate(-12 -12)"><path d="M13.800 16.600a1 1 0 0 0 1.200-.3l.4-.5a2 2 0 0 1 1.600-.8h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.600l-.5.400a1 1 0 0 0-.3 1.200 14 14 0 0 0 6.400 6.400" fill="#0b1030"/></g>`
+  const wave = $('#wave'); top(wave, B * (tall ? .24 : .2)); put(wave, t, 14.5, 18.3, { y: 0 }); const shop = t > 16; [...wave.children].forEach((b, i) => { const m = Math.abs(i / wave.children.length - .5) * 2; b.style.background = shop ? '#8fb4ff' : '#ffb91f'; b.style.height = `${14 + 130 * (1 - m * m) * Math.abs(Math.sin(i * .7 + t * 9) * Math.sin(i * .31 - t * 5.3))}px` })
+  const ly = B * (tall ? .46 : .5);[['#l0', 14.6, 15.85], ['#l1', 16, 17], ['#l2', 17.1, 18.3]].forEach(([s, a, b]) => { top($(s), ly); put($(s), t, a, b) })
+
+  // 5. The answer on a slip, and the second errand
+  if (t >= 13) { const h = $('#h1'), two = t > 25; if (h.dataset.n !== `${two}`) { h.dataset.n = `${two}`; words(h, two ? 'Passed on. He said:' : '*₹5,200, in stock.') } top(h, two ? (tall ? 300 : 250) : 40); rise(h, t, two ? 27.3 : 18.6, two ? 30.4 : 23.8) } else $('#h1').dataset.n !== 'a' && (words($('#h1'), '*3 shops have a number.'), $('#h1').dataset.n = 'a', rise($('#h1'), t, 9.75, 11.35))
+  const slip = $('#slip'); top(slip, tall ? 180 : 146); put(slip, t, 18.75, 23.8, { y: 140 });[...slip.querySelectorAll('.stamp')].forEach((s, i) => { const k = p(t, 19.6 + i * .32, .32, (x) => 1 - (1 - x) ** 3); s.style.opacity = clamp(k * 3); s.style.transform = `rotate(${mix(14, -5, k)}deg) scale(${mix(2.4, 1, k)})` })
+  top($('#r1'), tall ? 460 : 380); put($('#r1'), t, 27.75, 30.4); const q = $('#r1'); q.style.textAlign = 'left'
+
+  // The pointer goes from button to button and presses each.
+  const stops = [[0, null], [2.7, $('#a3b')], [8.2, $('#send')], [12.95, card.querySelector('.btn')], [23.8, $('#send')], [25.7, card.querySelector('.btn')]], away2 = [W * .9, H * .93]
+  let i = stops.findLastIndex(([w]) => t >= w), here = (n) => { const e = stops[n]?.[1]; if (!e) return away2; const [x, y] = at(e); return [x + 8, y + 10] }
+  const nxt = stops[i + 1], go = nxt ? p(t, nxt[0] - .85, .8, inOut) : p(t, 26.1, .7, inOut), a = window.last?.[i] ?? here(i), b = nxt ? here(i + 1) : away2
+  if (nxt && t >= nxt[0] - .04) (window.last ??= {})[i + 1] = b
+  const cx = mix(a[0], b[0], go), cy = mix(a[1], b[1], go), hit = stops.some(([w]) => w && t > w && t < w + .18)
+  const show = Math.max(...stops.slice(1).map(([w]) => p(t, w - .8, .25) * (1 - p(t, w + .35, .3))))
+  $('#cur').style.opacity = show; $('#cur').style.transform = `translate(${cx - 10}px,${cy - 5}px) scale(${hit ? .86 : 1})`
+  // The last half second returns to the first frame's empty window.
+  $('#body').style.opacity = t < .45 ? p(t, 0, .45, inOut) : 1 - end
+}
+</script></html>
