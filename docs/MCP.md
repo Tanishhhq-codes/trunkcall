@@ -8,7 +8,7 @@ Claude, Codex or another MCP app does the thinking. Sarvam does the talking. Cal
 | `find_businesses` | Finds shops with phone numbers. Rings nobody. |
 | `call_business` | Rings one of those shops and asks your questions |
 | `call_person` | Passes a message to a friend or family member, or asks them one question |
-| `call_me` | Rings your own proven number: a test call, or a message to yourself |
+| `call_me` | Rings your own proven number: a practice call, or a message to yourself |
 | `get_call` | How the call went, with answers marked PAKKA or MAYBE |
 
 ## What a tester does
@@ -18,6 +18,16 @@ Add the address `https://your-site/mcp`:
 - **Codex:** `codex mcp add trunkcall --url https://your-site/mcp`, then `codex mcp login trunkcall`.
 
 A page asks for the invite code, a name and an Indian mobile number, then checks the number with the Telegram bot. This is needed once for each app, about once a month. Then try: "Use trunkcall to call my phone."
+
+## Practice calls
+Asked to call your own phone, the app first asks which scene and which voice you want. The scenes are a shop, a friend, a job interview, an unhappy customer, a landlord and an English partner, and you can name a topic of your own. The call opens by saying that it is practice. In every scene but the shop there is no list of questions: the AI answers what you say. Simran speaks unless you pick another voice, and only voices listed in `SARVAM_VOICES` are offered. The scenes are in `shared/practice.ts`.
+
+"Don't call me again", said in a practice call, does not block the number: it is your own, and it may be part of the scene.
+
+## The elephant in Claude Code
+An MCP server cannot draw in Claude Code, so the elephant above the prompt is a plugin, in [plugin/](../plugin). It sleeps until trunkcall is on the phone. In a terminal session:
+
+`/plugin install trunkcall-elephant --marketplace Tanishhhq-codes/trunkcall`
 
 ## How a call is approved
 The tool prepares the call and saves the number and exact words. Then:

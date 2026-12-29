@@ -1,0 +1,1 @@
+{ "name": "trunkcall-elephant", "version": "0.1.0", "description": "The trunkcall elephant above the prompt: asleep when idle, on the phone during a call.", "types": "./types/index.d.ts" }

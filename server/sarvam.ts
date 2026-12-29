@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { voiced } from '../shared/talk.ts'
 import { VOICED_QUESTIONS } from '../src/hear.ts'
-import { his, KABIR, spokenBy, voiceOf, type Voice } from '../shared/voices.ts'
+import { his, KABIR, SIMRAN, spokenBy, voiceOf, type Voice } from '../shared/voices.ts'
 import { UserError } from './error.ts'
 import { addWithin, day, get, limit } from './store.ts'
 
@@ -158,7 +158,7 @@ prime('Maaf kijiye, galat number lag gaya.', 'माफ़ कीजिए, ग�
 const voiceFor = (l: string, v: Voice) => (l !== 'hi-IN' && l !== 'en-IN' ? v.hi : v.id !== KABIR ? (l === 'hi-IN' ? v.hi : v.en) : l === 'hi-IN' ? process.env.TRUNKCALL_VOICE_HI?.trim() || process.env.ROVA_VOICE_HI?.trim() || 'kabir_hi_conversational' : process.env.TRUNKCALL_VOICE_EN?.trim() || process.env.ROVA_VOICE_EN?.trim() || 'dev_en_conversational')
 /** Lines trunkcall has already said since it started, so a greeting is paid for once. Kept in memory only. */
 const heard = new Map<string, Promise<string>>()
-export function speak(text: string, language: string, voice = voiceOf(KABIR)): Promise<string> {
+export function speak(text: string, language: string, voice = voiceOf(SIMRAN)): Promise<string> {
   const key = `${voice.id} ${language} ${text}`
   const again = heard.get(key)
   if (again) return again

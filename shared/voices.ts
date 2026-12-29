@@ -9,7 +9,7 @@ export const VOICES: Voice[] = [
   { id: 'simran', name: 'Simran', her: true, tone: 'Everyday conversation', hi: 'simran_hi_conversation', en: 'simran_en_conversation' },
 ]
 export const KABIR = 'kabir', SIMRAN = 'simran'
-export const voiceOf = (id: unknown): Voice => VOICES.find((v) => v.id === id) ?? VOICES[0]!
+export const voiceOf = (id: unknown): Voice => VOICES.find((v) => v.id === id) ?? VOICES.find((v) => v.id === SIMRAN)!
 /** The voice a real call will have: the chosen one if the calling agent has it, else Simran, else the agent's own. */
 export const callVoice = (chosen: string, real: string[] = []) => voiceOf([chosen, SIMRAN].find((v) => real.includes(v)) ?? real[0] ?? KABIR)
 

@@ -122,7 +122,7 @@ export async function watch(o: { id: unknown; watch: unknown }) {
   const done = await get<object>(`result:${id}`)
   if (done) return done
   const { placed, ...now } = await checkCall(id)
-  if (now.state !== 'ended' || now.objected) return { state: now.state === 'ended' ? 'refused' : now.state }
+  if (now.state !== 'ended' || (now.objected && !placed.practice)) return { state: now.state === 'ended' ? 'refused' : now.state }
   const lines = now.lines
   let out: object
   if (placed.message) {
@@ -130,6 +130,7 @@ export async function watch(o: { id: unknown; watch: unknown }) {
     const said = r.words.length ? ` They said: “${r.words.join(' ')}”` : ''
     out = { state: 'ended', lines, say: `${r.delivered ? 'Your message was passed on.' : 'The message was not passed on.'}${said}` }
   }
+  else if (placed.practice && !placed.questions.length) out = { state: 'ended', lines, say: 'The practice call is over.' }
   else {
     const { read } = await readTalk({ what: placed.what, questions: placed.questions, lines, currency: 'INR' })
     const found = onlyHeardBack(read, placed.questions, lines)

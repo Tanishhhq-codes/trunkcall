@@ -6,6 +6,7 @@
  * and a number is blocked once the call has been checked. What happens in between is modelled here, not enforced on that agent.
  */
 import { checkLine, closingLine, dialable, openingLine, spokenName, type Lang, type Question } from './core.ts'
+import { practiceOpening, type SceneId } from './practice.ts'
 import { mayDial, type Approval, type Ask, type Refusal, type World } from './rules.ts'
 import { hers } from './voices.ts'
 
@@ -17,7 +18,7 @@ export const PERSONAL_OPENING: Record<Lang, string> = {
 export const personalOpening = (name: string, lang: Lang) => PERSONAL_OPENING[lang].replace('<name>', () => name.trim())
 
 interface Common { phone: string; /** Who the call is for. */ name: string; lang: Lang; /** The call has a woman's voice. */ her?: boolean }
-export interface ShopDraft extends Common { kind: 'shop'; shop: string; what: string; questions: Question[] }
+export interface ShopDraft extends Common { kind: 'shop'; shop: string; what: string; questions: Question[]; /** A practice call to the user's own phone. */ practice?: SceneId }
 export interface PersonDraft extends Common { kind: 'person'; contact: string; message: string }
 export type Draft = ShopDraft | PersonDraft
 
@@ -25,7 +26,7 @@ const questionLine = (q: Question, lang: Lang) => { const t = lang === 'en' ? q.
 const turned = (d: Draft, s: string) => (d.her ? hers(s) : s)
 /** The user's words, in the order they are said: the opening, then the questions or the message. */
 export const script = (d: Draft): string[] => d.kind === 'shop'
-  ? [turned(d, openingLine(d, d.lang, d.name, d.shop)), ...d.questions.map((q) => questionLine(q, d.lang))]
+  ? [turned(d, d.practice ? practiceOpening(d.practice, d.name, d.lang) : openingLine(d, d.lang, d.name, d.shop)), ...d.questions.map((q) => questionLine(q, d.lang))]
   : [turned(d, personalOpening(d.name, d.lang)), d.message]
 /** What the user approves and what mayDial compares: the number and the whole script. */
 export const askOf = (d: Draft): Ask => ({ kind: d.kind, phone: dialable(d.phone) ?? '', text: script(d).join('\n'), ...(d.kind === 'person' ? { contact: d.contact } : {}) })

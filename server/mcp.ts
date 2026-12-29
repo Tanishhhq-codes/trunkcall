@@ -9,6 +9,8 @@ import express, { Router, type NextFunction, type Request, type Response } from 
 import { z } from 'zod'
 import { callingHours, dialable, type Lang, type Question } from '../shared/core.ts'
 import { FIRST } from '../shared/party.ts'
+import { SCENE_IDS, SCENES, type SceneId } from '../shared/practice.ts'
+import { SIMRAN, VOICES } from '../shared/voices.ts'
 import { agentVoices, approve, approveTyped, callCap, callUntil, placeCall, placedToday } from './calls.ts'
 import { UserError } from './error.ts'
 import { base, bearer, browser, esc, mcpReady, page, signInFor, type Tester } from './mcp-auth.ts'
@@ -21,7 +23,7 @@ const DAY = 86_400
 /** Searches can cost the owner money, so each tester gets this many a day. */
 const SEARCHES = 30
 /** One call waiting for a yes. The number and words themselves are in the approval that calls.ts saved. */
-interface Waiting { user: string; phone: string; who: string; says: string; asks: string[] }
+interface Waiting { user: string; phone: string; who: string; says: string; asks: string[]; /** Whose voice. */ voice: string }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const text = (t: string, isError?: true): CallToolResult => ({ content: [{ type: 'text', text: t }], ...(isError && { isError }) })
 const codec = () => createRequestStateCodec({ key: createHash('sha256').update(`trunkcall mcp ${process.env.CALL_CODE}`).digest(), ttlSeconds: 3600 })
@@ -88,7 +90,7 @@ async function withYes(t: Tester, site: string, ctx: ServerContext, prepare: () 
   // An empty object means forms, by the specification.
   if (can && (can.form || !can.url)) return inputRequired({
     inputRequests: { yes: inputRequired.elicit({
-      message: `Ring ${w.who} on ${w.phone}? This is a real call. trunkcall opens with: “${w.says}”${w.asks.length ? ` Then: ${w.asks.map((a, i) => `${i + 1}. ${a}`).join(' ')}` : ''}`,
+      message: `Ring ${w.who} on ${w.phone}? This is a real call, in ${w.voice}’s voice. trunkcall opens with: “${w.says}”${w.asks.length ? ` Then: ${w.asks.map((a, i) => `${i + 1}. ${a}`).join(' ')}` : ''}`,
       requestedSchema: { type: 'object', properties: { answer: { type: 'string', title: 'Your answer', enum: ['Call now', 'Do not call'] } }, required: ['answer'] },
     }) },
     requestState: await codec().mint({ id }),
@@ -108,7 +110,7 @@ const lang = (l: string): Lang => (l === 'english' ? 'en' : 'hinglish')
 const questions = (qs: z.infer<typeof QUESTIONS>): Question[] => qs.map((q, i) => ({ id: `q${i}`, label: q.label, kind: q.kind, hi: q.hinglish, en: q.english }))
 
 function build(t: Tester, site: string) {
-  const server = new McpServer({ name: 'trunkcall', title: 'trunkcall', version: '1.0.0' }, {
+  const server = new McpServer({ name: 'trunkcall', title: 'trunkcall', version: '1.1.0', icons: [{ src: `${site}/favicon.svg`, mimeType: 'image/svg+xml', sizes: ['any'] }] }, {
     requestState: { verify: codec().verify }, inputRequired: { legacyShim: false },
     instructions: 'trunkcall places real phone calls in India, in Hinglish or English, through a voice AI that says it is an AI and who it calls for. It asks questions and passes on messages. It cannot book, order or pay. Each call needs the person to approve it.',
   })
@@ -120,7 +122,13 @@ function build(t: Tester, site: string) {
       return text(e instanceof UserError ? e.message : 'Something went wrong. No new call should be placed until get_call has been checked.', true)
     }
   }
-  const voices = (kind: 'shop' | 'person') => z.enum(Object.keys(agentVoices(kind)) as [string, ...string[]]).optional().describe('Which voice speaks. Leave out for the usual one.')
+  const voices = (kind: 'shop' | 'person') => z.enum(Object.keys(agentVoices(kind)) as [string, ...string[]]).optional().describe('Which voice speaks. Simran if left out. Tell the person they can choose another.')
+  const menu = () => [
+    'Nothing has been dialled. Ask the person these two things, then use call_me again with their choice. Do not choose for them.',
+    '1. Which practice scene?', ...SCENE_IDS.map((id) => `- ${id}: ${SCENES[id].title}`), 'They can also name a topic of their own (about).',
+    '2. Which voice?', ...VOICES.filter((v) => v.id in agentVoices('shop')).map((v) => `- ${v.id}: ${v.her ? 'female' : 'male'}${v.id === SIMRAN ? ', the usual one' : ''}`),
+    'Tell them it is a practice call: the AI says so, plays its part and answers what they say.',
+  ].join('\n')
   const RING = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }
 
   server.registerTool('find_businesses', {
@@ -155,10 +163,11 @@ function build(t: Tester, site: string) {
   }, safely(async (a, ctx) => withYes(t, site, ctx, () => personCall(t, { ...a, to: a.name }))))
 
   server.registerTool('call_me', {
-    title: 'Call my own phone', description: 'Rings the number the person proved is theirs. With a message, trunkcall reads it out. Without one it is a test call: trunkcall asks its questions and the person plays the shopkeeper.',
-    inputSchema: z.object({ message: z.string().min(2).max(240).optional(), what: WHAT.optional(), questions: QUESTIONS.optional(), language: LANG, voice: voices('shop') }), annotations: RING,
-  }, safely(async (a, ctx) => withYes(t, site, ctx, () => a.message ? personCall(t, { to: t.name, phone: t.phone, kind: 'tell', message: a.message, language: a.language, voice: a.voice })
-    : shopCall(t, { name: 'Sharma Store', phone: t.phone }, { what: a.what ?? FIRST.what, questions: a.questions ?? FIRST.questions.map((q) => ({ label: q.label, kind: q.kind, hinglish: q.hi, english: q.en })), language: a.language, voice: a.voice }, 'your own phone'))))
+    title: 'Call my own phone', description: 'Rings the number the person proved is theirs. Without a message it is a practice call: the AI plays a part and holds a real conversation. Tell the person it is practice and let them choose the scene and the voice; call this with neither to get the choices. With a message, trunkcall only reads it out.',
+    inputSchema: z.object({ message: z.string().min(2).max(240).optional(), scene: z.enum(SCENE_IDS).optional().describe(`The part the AI plays. ${SCENE_IDS.map((id) => `${id}: ${SCENES[id].title}`).join('. ')}`), about: z.string().min(2).max(160).optional().describe('What to talk about, for every scene but shop'), what: WHAT.optional().describe('For the shop scene only: what it asks about'), questions: QUESTIONS.optional().describe('For the shop scene only'), language: LANG, voice: voices('shop') }), annotations: RING,
+  }, safely(async (a, ctx) => !a.message && !a.scene ? text(menu()) : withYes(t, site, ctx, () => a.message ? personCall(t, { to: t.name, phone: t.phone, kind: 'tell', message: a.message, language: a.language, voice: a.voice })
+    : a.scene !== 'shop' ? practiceCall(t, { ...a, scene: a.scene! })
+    : shopCall(t, { name: 'Sharma Store', phone: t.phone }, { practice: 'shop', what: a.what ?? FIRST.what, questions: a.questions ?? FIRST.questions.map((q) => ({ label: q.label, kind: q.kind, hinglish: q.hi, english: q.en })), language: a.language, voice: a.voice }, 'your own phone'))))
 
   server.registerTool('get_call', {
     title: 'Check on a call', description: 'How a call is going, and what they said once it ends. Waits up to 40 seconds for news, so call it again if the phone is still ringing or the call is under way. Leave out call_id for the latest call.',
@@ -187,12 +196,20 @@ function build(t: Tester, site: string) {
   }))
   return server
 }
-async function shopCall(t: Tester, shop: { name: string; phone: string }, a: { what: string; questions: z.infer<typeof QUESTIONS>; language: string; voice?: string }, who = shop.name) {
+async function shopCall(t: Tester, shop: { name: string; phone: string }, a: { what: string; questions: z.infer<typeof QUESTIONS>; language: string; voice?: string; practice?: SceneId }, who = shop.name) {
   await mayStart(t, shop.phone, false)
   const qs = questions(a.questions)
   await screen(`${t.name}: ${a.what}. ${qs.map((q) => `${q.label}: ${q.hi} / ${q.en}`).join(' ')}`, false)
-  const ok = await approve({ phone: shop.phone, shop: shop.name, what: a.what, questions: qs, lang: lang(a.language), name: t.name, voice: a.voice })
-  return { id: ok.id, user: t.id, phone: shop.phone, who, says: ok.opening, asks: qs.map((q) => (a.language === 'english' ? q.en : q.hi)) }
+  const ok = await approve({ phone: shop.phone, shop: shop.name, what: a.what, questions: qs, lang: lang(a.language), name: t.name, voice: a.voice, practice: a.practice })
+  return { id: ok.id, user: t.id, phone: shop.phone, who, voice: ok.voice, says: ok.opening, asks: qs.map((q) => (a.language === 'english' ? q.en : q.hi)) }
+}
+/** Rings the tester's own proven phone and plays a part. There are no fixed questions: the AI answers what they say. */
+async function practiceCall(t: Tester, a: { scene: SceneId; about?: string; language: string; voice?: string }) {
+  await mayStart(t, t.phone, false)
+  const what = a.about ?? SCENES[a.scene].topic
+  await screen(`${t.name}: ${what}`, false)
+  const ok = await approve({ phone: t.phone, shop: 'Practice', what, questions: [], lang: a.scene === 'english' ? 'en' : lang(a.language), name: t.name, voice: a.voice, practice: a.scene })
+  return { id: ok.id, user: t.id, phone: t.phone, who: 'your own phone', voice: ok.voice, says: ok.opening, asks: [`A free conversation about ${what}`] }
 }
 async function personCall(t: Tester, a: { to: string; phone: string; kind: 'tell' | 'ask'; message: string; language: string; voice?: string }) {
   const phone = dialable(a.phone)
@@ -200,7 +217,7 @@ async function personCall(t: Tester, a: { to: string; phone: string; kind: 'tell
   await mayStart(t, phone, true)
   await screen(`${t.name}: ${a.message}`, true)
   const ok = await approveTyped({ phone, to: a.to, kind: a.kind, text: a.message, answer: 'text', lang: lang(a.language), name: t.name, voice: a.voice })
-  return { id: ok.id, user: t.id, phone, who: a.to === t.name && phone === t.phone ? 'your own phone' : a.to, says: ok.opening, asks: [ok.message] }
+  return { id: ok.id, user: t.id, phone, voice: ok.voice, who: a.to === t.name && phone === t.phone ? 'your own phone' : a.to, says: ok.opening, asks: [ok.message] }
 }
 
 export const mcp = Router()
@@ -215,7 +232,7 @@ mcp.get('/mcp/approve/:id', async (req, res) => {
   const w = await get<Waiting>(`mcpwait:${id}`)
   if (!w || w.user !== t.id) return page(res, 'Nothing is waiting', '<p>This call was made for someone else, it was turned down, or it is over an hour old. Ask your AI app to prepare it again.</p>', 404)
   if (await get(`mcpplaced:${id}`)) return page(res, 'Already placed', '<p>You approved this call. Go back to your AI app for the result.</p>')
-  page(res, `Ring ${w.who}?`, `<p>${esc(w.phone)}. This is a real call.</p><p>trunkcall opens with:</p><p class="q">“${esc(w.says)}”</p>${w.asks.length ? `<p>Then:</p><ol class="q">${w.asks.map((a) => `<li>${esc(a)}</li>`).join('')}</ol>` : ''}
+  page(res, `Ring ${w.who}?`, `<p>${esc(w.phone)}. This is a real call, in ${esc(w.voice)}’s voice.</p><p>trunkcall opens with:</p><p class="q">“${esc(w.says)}”</p>${w.asks.length ? `<p>Then:</p><ol class="q">${w.asks.map((a) => `<li>${esc(a)}</li>`).join('')}</ol>` : ''}
 <form method="post"><button name="answer" value="yes">Call now</button><button class="no" name="answer" value="no">Do not call</button></form>`)
 })
 mcp.post('/mcp/approve/:id', express.urlencoded({ extended: false, limit: '2kb' }), async (req, res) => {

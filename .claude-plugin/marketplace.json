@@ -1,0 +1,1 @@
+{ "name": "trunkcall", "owner": { "name": "Tanishhhq-codes" }, "plugins": [{ "name": "trunkcall-elephant", "source": "./plugin", "description": "The trunkcall elephant above the prompt: asleep when idle, on the phone during a call." }] }

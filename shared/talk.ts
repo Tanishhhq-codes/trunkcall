@@ -4,6 +4,7 @@
  */
 import { closingLine, langOf, missing, numbersIn, verify, type Fact, type Found, type Job, type Lang, type Line, type Question } from './core.ts'
 import { OBJECTS } from './object.ts'
+import { PRACTICE_LINES } from './practice.ts'
 
 /** What the caption shows, and the same words for a Hindi voice. */
 type Say = [text: string, voice: string]
@@ -157,7 +158,7 @@ function ask(q: Question, lang: Lang, said: string[]) {
 
 // ---------- How each of these lines is spoken ----------
 const split = (s: string) => s.split(/(?<=[.?!।])\s+/)
-const plain: Say[] = [...INTENTS.flatMap((i) => i.hi), ...NOD, ...SHAME, ALL_DONE,
+const plain: Say[] = [...INTENTS.flatMap((i) => i.hi), ...NOD, ...SHAME, ALL_DONE, ...PRACTICE_LINES,
   ['Namaste, main Trunk Call app se ek AI assistant bol raha hoon, {for} ki taraf se.', 'नमस्ते, मैं Trunk Call app से एक AI assistant बोल रहा हूँ, {for} की तरफ़ से।'],
   ['Kya meri baat {what} se ho rahi hai?', 'क्या मेरी बात {what} से हो रही है?'],
   ['Namaste, main ek AI assistant hoon, {for} ki taraf se call kar raha hoon.', 'नमस्ते, मैं एक AI assistant हूँ, {for} की तरफ़ से call कर रहा हूँ।'],

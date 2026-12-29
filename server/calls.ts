@@ -2,6 +2,7 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { dialable, spokenName, type Lang, type Line, type Question } from '../shared/core.ts'
 import { askOf, script, type Draft, type PersonDraft, type ShopDraft } from '../shared/flow.ts'
+import { practiceBrief, SCENES, type SceneId } from '../shared/practice.ts'
 import { messageLine, type Contact, type Message } from '../shared/person.ts'
 import { APPROVAL_LASTS, mayDial, type Approval, type Refusal } from '../shared/rules.ts'
 import { objects, voiced } from '../shared/talk.ts'
@@ -62,7 +63,7 @@ const blockedKey = (phone: string) => `blocked:${hidden(phone)}`
 export const blocked = async (phone: string) => !!(await get(blockedKey(phone)))
 const busyKey = (phone: string) => `busy:${hidden(phone)}`
 
-export interface ShopCall { phone: string; shop: string; what: string; questions: Question[]; lang: Lang; name: string; voice?: string }
+export interface ShopCall { phone: string; shop: string; what: string; questions: Question[]; lang: Lang; name: string; voice?: string; /** Only for a number proven to be the caller's own. */ practice?: SceneId }
 export interface PersonCall { contact: string; kind: Message['kind']; text: string; lang: Lang; name: string; voice?: string; /** How a question is answered. */ answer: 'yesno' | 'text' }
 type Details = { draft: Draft; what: string; questions: Question[]; person?: Contact; /** A number typed for this one call, not a saved contact. */ typed?: true; /** Whose voice, among those the agent has. */ voice: string }
 type Saved = Approval & Details
@@ -78,14 +79,14 @@ async function save(o: Details) {
 }
 
 /** Saves your yes to one call: this number, this opening, these questions. */
-export async function approve(o: ShopCall): Promise<{ id: string; opening: string }> {
+export async function approve(o: ShopCall): Promise<{ id: string; opening: string; voice: string }> {
   const phone = dialable(o.phone)
   if (!phone) throw new UserError('That is not a full Indian phone number.')
   if (!o.name) throw new UserError('Say who trunkcall is calling for. It tells every shop.')
   if (!spokenName(o.shop)) throw new UserError('Give the shop a name. trunkcall asks for it first.')
   const { voice: wanted, ...said } = o, voice = callVoice(wanted ?? '', Object.keys(agentVoices('shop')))
   const draft: ShopDraft = { ...said, kind: 'shop', phone, her: voice.her }
-  return { id: await save({ voice: voice.id, draft, what: o.what, questions: o.questions }), opening: script(draft)[0]! }
+  return { id: await save({ voice: voice.id, draft, what: o.what, questions: o.questions }), opening: script(draft)[0]!, voice: voice.name }
 }
 /** Saves your yes to one personal call: this contact, and these exact words. */
 export async function approvePerson(o: PersonCall): Promise<{ id: string; opening: string; message: string }> {
@@ -109,7 +110,7 @@ async function savePerson(person: Contact, o: PersonCall, typed?: true) {
   const voice = callVoice(o.voice ?? '', Object.keys(agentVoices('person')))
   const draft: PersonDraft = { her: voice.her, kind: 'person', phone: person.phone, contact: person.id, name: o.name, lang: o.lang, message }
   const questions: Question[] = o.kind === 'ask' ? [{ id: 'reply', label: 'Reply', kind: o.answer, hi: o.text, en: o.text }] : []
-  return { id: await save({ voice: voice.id, draft, what: 'a personal message', questions, person, ...(typed && { typed }) }), opening: script(draft)[0]!, message }
+  return { id: await save({ voice: voice.id, draft, what: 'a personal message', questions, person, ...(typed && { typed }) }), opening: script(draft)[0]!, message, voice: voice.name }
 }
 
 async function api(base: string, path: string, init: RequestInit = {}) {
@@ -154,6 +155,7 @@ export async function placeCall(approval: string, until = callUntil(), cap = cal
         app_id: app.id, app_version: app.version,
         connection_config: { connection_id: env('SARVAM_CONNECTION_ID'), agent_phone_number: env('SARVAM_AGENT_PHONE') },
         agent_variables: draft.kind === 'person' ? { customer: draft.name, contact: a.person!.name, message: draft.message }
+          : draft.practice && SCENES[draft.practice].part ? { customer: draft.name, ...practiceBrief(draft.practice, draft.name, a.what) }
           : { customer: draft.name, item: a.what, questions: a.questions.map((q, i) => `${i + 1}. ${q.label}: ${draft.lang === 'en' ? q.en : q.hi}`).join('\n') },
         app_overrides: { initial_bot_message: firstLine, initial_language_name: draft.lang === 'en' ? 'English' : 'Hindi' },
       },
@@ -165,13 +167,13 @@ export async function placeCall(approval: string, until = callUntil(), cap = cal
     throw e
   })
   const id = String(attempt_id)
-  await set(`call:${id}`, { who: hidden(phone), at: new Date().toISOString(), what: a.what, questions: a.questions, app: app.id, ...(draft.kind === 'person' && { message: draft.message }) } satisfies Placed, MONTH)
+  await set(`call:${id}`, { who: hidden(phone), at: new Date().toISOString(), what: a.what, questions: a.questions, app: app.id, ...(draft.kind === 'person' && { message: draft.message }), ...(draft.kind === 'shop' && draft.practice && { practice: true as const }) } satisfies Placed, MONTH)
   await set(busyKey(phone), id, MONTH)
   return id
 }
 
 /** What the server keeps about a call it placed. Not the number itself, and not what they said. */
-interface Placed { who: string; at: string; what: string; questions: Question[]; app: string; /** Set for a personal call. */ message?: string }
+interface Placed { who: string; at: string; what: string; questions: Question[]; app: string; /** Set for a personal call. */ message?: string; /** The caller rang their own proven phone. */ practice?: true }
 export type CallState = { state: 'calling' } | { state: 'no_answer' } | { state: 'failed'; /** They picked up, but there is no transcript to check. */ unread?: true } | { state: 'ended'; lines: Line[]; seconds: number; objected?: true }
 
 /** Sarvam refreshes this about once a minute, so a finished call shows up slightly late. */
@@ -196,7 +198,8 @@ export async function checkCall(id: string): Promise<CallState & { placed: Place
   const placed = await get<Placed>(`call:${id}`)
   if (!placed) throw new UserError('Unknown call.', 404)
   const now = await callState(id, placed.at, placed.app)
-  if (now.state === 'ended' && now.objected) await set(`blocked:${placed.who}`, day(), YEARS)
+  // "Don't call me again" may be part of the scene, and the person who said it is the one who asked for the call.
+  if (now.state === 'ended' && now.objected && !placed.practice) await set(`blocked:${placed.who}`, day(), YEARS)
   // Without a transcript nobody knows whether they objected, so the number stays held.
   const over = now.state === 'ended' || now.state === 'no_answer' || (now.state === 'failed' && !now.unread)
   if (over && (await get(`busy:${placed.who}`)) === id) await remove(`busy:${placed.who}`)
