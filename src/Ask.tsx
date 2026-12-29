@@ -47,6 +47,8 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
   /** What a yes does. Unset while real calling is closed. */
   const go = useRef<() => void>(undefined)
   const alive = useRef(true)
+  /** Ends the wait for a phone line. Set only while waiting. */
+  const stopWaiting = useRef<() => void>(undefined)
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => (alive.current = true, () => void (alive.current = false)), [])
   useEffect(() => void end.current?.parentElement?.scrollTo({ top: 1e6, behavior: 'smooth' }), [turns.length, busy])
@@ -143,11 +145,28 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     const j = d.current, { name, lang, code, speaker } = current().settings
     setStep('calling')
     kept.offered = false
-    const call = await post<{ id: string; watch: string }>('public/ring', { ...j, name, lang, voice: speaker, mine: current().settings.mine, proof: kept.proof, ...(owner && { code }) }).catch((e: Error) => {
+    const dial = () => post<{ id: string; watch: string; busy?: undefined } | { busy: true }>('public/ring', { ...j, name, lang, voice: speaker, mine: current().settings.mine, proof: kept.proof, ...(owner && { code }) }).catch((e: Error) => {
       // Proof lasts one day.
       if (/code is not right/.test(e.message)) kept.proof = ''
       bot(e.message)
     })
+    let call = await dial()
+    if (call?.busy) {
+      let stopped = false
+      bot(<><p>{`All the phone lines are busy with other people’s calls. I will ring ${j.to} as soon as one is free. Keep this page open.`}</p><button type="button" className="tc-pill" onClick={() => stopWaiting.current?.()}>Stop waiting</button></>)
+      setBusy(false)
+      for (const from = Date.now(); call?.busy; ) {
+        // Not everyone asks at the same moment.
+        await new Promise<void>((r) => { const t = setTimeout(r, 4000 + Math.random() * 3000); stopWaiting.current = () => (clearTimeout(t), (stopped = true), r()) })
+        if (!alive.current) return
+        if (stopped) return reset()
+        if (Date.now() - from > 600_000) return (bot('The lines stayed busy for ten minutes, so I stopped. Nothing was rung.'), ready())
+        const { free } = await fetch('/api/public/lines').then((r) => r.json()).catch(() => ({ free: false }))
+        if (!alive.current) return
+        if (stopped) return reset()
+        if (free) call = await dial()
+      }
+    }
     // The plan is shown again, so a second try is a second yes.
     if (!call) return ready()
     bot(`Ringing ${j.to} now. I will write here what they say, about a minute after the call ends.`)

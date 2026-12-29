@@ -6,7 +6,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { dialable, onlyHeardBack, type Lang } from '../shared/core.ts'
 import { personResult } from '../shared/person.ts'
-import { approve, approveTyped, blocked, callCap, callsReady, checkCall, guard, personAgent, placeCall } from './calls.ts'
+import { approve, approveTyped, blocked, callCap, callsReady, checkCall, guard, isFull, linesFree, personAgent, placeCall } from './calls.ts'
 import { UserError } from './error.ts'
 import { twilio, verifying } from './party.ts'
 import { asked, readTalk } from './read.ts'
@@ -15,7 +15,8 @@ import { addWithin, day, get, hidden, lasting, set } from './store.ts'
 import { botLink, codeRight, telegramReady } from './telegram.ts'
 
 const env = (k: string) => process.env[k]?.trim() ?? ''
-export const PER_VISITOR = 5, PER_NUMBER = 5
+/** One address can be a whole hostel or phone network, so it gets more than one person does. */
+export const PER_VISITOR = 5, PER_NUMBER = 5, PER_ADDRESS = 25
 /** Numbers with no daily count limit, once proven to be the caller's own. Kept in the settings, never in the code. */
 const unlimited = (own: string) => env('UNLIMITED_NUMBERS').split(',').some((n) => dialable(n) === own)
 const flag = async () => (await get<boolean>('public:open')) ?? env('PUBLIC_CALLS') === 'open'
@@ -89,8 +90,12 @@ export async function ringNow(b: Record<string, any>, ip: string) {
   if (await blocked(phone)) throw new UserError('They asked not to be called, so trunkcall will not ring this number.', 403)
   const person = b.kind === 'person', self = !person && b.self === true
   const name = String(b.name ?? '').trim().slice(0, 40), lang: Lang = b.lang === 'en' ? 'en' : 'hinglish', voice = String(b.voice ?? '')
+  // Asked before anything is counted. The page waits and tries again.
+  if (!(await linesFree())) return { busy: true as const }
   // The caller's own number, set only once this request has proven it.
   let free = ''
+  const counted: string[] = []
+  const count = async (k: string, most: number) => (await addWithin(k, 1, most)) && !!counted.push(k)
   if (!mine) {
     const claimed = dialable(String(b.mine ?? ''))
     if (claimed && unlimited(claimed) && signed(`own:${claimed}`, b.proof)) free = claimed
@@ -103,16 +108,21 @@ export async function ringNow(b: Record<string, any>, ip: string) {
     if (!own || !(signed(`own:${own}`, b.proof) || (await otpRight(own, String(b.otp ?? ''))))) throw new UserError(WRONG_CODE, 403)
     if (unlimited(own)) free = own
     // Counted by number as well as by address, since the proof can be used from anywhere.
-    if (!free && !(await addWithin(`publicby:${day()}:${hidden(own)}`, 1, PER_VISITOR))) throw new UserError(`You can place ${PER_VISITOR} calls a day.`, 429)
+    if (!free && !(await count(`publicby:${day()}:${hidden(own)}`, PER_VISITOR))) throw new UserError(`You can place ${PER_VISITOR} calls a day.`, 429)
     await screen(person ? `${name}: ${String(b.text ?? '')}` : `${name}: ${String(b.what ?? '').slice(0, 120)}. ${asked(b.questions).map((q) => `${q.label}: ${q.hi} / ${q.en}`).join(' ')}`, person)
-    if (!free && !(await addWithin(`public:${day()}:${hidden(ip)}`, 1, PER_VISITOR))) throw new UserError(`You can place ${PER_VISITOR} calls a day.`, 429)
+    if (!free && !(await count(`public:${day()}:${hidden(ip)}`, PER_ADDRESS))) throw new UserError('Too many calls came from this internet connection today.', 429)
     // Anyone else is still protected from being rung over and over.
-    if (phone !== free && !(await addWithin(`publicto:${day()}:${hidden(phone)}`, 1, PER_NUMBER))) throw new UserError('trunkcall has rung this number enough today.', 429)
+    if (phone !== free && !(await count(`publicto:${day()}:${hidden(phone)}`, PER_NUMBER))) throw new UserError('trunkcall has rung this number enough today.', 429)
   }
   const approval = person
     ? await approveTyped({ phone, to: String(b.to ?? '').trim().slice(0, 40), kind: b.ask ? 'ask' : 'tell', text: String(b.text ?? '').slice(0, 240), answer: 'text', lang, name, voice })
     : await approve({ phone, shop: String(b.to ?? '').slice(0, 120), what: String(b.what ?? '').trim().slice(0, 120), questions: asked(b.questions), lang, name, voice })
-  const id = await placeCall(approval.id, undefined, free ? Number.MAX_SAFE_INTEGER : undefined)
+  const id = await placeCall(approval.id, undefined, free ? Number.MAX_SAFE_INTEGER : undefined).catch(async (e) => {
+    if (!isFull(e)) throw e
+    // Someone else took the last line a moment ago. Nothing rang, so nothing is counted.
+    for (const k of counted) await addWithin(k, -1, Number.MAX_SAFE_INTEGER)
+  })
+  if (!id) return { busy: true as const }
   return { id, watch: ticket(id) }
 }
 

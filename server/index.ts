@@ -6,14 +6,15 @@ import { tongueOf } from '../shared/tongues.ts'
 import { voiceOf } from '../shared/voices.ts'
 import { isCurrency } from '../shared/money.ts'
 import { personResult } from '../shared/person.ts'
-import { agentVoices, approve, approvePerson, callCap, callsReady, callUntil, checkCall, guard, NEED, personReady, placeCall, placedToday } from './calls.ts'
+import { agentVoices, approve, approvePerson, callCap, callsReady, callUntil, checkCall, guard, linesFree, NEED, personReady, placeCall, placedToday } from './calls.ts'
 import { contacts, removeContact, saveContact } from './contacts.ts'
 import { join, leave, look, open, ring, sendCode, tryMode } from './party.ts'
 import { proveCaller, publicState, ringNow, sendCallerCode, setOpen, ticket, watch } from './open.ts'
 import { findPlaces } from './places.ts'
 import { asked, currencyOf, plan, readTalk } from './read.ts'
 import { cap, prime, speak, spent, transcribe, translate, UserError, visitor } from './sarvam.ts'
-import { addWithin, hidden, lasting } from './store.ts'
+import { exampleOf } from '../shared/examples.ts'
+import { addWithin, day, get, hidden, lasting, set } from './store.ts'
 import { hook } from './telegram.ts'
 import { mcp } from './mcp.ts'
 import { mcpInvite, mcpReady, signIn } from './mcp-auth.ts'
@@ -56,6 +57,8 @@ app.post('/api/usage', async (req, res) => {
 })
 // Anyone can read this on the public site, so usage is added only on the admin's own computer.
 app.get('/api/health', async (_req, res) => {
+  // Kept for a few seconds by the host, so a crowd arriving together asks this server once.
+  if (process.env.VERCEL) res.set('Cache-Control', 'public, max-age=0, s-maxage=10')
   res.json({ ok: true, live: !!process.env.SARVAM_API_KEY, calls: callsReady(), until: callUntil(), lasting: lasting(), personal: personReady(), voices: { shop: Object.keys(agentVoices('shop')), person: Object.keys(agentVoices('person')) }, public: await publicState(), mcp: mcpReady() ? (mcpInvite() ? 'invite' : 'open') : 'off', try: tryMode(), ...(process.env.VERCEL ? {} : await usage()) })
 })
 
@@ -63,7 +66,10 @@ app.post('/api/plan', async (req, res) => {
   const said = String(req.body.text ?? '').trim().slice(0, 600)
   if (!said) throw new UserError('Tell trunkcall what you need.')
   const notes = (Array.isArray(req.body.notes) ? req.body.notes : []).slice(0, 12).map((n: unknown) => String(n).slice(0, 200))
-  const raw = await plan(said, req.body.today, notes)
+  // The examples on the site are read once a day for everyone, not once for each visitor.
+  const example = !notes.length && req.body.today === day() ? exampleOf(said) : undefined, kept = `example:${day()}:${example}`
+  const raw = (example && (await get<Awaited<ReturnType<typeof plan>>>(kept))) || (await plan(said, req.body.today, notes))
+  if (example && (raw?.job || raw?.message)) await set(kept, raw, 86_400)
   if (raw && raw.needsCall === false) raw.job = null
   const message = cleanMessage(raw?.message, said)
   // A personal message is never also a call to a shop.
@@ -144,6 +150,11 @@ app.post('/api/try/leave', async (req, res) => { await leave(req.body); res.json
 app.post('/api/public/switch', async (req, res) => void res.json(await setOpen(req.body.code, req.body.open)))
 app.post('/api/public/code', async (req, res) => { res.json({ sent: true, ...(await sendCallerCode(req.body)) }) })
 app.post('/api/public/prove', async (req, res) => void res.json(await proveCaller(req.body)))
+/** Whether a phone line is free. People waiting for one ask this, so the host keeps the answer for a moment. */
+app.get('/api/public/lines', async (_req, res) => {
+  if (process.env.VERCEL) res.set('Cache-Control', 'public, max-age=0, s-maxage=4')
+  res.json({ free: (await linesFree()) > 0 })
+})
 app.post('/api/public/ring', async (req, res) => void res.json(await ringNow(req.body, req.ip ?? '')))
 app.post('/api/public/telegram', async (req, res) => void res.json(await hook(req.get('x-telegram-bot-api-secret-token'), req.body)))
 app.post('/api/public/watch', async (req, res) => void res.json(await watch(req.body)))

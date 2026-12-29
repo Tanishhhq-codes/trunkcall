@@ -1,3 +1,4 @@
+import { IDEAS } from '../shared/examples.ts'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { ArrowUp, Mic, Square } from 'lucide-react'
@@ -7,7 +8,6 @@ import { addJob, newJob } from './store.ts'
 import { go } from './ui.tsx'
 import { useRecorder } from './voice.ts'
 
-const IDEAS = ['1TB SSD under ₹6,000 in Jaipur', 'Kal dentist ka appointment', 'Call Mom, I’ll be late']
 
 /** One sentence, spoken or typed. Speaking sends it by itself: nothing is dialled until you approve it on the next page. */
 export function Composer() {

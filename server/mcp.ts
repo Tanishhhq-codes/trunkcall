@@ -11,7 +11,7 @@ import { callingHours, dialable, type Lang, type Question } from '../shared/core
 import { FIRST } from '../shared/party.ts'
 import { SCENE_IDS, SCENES, type SceneId } from '../shared/practice.ts'
 import { SIMRAN, VOICES } from '../shared/voices.ts'
-import { agentVoices, approve, approveTyped, callCap, callUntil, placeCall, placedToday } from './calls.ts'
+import { agentVoices, approve, approveTyped, callCap, callUntil, isFull, placeCall, placedToday } from './calls.ts'
 import { UserError } from './error.ts'
 import { base, bearer, browser, esc, mcpReady, page, signInFor, type Tester } from './mcp-auth.ts'
 import { PER_NUMBER, PER_VISITOR, publicState, screen, ticket, watch } from './open.ts'
@@ -65,6 +65,7 @@ async function dial(t: Tester, id: string): Promise<string> {
   } catch (e) {
     // After a silence from the phone service the call may still have gone out, so it stays counted.
     const sure = e instanceof UserError && (e.status !== 502 || !!(e as { notDialled?: boolean }).notDialled)
+    if (isFull(e)) await remove(`mcpdial:${id}`)
     if (sure) for (const k of spent) await addWithin(k, -1, Number.MAX_SAFE_INTEGER)
     throw e
   }

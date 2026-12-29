@@ -118,10 +118,40 @@ async function api(base: string, path: string, init: RequestInit = {}) {
   if (!res) throw new UserError('The calling service did not answer.', 502)
   if (!res.ok) {
     console.error('voice agents', res.status, (await res.text()).slice(0, 300))
-    throw Object.assign(new UserError(res.status === 401 || res.status === 403 ? 'The calling service rejected the key.' : res.status === 402 ? 'There is not enough credit for this call.' : 'The calling service refused this request.', 502), { notDialled: res.status < 500 })
+    throw Object.assign(new UserError(res.status === 401 || res.status === 403 ? 'The calling service rejected the key.' : res.status === 402 ? 'There is not enough credit for this call.' : 'The calling service refused this request.', 502), { notDialled: res.status < 500, tooMany: res.status === 429 })
   }
   return res.json() as Promise<any>
 }
+
+/** Sarvam allows this many calls at once on pay as you go, and rejects any more. */
+const LINES = () => limit(process.env.CALL_LINES, 4)
+/** A line nobody hands back, because the browser was closed, frees itself after this long. */
+const LINE_LASTS = 300
+const lineKey = (n: number) => `phoneline:${n}`
+const lineNumbers = () => Array.from({ length: LINES() }, (_, i) => i + 1)
+const letGo = async (line: number, holder: string) => { if ((await get(lineKey(line))) === holder) await remove(lineKey(line)) }
+/** Calls whose browser was closed are checked here, so that finished ones give their line back. */
+async function sweep() {
+  await Promise.all(lineNumbers().map(async (n) => {
+    const id = await get<string>(lineKey(n))
+    if (id && !id.startsWith('dialling ')) await checkCall(id).catch(() => {})
+  }))
+}
+const countFree = async () => (await Promise.all(lineNumbers().map((n) => get(lineKey(n))))).filter((v) => v === undefined).length
+export async function linesFree(): Promise<number> {
+  const n = await countFree()
+  if (n) return n
+  await sweep()
+  return countFree()
+}
+async function takeLine(holder: string): Promise<number | undefined> {
+  for (const last of [false, true]) {
+    for (const n of lineNumbers()) if (await claim(lineKey(n), holder, LINE_LASTS)) return n
+    if (!last) await sweep()
+  }
+}
+const allBusy = () => Object.assign(new UserError('All the phone lines are busy right now, so nothing was rung. Try again in a minute.', 503), { full: true })
+export const isFull = (e: unknown) => !!(e as { full?: boolean }).full
 
 /** Places the approved call. What is said comes from the saved approval, so nothing sent along with this request can change it. */
 export async function placeCall(approval: string, until = callUntil(), cap = callCap()): Promise<string> {
@@ -140,12 +170,16 @@ export async function placeCall(approval: string, until = callUntil(), cap = cal
   const version = agentVoices(draft.kind)[a.voice]
   if (!version) return refuse('changed')
   // Each of these succeeds for one request only, so two taps, two tabs or two servers still make one call.
-  if (!(await claim(`used:${a.id}`, true, APPROVAL_LASTS / 1000))) return refuse('used')
-  if (!(await claim(busyKey(phone), 'dialling', 86_400))) return refuse('busy')
+  // A line comes first, so an approval that has to wait for one is not used up.
+  const holder = `dialling ${randomUUID()}`, line = await takeLine(holder)
+  if (!line) throw allBusy()
+  const stop = async (r: Refusal) => (await letGo(line, holder), refuse(r))
+  if (!(await claim(`used:${a.id}`, true, APPROVAL_LASTS / 1000))) return stop('used')
+  if (!(await claim(busyKey(phone), 'dialling', 86_400))) return stop('busy')
   // Counted before dialling, so a crash can never allow extra calls.
   if (!(await addWithin(`calls:${day()}`, 1, cap))) {
     await remove(busyKey(phone))
-    return refuse('cap')
+    return stop('cap')
   }
   const app = { id: draft.kind === 'person' ? PERSON().id : env('SARVAM_APP_ID'), version }
   const { attempt_id } = await api('outbounds', `v1/orgs/${env('SARVAM_ORG_ID')}/workspaces/${env('SARVAM_WORKSPACE_ID')}/outbounds`, {
@@ -163,17 +197,21 @@ export async function placeCall(approval: string, until = callUntil(), cap = cal
     }),
   }).catch(async (e) => {
     // A clear refusal means no phone rang. After a silence we cannot know, so the number stays held for a day.
-    if (e.notDialled) await remove(busyKey(phone))
-    throw e
+    if (e.notDialled) await Promise.all([remove(busyKey(phone)), letGo(line, holder)])
+    if (!e.tooMany) throw e
+    // Sarvam had no line after all. No phone rang, so it does not count and the same approval may be tried again.
+    await Promise.all([remove(`used:${a.id}`), addWithin(`calls:${day()}`, -1, Number.MAX_SAFE_INTEGER)])
+    throw allBusy()
   })
   const id = String(attempt_id)
-  await set(`call:${id}`, { who: hidden(phone), at: new Date().toISOString(), what: a.what, questions: a.questions, app: app.id, ...(draft.kind === 'person' && { message: draft.message }), ...(draft.kind === 'shop' && draft.practice && { practice: true as const }) } satisfies Placed, MONTH)
+  await set(`call:${id}`, { who: hidden(phone), at: new Date().toISOString(), line, what: a.what, questions: a.questions, app: app.id, ...(draft.kind === 'person' && { message: draft.message }), ...(draft.kind === 'shop' && draft.practice && { practice: true as const }) } satisfies Placed, MONTH)
   await set(busyKey(phone), id, MONTH)
+  if ((await get(lineKey(line))) === holder) await set(lineKey(line), id, LINE_LASTS)
   return id
 }
 
 /** What the server keeps about a call it placed. Not the number itself, and not what they said. */
-interface Placed { who: string; at: string; what: string; questions: Question[]; app: string; /** Set for a personal call. */ message?: string; /** The caller rang their own proven phone. */ practice?: true }
+interface Placed { who: string; at: string; /** Which phone line it holds. */ line?: number; what: string; questions: Question[]; app: string; /** Set for a personal call. */ message?: string; /** The caller rang their own proven phone. */ practice?: true }
 export type CallState = { state: 'calling' } | { state: 'no_answer' } | { state: 'failed'; /** They picked up, but there is no transcript to check. */ unread?: true } | { state: 'ended'; lines: Line[]; seconds: number; objected?: true }
 
 /** Sarvam refreshes this about once a minute, so a finished call shows up slightly late. */
@@ -203,6 +241,7 @@ export async function checkCall(id: string): Promise<CallState & { placed: Place
   // Without a transcript nobody knows whether they objected, so the number stays held.
   const over = now.state === 'ended' || now.state === 'no_answer' || (now.state === 'failed' && !now.unread)
   if (over && (await get(`busy:${placed.who}`)) === id) await remove(`busy:${placed.who}`)
+  if (over && placed.line) await letGo(placed.line, id)
   return { ...now, placed }
 }
 /** If the browser was closed during the last call to this number, that call is checked now. */
