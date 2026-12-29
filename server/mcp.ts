@@ -23,7 +23,10 @@ const DAY = 86_400
 /** Searches can cost the owner money, so each tester gets this many a day. */
 const SEARCHES = 30
 /** One call waiting for a yes. The number and words themselves are in the approval that calls.ts saved. */
-interface Waiting { user: string; phone: string; who: string; says: string; asks: string[]; /** Whose voice. */ voice: string }
+interface Waiting { user: string; phone: string; who: string; says: string; asks: string[]; /** Whose voice. */ voice: string; /** When a form was sent to the app. */ asked?: number }
+/** Some apps, such as Claude Code in VS Code, say they can show a form and then turn it down themselves at once. Nobody reads a form this fast. */
+const TOO_FAST = 2500
+const link = (who: string, site: string, id: string) => `Nothing has been dialled. The call to ${who} is ready and needs the person's own yes. Give them this link to check the number and words and approve it, within an hour:\n${site}/mcp/approve/${id}\nOnly they can approve it. After they do, use get_call.`
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const text = (t: string, isError?: true): CallToolResult => ({ content: [{ type: 'text', text: t }], ...(isError && { isError }) })
 const codec = () => createRequestStateCodec({ key: createHash('sha256').update(`trunkcall mcp ${process.env.CALL_CODE}`).digest(), ttlSeconds: 3600 })
@@ -78,6 +81,9 @@ async function withYes(t: Tester, site: string, ctx: ServerContext, prepare: () 
   const back = ctx.mcpReq.requestState<{ id: string }>()
   if (back?.id) {
     const said = acceptedContent(ctx.mcpReq.inputResponses, 'yes', z.object({ answer: z.string() }))
+    const w = await get<Waiting>(`mcpwait:${back.id}`)
+    // A no that was picked in the form is final. One that came by itself is not theirs, so they are asked on the page instead.
+    if (!said && w?.user === t.id && w.asked && Date.now() - w.asked < TOO_FAST) return text(`This app did not show the approval form. ${link(w.who, site, back.id)}`)
     if (said?.answer !== 'Call now') {
       await cancel(t, back.id)
       return text('The person did not approve this call, so nothing was dialled. Do not prepare it again unless they ask.')
@@ -86,17 +92,18 @@ async function withYes(t: Tester, site: string, ctx: ServerContext, prepare: () 
     return placed((await get<Waiting>(`mcpwait:${back.id}`))!.who, call)
   }
   const { id, ...w } = await prepare()
-  await set(`mcpwait:${id}`, w, 3600)
   const can = ((ctx.mcpReq.envelope as Record<string, unknown> | undefined)?.['io.modelcontextprotocol/clientCapabilities'] as { elicitation?: { form?: object; url?: object } } | undefined)?.elicitation
   // An empty object means forms, by the specification.
-  if (can && (can.form || !can.url)) return inputRequired({
+  const form = !!can && (!!can.form || !can.url)
+  await set(`mcpwait:${id}`, form ? { ...w, asked: Date.now() } : w, 3600)
+  if (form) return inputRequired({
     inputRequests: { yes: inputRequired.elicit({
       message: `Ring ${w.who} on ${w.phone}? This is a real call, in ${w.voice}’s voice. trunkcall opens with: “${w.says}”${w.asks.length ? ` Then: ${w.asks.map((a, i) => `${i + 1}. ${a}`).join(' ')}` : ''}`,
       requestedSchema: { type: 'object', properties: { answer: { type: 'string', title: 'Your answer', enum: ['Call now', 'Do not call'] } }, required: ['answer'] },
     }) },
     requestState: await codec().mint({ id }),
   })
-  return text(`Nothing has been dialled. The call to ${w.who} is ready and needs the person's own yes. Give them this link to check the number and words and approve it, within an hour:\n${site}/mcp/approve/${id}\nOnly they can approve it. After they do, use get_call.`)
+  return text(link(w.who, site, id))
 }
 
 const LANG = z.enum(['hinglish', 'english']).default('hinglish').describe('Language of the call. Hinglish is the everyday Hindi and English mix.')

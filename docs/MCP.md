@@ -33,7 +33,7 @@ An MCP server cannot draw in Claude Code, so the elephant above the prompt is a 
 ## How a call is approved
 The tool prepares the call and saves the number and exact words. Then:
 - An app that supports forms (MCP 2026-07-28) shows the number, the opening and the questions, and the person picks **Call now**.
-- Any other app gets a link to an approval page. It works only in a browser signed in as the same tester.
+- Any other app gets a link to an approval page. So does one that turns the form down by itself without showing it, as older versions of Claude Code in VS Code do. It works only in a browser signed in as the same tester.
 
 The server dials from what was saved, so the AI cannot change a call after the yes. An app can be set to answer forms by itself. The daily limits still hold then, but the yes is no longer a person's.
 

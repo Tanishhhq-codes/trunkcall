@@ -163,7 +163,8 @@ it('keeps to the number of testers, and a new invite code signs everyone out', a
 
 it('rings a friend only after the person says yes in the app’s own form', async () => {
   const { access_token } = await connect()
-  let say: () => object = () => ({ action: 'decline' })
+  // A person takes a few seconds to read it and say no.
+  let say: () => object = () => (vi.setSystemTime(Date.now() + 5000), { action: 'decline' })
   const { use, seen } = await app(access_token!, () => say())
   expect((await use('call_person', late)).text).toContain('nothing was dialled')
   say = () => ({ action: 'accept', content: { answer: 'Do not call' } })
@@ -174,6 +175,32 @@ it('rings a friend only after the person says yes in the app’s own form', asyn
   expect(seen.at(-1)).toContain(FRIEND)
   expect(seen.at(-1)).toContain('TJ says: "I will be late"')
   expect(dialled[0]).toMatchObject({ phone: FRIEND, body: { app_config: { app_id: 'papp', agent_variables: { customer: 'TJ', message: 'TJ says: "I will be late"' } } } })
+})
+
+it('gives the approval link when an app turns the form down by itself, as VS Code does', async () => {
+  const { access_token, cookie } = await connect(), headers = { Cookie: cookie!, Origin: site }
+  for (const action of ['decline', 'cancel']) {
+    const { use } = await app(access_token!, () => ({ action }))
+    const said = (await use('call_person', late)).text, url = /https?:\S+\/mcp\/approve\/[\w-]{36}/.exec(said)![0]
+    expect(said).toContain('did not show the approval form')
+    expect(dialled).toHaveLength(action === 'decline' ? 0 : 1)
+    const path = new URL(url).pathname
+    // Without the person's own browser the link does nothing.
+    expect((await form(path, { answer: 'yes' }, { Origin: site })).status).toBe(403)
+    expect(await (await real(site + path, { headers })).text()).toContain('Ring Rahul?')
+    if (action === 'decline') expect(await (await form(path, { answer: 'yes' }, headers)).text()).toContain('Calling now')
+  }
+  expect(dialled).toHaveLength(1)
+})
+it('keeps a no that a person took time over: the call can no longer be approved', async () => {
+  const { access_token, cookie } = await connect()
+  const { use } = await app(access_token!, () => (vi.setSystemTime(Date.now() + 5000), { action: 'cancel' }))
+  const said = (await use('call_person', late)).text
+  expect(said).not.toContain('/mcp/approve/')
+  const id = /"mcpwait:([\w-]{36})"/.exec(JSON.stringify(Object.values(files)).replace(/\\\\?"/g, '"'))?.[1]
+  expect(id).toBeUndefined()
+  expect(cookie).toBeTruthy()
+  expect(dialled).toHaveLength(0)
 })
 
 it('finds a business, rings it with the approved questions, and refuses a made-up one', async () => {
