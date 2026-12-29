@@ -1,7 +1,7 @@
 /**
  * Public calling: anyone using the site may place a call while the owner keeps it open.
  * Every rule in calls.ts still applies. On top of it, for visitors: the owner's switch, a daily share each,
- * five public calls a day to any number, shops only from our own search, and people, or the visitor's own phone, only from a proven caller.
+ * five public calls a day to any number, a proven number of the caller's own, and shops only from our own search.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { dialable, onlyHeardBack, type Lang } from '../shared/core.ts'
@@ -22,7 +22,9 @@ const flag = async () => (await get<boolean>('public:open')) ?? env('PUBLIC_CALL
 /** What visitors may do right now. Closed unless calling is set up, limits are kept, and the owner has it open. */
 export async function publicState() {
   const open = callsReady() && lasting() && (await flag())
-  return { open, people: open && personAgent() && (telegramReady() || verifying()), shops: open }
+  // Nobody rings anyone anonymously, so without a way to check a caller there are no calls.
+  const shops = open && (telegramReady() || verifying())
+  return { open, people: shops && personAgent(), shops }
 }
 export async function setOpen(code: unknown, open: unknown) {
   guard(code)
@@ -51,7 +53,7 @@ export async function screen(text: string, person: boolean) {
 
 /** With a Telegram bot, the bot gives the code and this returns where to find it. Otherwise the code is texted. */
 export async function sendCallerCode(o: { mine: unknown }): Promise<{ bot?: string }> {
-  if (!(await publicState()).people) throw new UserError('Calling people is closed right now.', 403)
+  if (!(await publicState()).shops) throw new UserError('Public calling is closed right now.', 403)
   const phone = dialable(String(o.mine ?? ''))
   if (!phone) throw new UserError('Enter your full Indian mobile number.')
   return codeFor(phone)
@@ -71,7 +73,7 @@ export const otpRight = async (own: string, otp: string) => telegramReady() ? co
 const WRONG_CODE = 'That code is not right. Check it and try again.'
 /** Swaps a right code for proof that lasts the day, so that a second try needs no second code. */
 export async function proveCaller(o: { mine: unknown; otp: unknown }) {
-  if (!(await publicState()).people) throw new UserError('Calling people is closed right now.', 403)
+  if (!(await publicState()).shops) throw new UserError('Public calling is closed right now.', 403)
   const own = dialable(String(o.mine ?? ''))
   if (!own || !(await otpRight(own, String(o.otp ?? '')))) throw new UserError(WRONG_CODE, 403)
   return { proof: ticket(`own:${own}`) }
@@ -93,16 +95,15 @@ export async function ringNow(b: Record<string, any>, ip: string) {
     const claimed = dialable(String(b.mine ?? ''))
     if (claimed && unlimited(claimed) && signed(`own:${claimed}`, b.proof)) free = claimed
     if (!person && !self && !signed(phone, b.ticket)) throw new UserError('Pick the shop from a fresh search.', 403)
-    if (person || self) {
-      if (!state.people) throw new UserError('Calling people is closed right now.', 403)
-      const own = dialable(String(b.mine ?? ''))
-      // Checked before the code is used up: "my own phone" must be the number that was proven.
-      if (self && own !== phone) throw new UserError('That is not the number you proved is yours.', 403)
-      if (!own || !(signed(`own:${own}`, b.proof) || (await otpRight(own, String(b.otp ?? ''))))) throw new UserError(WRONG_CODE, 403)
-      if (unlimited(own)) free = own
-      // Counted by number as well as by address, since the proof can be used from anywhere.
-      if (!free && !(await addWithin(`publicby:${day()}:${hidden(own)}`, 1, PER_VISITOR))) throw new UserError(`You can place ${PER_VISITOR} calls a day.`, 429)
-    }
+    if (person && !state.people) throw new UserError('Calling people is closed right now.', 403)
+    if (!state.shops) throw new UserError('Public calling is closed right now.', 403)
+    const own = dialable(String(b.mine ?? ''))
+    // Checked before the code is used up: "my own phone" must be the number that was proven.
+    if (self && own !== phone) throw new UserError('That is not the number you proved is yours.', 403)
+    if (!own || !(signed(`own:${own}`, b.proof) || (await otpRight(own, String(b.otp ?? ''))))) throw new UserError(WRONG_CODE, 403)
+    if (unlimited(own)) free = own
+    // Counted by number as well as by address, since the proof can be used from anywhere.
+    if (!free && !(await addWithin(`publicby:${day()}:${hidden(own)}`, 1, PER_VISITOR))) throw new UserError(`You can place ${PER_VISITOR} calls a day.`, 429)
     await screen(person ? `${name}: ${String(b.text ?? '')}` : `${name}: ${String(b.what ?? '').slice(0, 120)}. ${asked(b.questions).map((q) => `${q.label}: ${q.hi} / ${q.en}`).join(' ')}`, person)
     if (!free && !(await addWithin(`public:${day()}:${hidden(ip)}`, 1, PER_VISITOR))) throw new UserError(`You can place ${PER_VISITOR} calls a day.`, 429)
     // Anyone else is still protected from being rung over and over.

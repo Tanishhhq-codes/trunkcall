@@ -112,7 +112,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
     const proven = !!kept.proof && (!j.self || current().settings.mine === j.phone)
     kept.last = j
     const saved = j.kind === 'person' && remember(j.to, j.phone)
-    go.current = can ? () => (owner || proven ? void ring() : j.self ? prove(j.phone) : j.kind === 'person' ? current().settings.mine ? prove(current().settings.mine) : to('mine', 'First, your own mobile number. I check it with a code, so no one can call people anonymously.') : void ring()) : undefined
+    go.current = can ? () => (owner || proven ? void ring() : j.self ? prove(j.phone) : current().settings.mine ? prove(current().settings.mine) : to('mine', 'First, your own mobile number. I check it with a free code, so nobody can prank people from behind this site. It is only needed once a day.')) : undefined
     to('confirm', <>
       <p>{`I will ring ${j.to} on ${j.phone} and say:`}</p>
       <blockquote>{opening}</blockquote>

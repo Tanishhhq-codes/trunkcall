@@ -383,6 +383,16 @@ body { overflow-x: clip; }
 .tc-mv-feed { animation: tc-mv-feed 6s infinite both; } @keyframes tc-mv-feed { 0% { translate: 0 -240px; animation-timing-function: steps(9); } 28%, 90% { translate: 0 0; opacity: 1; } 100% { translate: 0 60px; opacity: 0; } }
 .tc-mv-stamp { rotate: -6deg; animation: tc-mv-stamp 6s cubic-bezier(.2, 0, .1, 1) infinite both; } @keyframes tc-mv-stamp { 0%, 36% { scale: 2.6; opacity: 0; } 41%, 100% { scale: 1; opacity: 1; } }
 
+/* ---------- How it works ---------- */
+.tc-mcp-once.is-four { padding-block: 1.5rem 0; } .tc-mcp-once.is-four li h2 { font-size: 1.45rem; font-weight: 640; letter-spacing: -.02em; line-height: 1.15; margin-bottom: .35rem; }
+@media (min-width: 961px) { .tc-mcp-once.is-four ol { grid-template-columns: repeat(4, minmax(0, 1fr)); } } @media (min-width: 640px) and (max-width: 960px) { .tc-mcp-once.is-four ol { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tc-how { padding-top: clamp(3rem, 6vw, 5.5rem); scroll-margin-top: 4rem; } .tc-how > ul, .tc-how > dl { margin-block: 1.6rem; } #telegram { scroll-margin-top: 7rem; }
+.tc-how li { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: .5rem 3rem; align-items: center; padding-block: 1.5rem; border-top: 1px solid var(--color-border); } .tc-how li h3 { font-size: clamp(1.6rem, 3.2vw, 2.7rem); font-weight: 620; letter-spacing: -.034em; line-height: 1.05; }
+.tc-how :is(li p, dd), .tc-how > p { color: var(--color-text-secondary); font-size: 1.08rem; line-height: 1.45; text-wrap: pretty; }
+#faq > h2 { margin-bottom: 1.4rem; } #faq button { min-height: 3.2rem; }
+.tc-how dl { display: grid; grid-template-columns: 1.3fr 1fr; gap: 1.25rem; } .tc-how dl > div { padding: 1.6rem 1.8rem; border-radius: 1.8rem; background: var(--color-background-card); } .tc-how dl > div:nth-child(1) { background: linear-gradient(120deg, #17389f, #10246f); } .tc-how dt { font-size: 1.45rem; font-weight: 640; letter-spacing: -.02em; margin-bottom: .3rem; } .tc-how dl > div:nth-child(1) dd { color: #d5defa; }
+@media (max-width: 760px) { .tc-how li, .tc-how dl { grid-template-columns: minmax(0, 1fr); } }
+
 /* What it won't do: each promise is struck out by the cord as you reach it. */
 .tc-mcp-rules { padding-block: clamp(2rem, 5vw, 4rem) clamp(5rem, 10vw, 9rem); } .tc-mcp-rules ul { margin-top: 2rem; }
 .tc-mcp-rules li { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: .8rem 3rem; align-items: center; padding-block: 1.8rem; border-top: 1px solid var(--color-border); }

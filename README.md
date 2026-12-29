@@ -33,7 +33,7 @@ Open **[Try it](https://trunkcall-ten.vercel.app/#/try)** and choose:
 | **Call a friend or family** | It passes on a short message, if they agree to hear it. |
 | **Call a business** | It finds shops near you and rings the one you pick. |
 
-Real calls ring Indian numbers only, from 10 am to 7 pm India time. The whole site shares **5 real calls a day** to control cost. To ring yourself or someone you know, you first prove your own number with a [free Telegram code](#why-telegram).
+Real calls ring Indian numbers only, from 10 am to 7 pm India time. The whole site shares **5 real calls a day** to control cost. Before any real call, you first prove your own number with a [free Telegram code](#why-telegram).
 
 ![The Try it page, with a phone offering four choices](docs/try-it.png)
 
@@ -68,7 +68,7 @@ flowchart LR
 ```
 
 ## Why Telegram
-trunkcall lets a visitor ring another person without signing up. Without a check, anyone could type someone else's number as their own and use the AI to prank or bother people. So before it rings **your own phone** or **a friend or family member**, you prove your number is yours through our bot, [@Trunkcallbot](https://t.me/Trunkcallbot).
+trunkcall lets a visitor ring another person without signing up. Without a check, anyone could type someone else's number as their own and use the AI to prank or bother people. So before it rings anyone for you, a shop included, you prove your number is yours through our bot, [@Trunkcallbot](https://t.me/Trunkcallbot).
 
 **How it works**
 1. You approve the call on the site and enter your number.
@@ -87,7 +87,7 @@ trunkcall lets a visitor ring another person without signing up. Without a check
 - A proven number can place five calls a day, even from different devices.
 - The server keeps only a scrambled form of your number, for up to two days. Telegram keeps its own records.
 
-**What it does not do:** it does not place calls, carry the conversation or read your other chats. Sarvam does the calling. Practice calls and calls to shops do not need Telegram. The limit is that you need a Telegram account on an Indian number. The code also supports text messages through Twilio, for anyone who prefers to pay for them.
+**What it does not do:** it does not place calls, carry the conversation or read your other chats. Sarvam does the calling. Practice calls do not need Telegram. The limit is that you need a Telegram account on an Indian number. The code also supports text messages through Twilio, for anyone who prefers to pay for them.
 
 The code is in [server/telegram.ts](server/telegram.ts), with tests in [tests/open.test.ts](tests/open.test.ts).
 

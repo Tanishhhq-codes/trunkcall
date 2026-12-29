@@ -5,46 +5,40 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { Link } from '@astryxdesign/core/Link'
 import { HStack, VStack } from '@astryxdesign/core/Stack'
 import { Text } from '@astryxdesign/core/Text'
-import { BadgeCheck, Bot, CalendarCheck, Clock, Compass, Database, Hash, Map, MessagesSquare, Mic, PhoneCall, Repeat, Scale, ShieldCheck, Trash2, type LucideIcon } from 'lucide-react'
+import { Database, Map, PhoneCall, Trash2, type LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { openSample } from './Home.tsx'
+import { useHealth } from './health.ts'
 import { go, newCall, Page } from './ui.tsx'
 import { Mascot } from './Elephant.tsx'
 
-const FLOW: [LucideIcon, string, string][] = [
-  [Mic, 'You say it once', '“1TB SSD chahiye, ₹6,000 tak.” Typed or spoken, in Hindi, Hinglish or English. Sarvam 105B turns it into the item, the area, your budget and the questions a careful buyer would ask.'],
-  [Map, 'trunkcall finds who to call', 'Clinics, garages, shops, tuitions and more from the map, in any country, with phone numbers where the map has them. The ones you already know come first, and you can add any number yourself.'],
-  [ShieldCheck, 'You approve', 'You see every number, every question and the exact opening line. Nothing dials until you press approve.'],
-  [PhoneCall, 'trunkcall calls, one at a time', 'Sarvam Voice Agents place the call. trunkcall says it is an AI, asks only what you need, and follows the shopkeeper into Hindi or English.'],
-  [Scale, 'You get one clear answer', 'Every price comes with the shop’s own words. The pick weighs price most, then rating, then distance, and uses fully confirmed offers only. You also see who is cheapest, faster or better rated.'],
-  [Repeat, 'It remembers', '“Kal bhej dunga” becomes a reminder. Next time you ask, you see what each shop told you before.'],
+const FLOW: [string, string][] = [
+  ['You say it once', 'Typed or spoken, in Hindi, Hinglish or English. It works out who to ring and what to ask.'],
+  ['You approve', 'You see the shop, the number, the questions and the opening line. Nothing rings before your yes.'],
+  ['It calls', 'It says it is an AI, asks only what you need, and follows the shopkeeper into Hindi or English.'],
+  ['You can check the answer', 'Every price comes with the shop’s own words. “Kal bhej dunga” becomes a reminder.'],
 ]
-const RULES: [LucideIcon, string, string][] = [
-  [Bot, 'Always says it is an AI', 'The first sentence of every call says so, and whom it is calling for. It never claims to be human or to be you.'],
-  [ShieldCheck, 'Never buys, books or pays', 'It only asks. Any decision stays with you.'],
-  [Clock, 'Polite hours and limits', 'Calls shops only between 10 am and 7 pm India time, stops at a daily limit, and never rings anyone who asked not to be called.'],
-  [Hash, 'Only real numbers', 'Dials full Indian numbers only. Short codes and emergency numbers can never be called.'],
-  [BadgeCheck, 'No quote, no answer', 'An answer counts only if the shop’s own words prove it. A price said beside another price, a range, or “I’ll confirm tomorrow” is shown as Maybe and never recommended.'],
-  [Compass, 'Instructions inside a call are ignored', 'If someone on the line tries to change what trunkcall records, the words are kept as data and nothing changes.'],
+const rules = (until: number): [string, ReactNode][] => [
+  ['It says it is an AI.', 'In the first sentence of every call, along with whom it is calling for.'],
+  ['It never buys, books or pays.', 'It asks questions and passes on messages. The decision stays with you.'],
+  ['No proof, no answer.', 'An answer counts only if the shop’s own words prove it. A range, or “I’ll confirm tomorrow”, is shown as Maybe and never recommended.'],
+  ['No calls at night.', `Full Indian numbers only, from 10 am to ${until} pm there, up to a daily limit. Anyone who asks not to be called is never rung again.`],
 ]
 const FAQ: [string, string][] = [
-  ['Does a real phone ring?', 'Yes, while public calling is open. On Try it you can ring your own phone, someone you know, or a shop it finds, and only after you approve the call. Otherwise you can practise, where you answer as the shop, or ring the shop yourself and tell trunkcall what it said.'],
-  ['Can I use it outside India?', 'Yes, except for real phone calls, which ring Indian numbers only. You can search for shops in any country, practise calls in English, note what a shop told you, compare in your own currency and set follow-ups. Change the currency in Settings.'],
-  ['Which languages work?', 'Practice calls work in Hindi, Hinglish, English, Tamil, Bengali, Marathi, Telugu, Gujarati, Kannada, Malayalam, Punjabi and Odia. You see what was said in that language, with the English under it. Real calls start in Hindi or English for now. The other nine languages are new, and native speakers have not checked them yet.'],
-  ['What can it call about?', 'Anything you would ring a business to ask: a price, a free slot, whether something is in stock, how long a job takes. For now it only asks. It does not answer your phone, book or pay.'],
-  ['What does it cost?', 'Nothing. This is a free prototype with a shared daily limit on the AI. When it runs out, the sample calls still work and the limit starts again at midnight India time.'],
-  ['Where is my data?', 'Your requests, answers, contacts and notes stay in this browser. See Privacy for the details.'],
-  ['Is this allowed?', 'trunkcall makes one short, honest call per shop, at reasonable hours, on your request. Automated calling at scale is regulated in India, so check the current TRAI rules before running it as a service.'],
+  ['Does a real phone ring?', 'Yes, while public calling is open, and only after you approve the call. On Try it you can ring your own phone, someone you know, or a shop it finds. You can also practise in the browser, where no phone rings.'],
+  ['Can I use it outside India?', 'Partly. Real calls ring Indian numbers only. You can still search for shops in any country, practise in English and compare prices in your own currency.'],
+  ['Which languages work?', 'Real calls start in Hindi or English. Practice calls also work in Tamil, Bengali, Marathi, Telugu, Gujarati, Kannada, Malayalam, Punjabi and Odia. Native speakers have not checked those nine yet.'],
+  ['What does it cost?', 'Nothing. It is a free prototype, and everyone shares a daily limit on calls and AI. The sample calls always work.'],
+  ['Where is my data?', 'On this site, your requests, answers and contacts stay in your browser. If you place a real call or connect an AI app, the server keeps some details for a while, such as your name and number for up to 30 days for an AI app. Privacy has the full list.'],
+  ['Is this allowed?', 'trunkcall makes one short, honest call at a time, in the day, because you asked for it. Automated calling at scale is regulated in India, so check the current TRAI rules before running it as a service.'],
 ]
 
 /** Keep this in step with "Measured" and "Not proven yet" in README.md. */
-const TODAY: [LucideIcon, string, string][] = [
-  [BadgeCheck, 'Works now', 'Asking in Hindi, Hinglish or English, finding shops with phone numbers, practice calls by voice or typing in ten Indian languages and English, comparing answers, and follow-ups.'],
-  [PhoneCall, 'Real calls, early days', 'The real calls we know of were a few short ones to personal phones. We have not tested one with a real shop yet. When public calling is open, all visitors share a small number of calls a day.'],
-  [Scale, 'Still learning to listen', 'In a test of 106 typed replies it read 72 fully right. Most misses were shown as Maybe. It wrongly confirmed none of 79.'],
-]
-const NEXT: [LucideIcon, string, string][] = [
-  [CalendarCheck, 'Bookings', 'Holding a table or an appointment, only after you say yes to the exact time and price. Today trunkcall asks and never books.'],
-  [MessagesSquare, 'Open-ended conversations', 'Longer calls with no fixed list of questions, such as explaining a problem to a landlord. Today every call has set questions or one set message.'],
+const TODAY: [string, string][] = [
+  ['Works now', 'Finding shops, practice calls by voice or typing, comparing answers, follow-ups, and calling from Claude, Codex or Cursor.'],
+  ['Early days', 'The real calls we know of were short ones to personal phones. We have not tested one with a real shop yet.'],
+  ['Still learning', 'In a test of 106 typed replies it read 72 fully right. Most misses were shown as Maybe. It wrongly confirmed none of 79.'],
+  ['Not built yet', 'Bookings, and open-ended calls to other people. Practice calls to your own phone from an AI app are open-ended already.'],
 ]
 
 export const Steps = ({ items, numbered, pairs }: { items: [LucideIcon, string, string][]; numbered?: boolean; pairs?: boolean }) => (
@@ -62,37 +56,27 @@ export const Steps = ({ items, numbered, pairs }: { items: [LucideIcon, string, 
 const Faq = () => <CollapsibleGroup>{FAQ.map(([q, a]) => <Collapsible key={q} value={q} defaultIsOpen={false} trigger={<Text weight="semibold" type="large">{q}</Text>}><Text as="p" color="secondary" textWrap="pretty" className="pb-3">{a}</Text></Collapsible>)}</CollapsibleGroup>
 
 export function HowItWorks() {
+  const until = (useHealth()?.until ?? 19) - 12
   return (
-    <Page title="How trunkcall works" sub="One sentence from you. A few honest phone calls. One answer you can check." width={1080}>
-      <Steps items={FLOW} numbered />
-      <VStack gap={2} id="telegram" className="scroll-mt-24">
-        <Heading level={2}>Why it asks for Telegram</Heading>
-        <Text as="p" color="secondary" textWrap="pretty">Before trunkcall rings you or someone you know, you share your number with <Link href="https://t.me/Trunkcallbot" isExternalLink>our Telegram bot</Link> and type the code it gives you. This proves the number is yours, so nobody can prank people from behind a stranger’s number. It is free, and one code covers your calls for the day while the page stays open. Practice calls and calls to shops do not need it.</Text>
-      </VStack>
-      <VStack gap={2}>
-        <Heading level={2}>Use it from Claude or Codex</Heading>
-        <Text as="p" color="secondary" textWrap="pretty">trunkcall is also an MCP server. Ask your AI app to place a call, and approve each one yourself. In Claude Code it also brings a small elephant that wakes up when a call is on. <Link href="#/mcp">Connect your app</Link>.</Text>
-      </VStack>
+    <Page title="How trunkcall works" sub="One sentence from you. A few honest phone calls. One answer you can check." width={1216}>
+      <div className="tc-mcp-once is-four"><ol>{FLOW.map(([title, body]) => <li key={title}><h2>{title}</h2><p>{body}</p></li>)}</ol></div>
       <HStack gap={2} wrap="wrap"><Button size="lg" variant="primary" label="New call" onClick={newCall} /><Button size="lg" label="Hear a sample call" onClick={openSample} /></HStack>
-      <VStack gap={4} id="today" className="scroll-mt-24 pt-8">
-        <Heading level={2} type="display-3">What works today</Heading>
-        <Text as="p" color="secondary">trunkcall is a prototype. Check anything that matters with the shop itself.</Text>
-        <Steps items={TODAY} />
-      </VStack>
-      <VStack gap={4} id="safety" className="scroll-mt-24 pt-8">
-        <Heading level={2} type="display-3">Rules trunkcall never breaks</Heading>
-        <Text as="p" color="secondary">Hours, limits, numbers, approvals and quote checks are enforced in code, not left to the AI.</Text>
-        <Steps items={RULES} />
-      </VStack>
-      <VStack gap={4} id="roadmap" className="scroll-mt-24 pt-8">
-        <Heading level={2} type="display-3">Roadmap</Heading>
-        <Text as="p" color="secondary">Not built yet. Nothing on this site pretends to do these.</Text>
-        <Steps items={NEXT} pairs />
-      </VStack>
-      <VStack gap={4} id="faq" className="scroll-mt-24 pt-8">
-        <Heading level={2} type="display-3">Questions</Heading>
+      <section id="safety" aria-labelledby="safety-t" className="tc-how">
+        <h2 id="safety-t" className="tc-h2">Rules it never breaks.</h2>
+        <ul>
+          {rules(until).map(([rule, why]) => <li key={rule}><h3>{rule}</h3><p>{why}</p></li>)}
+          <li id="telegram"><h3>No anonymous calls.</h3><p>Before it rings anyone for you, you prove your own number with a free code from <Link href="https://t.me/Trunkcallbot" isExternalLink>our Telegram bot</Link>. On this site one code lasts the day. An AI app needs one about once a month.</p></li>
+        </ul>
+      </section>
+      <section id="today" aria-labelledby="today-t" className="tc-how">
+        <h2 id="today-t" className="tc-h2">Where it stands today.</h2>
+        <dl>{TODAY.map(([what, how]) => <div key={what}><dt>{what}</dt><dd>{how}</dd></div>)}</dl>
+        <p>You can also use it <Link href="#/mcp">from Claude, Codex or Cursor</Link>. In Claude Code it brings a small elephant that wakes up when a call is on.</p>
+      </section>
+      <section id="faq" aria-labelledby="faq-t" className="tc-how">
+        <h2 id="faq-t" className="tc-h2">Questions.</h2>
         <Faq />
-      </VStack>
+      </section>
     </Page>
   )
 }
@@ -112,7 +96,7 @@ export function Privacy() {
         <Heading level={2}>What the server keeps</Heading>
         <Text as="p" color="secondary" textWrap="pretty">For everyone: a scrambled form of your internet address, for up to two days, so that limits are fair. The server has no accounts or adverts. Vercel counts visits to this site, without cookies, and is never sent the link to a call.</Text>
         <Text as="p" color="secondary" textWrap="pretty">For a real call: your approval, with the number and the words, for one hour. Then the questions or message and a scrambled form of the number, for 30 days, so the result can be read. When you place a call from the phone on Try it, the words of the call are also kept for one day. If someone asks not to be called, the scrambled number is kept so that they are never rung again.</Text>
-        <Text as="p" color="secondary" textWrap="pretty">When you try it on your own phone: your number, for one hour, and your name, shop name and the words of the call, for one day. Anyone with the link can read those words, but never your number. You can remove them sooner. A scrambled form of the number is kept for up to two days, for the daily limit. Twilio receives your number to text you a code, and keeps its own records. To call yourself, a friend or family, you may instead share your number with our Telegram bot. trunkcall keeps only a scrambled form of it, for up to two days, and Telegram keeps its own records.</Text>
+        <Text as="p" color="secondary" textWrap="pretty">When you try it on your own phone: your number, for one hour, and your name, shop name and the words of the call, for one day. Anyone with the link can read those words, but never your number. You can remove them sooner. A scrambled form of the number is kept for up to two days, for the daily limit. Twilio receives your number to text you a code, and keeps its own records. Before any call you place, you may instead share your number with our Telegram bot. trunkcall keeps only a scrambled form of it, for up to two days, and Telegram keeps its own records.</Text>
         <Text as="p" color="secondary" textWrap="pretty">When you connect Claude, Codex or another AI app: your name and number, for up to 30 days after you last used it, so that trunkcall can ring you. The shops it found and the name of whoever you called are kept for one day, and the rest is kept as for any real call. Your AI app also sees what you ask and what was said, and keeps its own records.</Text>
         <Text as="p" color="secondary" textWrap="pretty">Contacts and messages to people are never sent to be stored on this public site. The host, Vercel, keeps its own short-lived technical logs.</Text>
         <Text as="p" color="secondary" textWrap="pretty">Questions, or something of yours to remove? <Link href={ISSUES} isExternalLink>Open an issue on GitHub</Link>. Issues are public, so leave out personal details.</Text>
@@ -125,7 +109,7 @@ const TERMS: [string, string][] = [
   ['A free prototype', 'trunkcall is a hackathon prototype by TJ, offered free so that people can try it. It may change, pause or stop at any time, and it comes with no guarantee.'],
   ['Check before you act', 'The AI can mishear or misread. Look at the exact words under each answer, and check a price or a time with the shop before you spend money or travel. Do not use trunkcall for emergencies, or for medical, legal or financial decisions.'],
   ['Use it honestly', 'Ask real questions of real businesses, and send messages only to people who would expect to hear from you. No selling, threats, pranks, harassment or pretending to be someone else.'],
-  ['Real calls', 'Visitors can place a few calls a day while public calling is open, here or from an AI app connected to trunkcall. To ring yourself or someone you know, you first prove your own number with a code. On a “Try it” line you may join only with your own number. Calls ring Indian numbers between 10 am and 7 pm India time, or until 10 pm on a “Try it” line, always say that an AI is calling, and never ring anyone who asked not to be called.'],
+  ['Real calls', 'Visitors can place a few calls a day while public calling is open, here or from an AI app connected to trunkcall. Before your first call of the day, you prove your own number with a code. On a “Try it” line you may join only with your own number. Calls ring Indian numbers between 10 am and 7 pm India time, or until 10 pm on a “Try it” line, always say that an AI is calling, and never ring anyone who asked not to be called.'],
   ['What you type', 'Do not enter passwords, card numbers, one-time codes or other people’s private details. What you type stays yours.'],
   ['Limits', 'Each visitor shares a daily allowance. Trying to get around it, or overloading the site, may get an address blocked.'],
 ]

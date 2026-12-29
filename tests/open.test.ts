@@ -13,7 +13,8 @@ const { hook, hookSecret } = await import('../server/telegram.ts')
 const json = (body: unknown) => new Response(JSON.stringify(body))
 const SHOP = '+919876543210'
 let dialled = 0, bad = 0
-const ask = (ip: string, o = {}) => ringNow({ kind: 'shop', phone: SHOP, ticket: ticket(SHOP), to: 'Sharma Stores', name: 'TJ', what: '1TB SSD', questions: [{ id: 'upi', label: 'UPI', kind: 'yesno', hi: 'Kya UPI chalega?', en: 'Do you take UPI?' }], ...o }, ip)
+/** Each address has a proven number of its own. */
+const ask = (ip: string, o = {}) => ringNow({ mine: `980000000${ip}`, proof: ticket(`own:+91980000000${ip}`), kind: 'shop', phone: SHOP, ticket: ticket(SHOP), to: 'Sharma Stores', name: 'TJ', what: '1TB SSD', questions: [{ id: 'upi', label: 'UPI', kind: 'yesno', hi: 'Kya UPI chalega?', en: 'Do you take UPI?' }], ...o }, ip)
 
 beforeEach(async () => {
   files = {}; dialled = 0; bad = 0
@@ -81,7 +82,8 @@ it('gives a listed number no daily count, but still protects whoever it rings', 
   await expect(ring(FRIEND)).rejects.toThrow('rung this number enough')
   for (let i = 0; i < 6; i++) await ring(`+${ME}`)
   expect(dialled).toBe(11)
-  await expect(ask('2', { mine: ME, proof: 'made-up' })).rejects.toThrow('limit on calls')
+  await expect(ask('2', { mine: ME, proof: 'made-up' })).rejects.toThrow('code is not right')
+  await expect(ask('2')).rejects.toThrow('limit on calls')
 })
 it('gives no code for a forwarded contact, a foreign number or a message not from Telegram', async () => {
   expect(await share({ phone_number: ME, user_id: 8 })).toContain('someone else')
@@ -95,9 +97,19 @@ it('stops guessing after five tries', async () => {
   await expect(tell(c)).rejects.toThrow('code is not right')
   expect(dialled).toBe(0)
 })
-it('keeps calls to people off without a way to check the caller', async () => {
+it('rings a shop only for someone who proved their own number, five times a day from any address', async () => {
+  await expect(ask('1', { mine: '', proof: '' })).rejects.toThrow('code is not right')
+  await expect(ask('1', { proof: ticket('own:+919800000002') })).rejects.toThrow('code is not right')
+  expect(dialled).toBe(0)
+  const other = (i: number) => ({ phone: `+91987654320${i}`, ticket: ticket(`+91987654320${i}`), mine: '9800000001', proof: ticket('own:+919800000001') })
+  for (let i = 0; i < 5; i++) await ask(`${i}`, other(i))
+  await expect(ask('7', other(7))).rejects.toThrow('5 calls a day')
+  expect(dialled).toBe(5)
+})
+it('keeps every call off without a way to check the caller', async () => {
   vi.stubEnv('TELEGRAM_BOT_TOKEN', '')
-  expect(await publicState()).toEqual({ open: true, people: false, shops: true })
+  expect(await publicState()).toEqual({ open: true, people: false, shops: false })
+  await expect(ask('1')).rejects.toThrow('closed')
 })
 it('rings a visitor’s own phone only when it is the number they proved', async () => {
   const self = (phone: string, otp: string) => ringNow({ kind: 'shop', self: true, phone, to: 'Sharma Store (you)', name: 'TJ', what: 'bike servicing', questions: [{ id: 'p', label: 'Price', kind: 'money', hi: 'kitna', en: 'price' }], mine: ME, otp }, '1')
