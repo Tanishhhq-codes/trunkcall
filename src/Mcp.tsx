@@ -7,6 +7,7 @@ import { Mascot } from './Elephant.tsx'
 import { SiteFooter } from './Footer.tsx'
 import { useHealth, type Health } from './health.ts'
 import { ISSUES } from './Learn.tsx'
+import { Carries, Finds, Moving, Prints, Rings } from './Moves.tsx'
 import { Paper } from './Paper.tsx'
 import { Ascii } from './scenes/Ascii.tsx'
 import { Wires } from './scenes/Wires.tsx'
@@ -161,11 +162,11 @@ function Demo() {
   )
 }
 
-const SAY: [words: string, does: string, tool: string][] = [
-  ['Use trunkcall to call my phone.', 'Rings the number you proved is yours. The best first try: you play the shopkeeper.', 'call_me'],
-  ['Find a cycle shop near Andheri and ask what a full service costs.', 'Finds shops with phone numbers, then rings the one you pick with your questions.', 'call_business'],
-  ['Call Rahul and tell him I’ll be ten minutes late.', 'Passes on your exact words, or asks one question. Give it his number, and check he is fine with an AI calling.', 'call_person'],
-  ['How did the call go?', 'Brings back each answer with the words that prove it. PAKKA is confirmed, MAYBE is not.', 'get_call'],
+const SAY: [words: string, does: string, tool: string, picture: () => ReactNode][] = [
+  ['Use trunkcall to call my phone.', 'Rings the number you proved is yours. The best first try: you play the shopkeeper.', 'call_me', Rings],
+  ['Find a cycle shop near Andheri and ask what a full service costs.', 'Finds shops with phone numbers, then rings the one you pick with your questions.', 'call_business', Finds],
+  ['Call Rahul and tell him I’ll be ten minutes late.', 'Passes on your exact words, or asks one question. Give it his number, and check he is fine with an AI calling.', 'call_person', Carries],
+  ['How did the call go?', 'Brings back each answer with the words that prove it. PAKKA is confirmed, MAYBE is not.', 'get_call', Prints],
 ]
 
 const signIn = (invite: boolean): [string, string][] => [
@@ -182,11 +183,16 @@ export function Mcp() {
     <>
       <Hero health={health} />
       <Film />
-      <Demo />
       <section className="tc-wrap tc-mcp-say" aria-labelledby="say-t">
         <h2 id="say-t" className="tc-h2">Then just say it.</h2>
-        <ul>{SAY.map(([words, does, tool]) => <li key={tool}><h3>“{words}”</h3><p>{does} <code>{tool}</code></p><CopyButton text={words} /></li>)}</ul>
+        <ul>{SAY.map(([words, does, tool, Picture]) => (
+          <li key={tool} className={`is-${tool}`} onPointerMove={(e) => { const b = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--x', `${e.clientX - b.left}px`); e.currentTarget.style.setProperty('--y', `${e.clientY - b.top}px`) }}>
+            <Moving><Picture /></Moving>
+            <div><h3>“{words}”</h3><p>{does} <code>{tool}</code></p><CopyButton text={words} /></div>
+          </li>
+        ))}</ul>
       </section>
+      <Demo />
       <section className="tc-wrap tc-mcp-once" aria-labelledby="once-t">
         <h2 id="once-t" className="tc-h2">Sign in once.</h2>
         <ol>{signIn(invite).map(([title, body]) => <li key={title}><h3>{title}</h3><p>{body}</p></li>)}</ol>
@@ -194,13 +200,15 @@ export function Mcp() {
       </section>
       <section className="tc-wrap tc-mcp-rules" aria-labelledby="rules-t">
         <h2 id="rules-t" className="tc-h2">What it won’t do.</h2>
-        <div>
-          <p><b>Ring without your yes.</b> You see the number and the words first. If you set your app to approve by itself, that yes is no longer yours.</p>
-          <p><b>Pretend to be human.</b> Every call opens by saying that an AI is calling, and for whom.</p>
-          <p><b>Book, order or pay.</b> It asks questions and passes on messages. The decision stays with you.</p>
-          <p><b>Ring at night, or endlessly.</b> Indian numbers only, 10 am to {until} pm there, up to five calls a day each. Everyone shares one daily limit.</p>
-          <p><b>Keep your number for long.</b> Your name and number go after 30 days without use. <a href="#/privacy">Read what it keeps</a>.</p>
-        </div>
+        <ul>
+          {([
+            ['Ring without your yes.', 'You see the number and the words first. If you set your app to approve by itself, that yes is no longer yours.'],
+            ['Pretend to be human.', 'Every call opens by saying that an AI is calling, and for whom.'],
+            ['Book, order or pay.', 'It asks questions and passes on messages. The decision stays with you.'],
+            ['Ring at all hours.', `Indian numbers only, 10 am to ${until} pm there, up to five calls a day each. Everyone shares one daily limit.`],
+            ['Keep your number long.', <>Your name and number go after 30 days without use. <a href="#/privacy">Read what it keeps</a>.</>],
+          ] as [string, ReactNode][]).map(([never, why]) => <li key={never}><h3><span>{never}</span></h3><p>{why}</p></li>)}
+        </ul>
       </section>
       <SiteFooter />
     </>

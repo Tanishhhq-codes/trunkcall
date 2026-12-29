@@ -293,7 +293,7 @@ body { overflow-x: clip; }
 /* ---------- The MCP page ---------- */
 .tc-mcp { position: relative; isolation: isolate; overflow: hidden; color: #fff; background: linear-gradient(#0b1d78, #17389f 46%, #10246f 74%, var(--color-background-body)); }
 .tc-mcp-wires { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; mask: linear-gradient(#000 6%, rgb(0 0 0 / .3) 13% 26%, #000 38% 70%, transparent); }
-.tc-mcp-in { width: 100%; max-width: 88rem; min-height: 100svh; margin-inline: auto; padding: 6rem clamp(1.25rem, 4vw, 3.25rem) 3.5rem; display: grid; align-content: center; gap: clamp(1.25rem, 3.5vh, 2.5rem); }
+.tc-mcp-in { width: 100%; max-width: 88rem; min-height: calc(100svh - 7rem); margin-inline: auto; padding: 6rem clamp(1.25rem, 4vw, 3.25rem) 2.5rem; display: grid; align-content: center; gap: clamp(1.25rem, 3.5vh, 2.5rem); }
 .tc-mcp header { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 27rem); gap: 1rem 3rem; align-items: end; }
 .tc-mcp header p { font-size: 1.15rem; line-height: 1.45; text-wrap: pretty; }
 .tc-mcp-board { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 36rem); gap: 1.5rem clamp(1.5rem, 5vw, 5rem); align-items: center; }
@@ -316,7 +316,7 @@ body { overflow-x: clip; }
 :is(.tc-mcp, .tc-mcp-window, .tc-mcp-say, .tc-mcp-once, .tc-mcp-rules) :is(a, button, pre):focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
 
 /* The film's own backdrop is the hero's blue, so its rounded frame reads as part of the page. */
-.tc-film { position: relative; max-width: 84rem; margin-block: 1rem 0; } .tc-film > div { position: relative; border-radius: clamp(1.4rem, 2.6vw, 2.5rem); overflow: hidden; isolation: isolate; aspect-ratio: 16 / 9; background: #143099; box-shadow: 0 0 0 1px rgb(169 189 247 / .28), 0 40px 120px rgb(40 80 220 / .35); } .tc-film.is-tall > div { aspect-ratio: 4 / 5; }
+.tc-film { position: relative; max-width: 84rem; margin-block: 0; } .tc-film > div { position: relative; border-radius: clamp(1.4rem, 2.6vw, 2.5rem); overflow: hidden; isolation: isolate; aspect-ratio: 16 / 9; background: #143099; box-shadow: 0 0 0 1px rgb(169 189 247 / .28), 0 40px 120px rgb(40 80 220 / .35); } .tc-film.is-tall > div { aspect-ratio: 4 / 5; }
 .tc-film video { display: block; width: 100%; height: 100%; object-fit: cover; }
 .tc-film button { position: absolute; top: clamp(.4rem, 1.2vw, 1rem); right: calc(clamp(1.25rem, 4vw, 2.5rem) + clamp(.4rem, 1.2vw, 1rem)); width: 2.75rem; height: 2.75rem; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgb(5 10 36 / .6); cursor: pointer; transition: background-color .2s; } .tc-film button:hover { background: rgb(5 10 36 / .9); } .tc-film button:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
 /* The tall cut has no empty corner, so the button goes under it. */
@@ -335,10 +335,43 @@ body { overflow-x: clip; }
 .tc-mcp-talk { display: grid; gap: .7rem; width: 100%; } .tc-mcp-talk p { line-height: 1.35; animation: tc-slide .5s cubic-bezier(.16, 1, .3, 1) both; } .tc-mcp-talk b { display: block; font-size: .95rem; color: #ffd98a; }
 .tc-mcp-quiet { font-size: 1.25rem; font-weight: 600; } .tc-mcp-slip { width: 100%; animation: tc-slide .6s cubic-bezier(.16, 1, .3, 1); } .tc-mcp-slip > strong { font-size: 1.15rem; }
 
-.tc-mcp-say { padding-block: clamp(2rem, 5vw, 4rem); } .tc-mcp-say ul { margin-top: 1.8rem; }
-.tc-mcp-say li { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; gap: .6rem 2.5rem; align-items: center; padding-block: 1.7rem; border-top: 1px solid var(--color-border); }
-.tc-mcp-say h3 { font-size: clamp(1.45rem, 2.7vw, 2.25rem); font-weight: 600; letter-spacing: -.025em; line-height: 1.1; text-wrap: balance; transition: color .2s, translate .35s cubic-bezier(.16, 1, .3, 1); } .tc-mcp-say li:is(:hover, :focus-within) h3 { color: #ffd98a; translate: .4rem 0; }
-.tc-mcp-say p { color: var(--color-text-secondary); font-size: 1.05rem; line-height: 1.45; text-wrap: pretty; }
+/* What you can say: four moving pictures of different sizes. A light follows the pointer. */
+.tc-mcp-say { padding-block: clamp(5rem, 9vw, 8rem) clamp(1rem, 3vw, 2rem); }
+.tc-mcp-say ul { margin-top: 2.2rem; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 1.25rem; }
+.tc-mcp-say li { position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: space-between; border-radius: 2rem; background: var(--color-background-card); box-shadow: inset 0 0 0 1px var(--color-border); }
+.tc-mcp-say .is-call_me { grid-column: span 5; } .tc-mcp-say .is-call_business { grid-column: span 7; }
+.tc-mcp-say .is-call_person { grid-column: 1 / -1; background: linear-gradient(100deg, #10226f, #1a3fb0 60%, #10226f); } .tc-mcp-say .is-get_call { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+.tc-mcp-say li::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity .35s; background: radial-gradient(26rem circle at var(--x, 50%) var(--y, 0), rgb(255 185 31 / .17), transparent 70%); } .tc-mcp-say li:hover::before { opacity: 1; }
+.tc-mcp-say li > div:last-child { display: grid; justify-items: start; gap: .7rem; padding: 1.4rem clamp(1.25rem, 2.6vw, 2.2rem) clamp(1.4rem, 2.6vw, 2.2rem); }
+.tc-mcp-say h3 { font-size: clamp(1.5rem, 2.5vw, 2.1rem); font-weight: 620; letter-spacing: -.028em; line-height: 1.08; text-wrap: balance; } .tc-mcp-say .is-call_person h3 { font-size: clamp(1.7rem, 3.6vw, 3rem); }
+.tc-mcp-say p { max-width: 38rem; color: #b9c2e6; font-size: 1.05rem; line-height: 1.45; text-wrap: pretty; } .tc-mcp-say .tc-copy { margin-top: .4rem; }
+.tc-move svg { display: block; width: 100%; height: auto; font-family: var(--font-family-body); } .is-call_me .tc-move, .is-call_business .tc-move { mask: linear-gradient(#000 82%, transparent); } .is-call_me .tc-move svg, .is-call_business .tc-move svg { height: clamp(15rem, 24vw, 20rem); } .is-call_person .tc-move { padding: 1rem clamp(0rem, 3vw, 3rem) 0; } .is-get_call .tc-move { padding-top: 1.5rem; }
+.tc-move * { transform-box: fill-box; transform-origin: center; animation-play-state: paused !important; } .tc-move.is-live * { animation-play-state: running !important; }
+.tc-mv-ring { fill: none; stroke: #ffb91f; stroke-width: 3; animation: tc-mv-ring 2.6s linear infinite; } @keyframes tc-mv-ring { from { scale: .9; opacity: .8; } to { scale: 3.4; opacity: 0; } }
+.tc-mv-shake { animation: tc-mv-shake 2.6s ease-in-out infinite; } @keyframes tc-mv-shake { 0%, 42%, 100% { rotate: 0deg; } 4%, 12%, 20%, 28%, 36% { rotate: -3.2deg; } 8%, 16%, 24%, 32%, 40% { rotate: 3.2deg; } }
+.tc-mv-bars rect { animation: tc-bars .62s ease-in-out infinite alternate; } .tc-mv-pick { animation: tc-mv-pick 1.3s ease-in-out infinite alternate; } @keyframes tc-mv-pick { to { scale: 1.14; } }
+.tc-mv-sweep { transform-box: view-box !important; transform-origin: 260px 160px !important; animation: tc-mv-spin 6s linear infinite; } @keyframes tc-mv-spin { to { rotate: 1turn; } }
+.tc-mv-pin { animation: tc-mv-pin 6s cubic-bezier(.2, 1.5, .35, 1) infinite both; } @keyframes tc-mv-pin { 0%, 6% { scale: 0; opacity: 0; } 14%, 94% { scale: 1; opacity: 1; } 100% { scale: .9; opacity: 0; } }
+.tc-mv-reach { fill: none; stroke: #ffb91f; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; animation: tc-mv-reach 6s cubic-bezier(.6, 0, .2, 1) infinite both; } @keyframes tc-mv-reach { 0%, 34% { stroke-dashoffset: 1; opacity: 0; } 35% { stroke-dashoffset: 1; opacity: 1; } 55%, 94% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+.tc-mv-pulse { fill: none; stroke: #ffb91f; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 9 200; animation: tc-mv-pulse 2s linear infinite; } @keyframes tc-mv-pulse { from { stroke-dashoffset: 10; } to { stroke-dashoffset: -101; } }
+.tc-mv-heard { animation: tc-mv-pick 1s ease-in-out infinite alternate; }
+.tc-mv-feed { animation: tc-mv-feed 6s infinite both; } @keyframes tc-mv-feed { 0% { translate: 0 -240px; animation-timing-function: steps(9); } 28%, 90% { translate: 0 0; opacity: 1; } 100% { translate: 0 60px; opacity: 0; } }
+.tc-mv-stamp { rotate: -6deg; animation: tc-mv-stamp 6s cubic-bezier(.2, 0, .1, 1) infinite both; } @keyframes tc-mv-stamp { 0%, 36% { scale: 2.6; opacity: 0; } 41%, 100% { scale: 1; opacity: 1; } }
+
+/* What it won't do: each promise is struck out by the cord as you reach it. */
+.tc-mcp-rules { padding-block: clamp(2rem, 5vw, 4rem) clamp(5rem, 10vw, 9rem); } .tc-mcp-rules ul { margin-top: 2rem; }
+.tc-mcp-rules li { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: .8rem 3rem; align-items: center; padding-block: 1.8rem; border-top: 1px solid var(--color-border); }
+.tc-mcp-rules h3 { font-size: clamp(2rem, 5vw, 4.4rem); font-weight: 620; letter-spacing: -.042em; line-height: 1.02; } .tc-mcp-rules h3 span { padding-inline: .06em; background: linear-gradient(var(--color-accent) 0 0) 0 54% / 100% .075em no-repeat; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.tc-mcp-rules p { color: var(--color-text-secondary); font-size: 1.1rem; line-height: 1.45; text-wrap: pretty; }
+@supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) {
+  .tc-mcp-rules li { view-timeline: --rule; } .tc-mcp-rules h3 span { animation: tc-strike linear both; animation-timeline: --rule; animation-range: entry 100% cover 42%; }
+  /* The film swings up to meet you. */
+  .tc-film { transform-origin: 50% 0; animation: tc-swing linear both; animation-timeline: view(); animation-range: entry 0% entry 85%; }
+  .tc-mcp-say li { animation: tc-arrive linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+} }
+@keyframes tc-strike { from { background-size: 0 .075em; } }
+@keyframes tc-swing { from { transform: perspective(1500px) rotateX(24deg) scale(.88); } to { transform: perspective(1500px) rotateX(0) scale(1); } }
+@keyframes tc-arrive { from { transform: translateY(4.5rem) scale(.955); } }
 .tc-mcp-once { padding-block: clamp(4rem, 8vw, 7rem); display: grid; gap: 2.5rem; }
 .tc-mcp-once ol { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; } .tc-mcp-once li { position: relative; padding-top: 3rem; }
 .tc-mcp-once li::before { content: ''; position: absolute; left: 0; right: -2rem; top: .8rem; height: 3px; background: linear-gradient(90deg, var(--color-accent) 0 0) 0 / 0 100% no-repeat, var(--color-border); } .tc-mcp-once li:last-child::before { right: 0; }
@@ -346,18 +379,16 @@ body { overflow-x: clip; }
 @supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) { .tc-mcp-once ol { view-timeline: --once; } .tc-mcp-once li::before { animation: tc-run linear both; animation-timeline: --once; animation-range: entry 90% cover 38%; } .tc-mcp-once li:nth-child(2)::before { animation-range: cover 38% cover 50%; } .tc-mcp-once li:nth-child(3)::before { animation-range: cover 50% cover 62%; } } }
 @keyframes tc-run { to { background-size: 100% 100%, auto; } }
 .tc-mcp-once h3 { font-size: 1.45rem; font-weight: 640; letter-spacing: -.02em; margin-bottom: .35rem; } .tc-mcp-once :is(li p, .tc-mcp-fine) { color: var(--color-text-secondary); font-size: 1.05rem; line-height: 1.45; text-wrap: pretty; } .tc-mcp-fine a, .tc-mcp-rules a { color: var(--color-text-primary); text-decoration: underline; text-underline-offset: .2em; }
-.tc-mcp-rules { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 2rem 4rem; padding-block: clamp(2rem, 5vw, 4rem) clamp(5rem, 10vw, 9rem); }
-.tc-mcp-rules div { display: grid; gap: 1.4rem; } .tc-mcp-rules p { font-size: 1.15rem; line-height: 1.45; color: var(--color-text-secondary); text-wrap: pretty; } .tc-mcp-rules b { color: var(--color-text-primary); font-weight: 650; }
 @media (max-width: 960px) {
-  .tc-mcp header, .tc-mcp-board, .tc-mcp-window, .tc-mcp-rules { grid-template-columns: minmax(0, 1fr); }
+  .tc-mcp header, .tc-mcp-board, .tc-mcp-window { grid-template-columns: minmax(0, 1fr); }
   .tc-mcp-elephant { width: min(17rem, 62vw); } .tc-mcp-line { min-height: 24rem; }
-  .tc-mcp-say li { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .tc-mcp-say li:nth-child(n) { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); } .tc-mcp-rules li { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 639px) {
   .tc-mcp-in { padding-top: 5.5rem; } .tc-mcp-jacks .tc-jack { width: 3.1rem; height: 3.1rem; } .tc-mcp-jacks .tc-jack::before { width: 1.6rem; height: 1.6rem; } .tc-mcp-jacks button { font-size: .9rem; }
   .tc-mcp-once ol { grid-template-columns: minmax(0, 1fr); gap: 0; } .tc-mcp-once li { padding: 0 0 2rem 3rem; } .tc-mcp-once li::before, .tc-mcp-once li:last-child::before { left: .75rem; right: auto; top: 0; width: 3px; height: 100%; background: var(--color-border); animation: none; } .tc-mcp-once li:last-child::before { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .tc-mcp-panel, .tc-mcp-chat > *, .tc-mcp-talk p, .tc-mcp-slip, .tc-mcp-line :is(.tc-relay-ring, .tc-wave) i { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .tc-mcp-panel, .tc-mcp-chat > *, .tc-mcp-talk p, .tc-mcp-slip, .tc-mcp-line :is(.tc-relay-ring, .tc-wave) i, .tc-move * { animation: none !important; } .tc-mv-ring:nth-child(2) { scale: 1.6; opacity: .5; } .tc-mv-ring:nth-child(3) { scale: 2.2; opacity: .25; } .tc-mv-sweep, .tc-mv-pulse { display: none; } }
 
 /* ---------- Footer ---------- */
 .tc-footer { position: relative; isolation: isolate; overflow: hidden; min-height: 50rem; color: #f6ead2; background: linear-gradient(var(--color-background-body), #10289a 22%, #1433b4 60%, #0f2690); }
