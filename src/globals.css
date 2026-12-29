@@ -252,7 +252,7 @@ body { overflow-x: clip; }
 .tc-mcp-side { display: grid; gap: 1.25rem; min-width: 0; }
 /* The cord comes from below, so the names sit above the sockets and the panel lies over the cord. */
 @media (min-width: 961px) { .tc-mcp-jacks span { order: -1; } .tc-mcp-panel.tc-glass { z-index: 3; } }
-.tc-mcp-jacks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .25rem; }
+.tc-mcp-jacks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; }
 .tc-mcp-jacks button { display: grid; justify-items: center; gap: .55rem; padding: .6rem .1rem; border-radius: 1.2rem; font-weight: 600; font-size: .98rem; line-height: 1.15; text-align: center; cursor: pointer; }
 .tc-mcp-jacks .tc-jack { width: 3.9rem; height: 3.9rem; border-color: #8ea3ee; background: #0b1850; transition: scale .3s cubic-bezier(.2, 1.6, .3, 1), border-color .2s; } .tc-mcp-jacks .tc-jack::before { width: 2rem; height: 2rem; border-color: #4a5ba8; background: #050a24; }
 .tc-mcp-jacks .tc-jack.is-live { border-color: var(--color-accent); } .tc-mcp-jacks button:hover .tc-jack, .tc-mcp-jacks .is-near { scale: 1.1; } .tc-mcp-jacks button:active .tc-jack { scale: .94; }
