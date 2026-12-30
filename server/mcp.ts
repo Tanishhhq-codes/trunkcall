@@ -145,7 +145,7 @@ function build(t: Tester, site: string) {
 
   server.registerTool('find_businesses', {
     title: 'Find businesses to call', description: 'Finds local businesses in India with phone numbers, ratings and distance. Rings nobody. Returns a ref for each one, which call_business needs.',
-    inputSchema: z.object({ what: z.string().min(2).max(80).describe('Kind of business or a business name, such as "motorcycle repair shop"'), near: z.string().min(2).max(80).describe('Area or city, such as "Shastri Nagar, Meerut"'), km: z.number().min(1).max(25).default(5) }),
+    inputSchema: z.object({ what: z.string().min(2).max(80).describe('Kind of business or a business name, such as "motorcycle repair shop"'), near: z.string().min(2).max(80).describe('Area and city'), km: z.number().min(1).max(25).default(5) }),
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, safely(async ({ what, near, km }) => {
     if (!(await addWithin(`mcpsearch:${day()}:${t.id}`, 1, unlessOff(SEARCHES)))) throw new UserError(`You can search ${SEARCHES} times a day.`, 429)

@@ -281,7 +281,7 @@ export function Ask({ first, onPractise, onHome }: { first: string; onPractise: 
 
   const understand = async (said: string) => {
     if (/^(call me|(call|ring) my (own )?(phone|number)|mujhe (call|phone) karo)$/i.test(said)) return (d.current = { ...BLANK, self: true, phone: current().settings.mine, what: 'bike servicing', questions: ask(BASICS), to: 'Sharma Store (you)' }, ready())
-    if (/^call a business$/i.test(said)) return to('start', 'What do you need, and where? For example: bike servicing in Jaipur.')
+    if (/^call a business$/i.test(said)) return to('start', 'What do you need, and where? For example: bike servicing near me.')
     const { phone: typed, rest } = numberIn(said)
     if (typed && /^((please|call|ring|phone|dial|this|number|on|ko|karo|lagao)\b\s*)*$/i.test(rest)) return (d.current = { ...BLANK, kind: 'person', phone: typed }, to('who', 'Whose number is that?'))
     if (/call (a |my )?(friend|family)( or family)?$/i.test(said)) return (d.current = { ...BLANK, kind: 'person' }, askWho('Sure. Who should I call?'))

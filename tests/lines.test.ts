@@ -73,5 +73,5 @@ it('lets twenty-five calls out of one shared address', async () => {
 })
 it('keeps answers only for the examples, never for what someone wrote', () => {
   for (const i of IDEAS) expect(exampleOf(` ${i.toUpperCase()} `)).toBeTruthy()
-  expect(exampleOf('1TB SSD under ₹6,000 in Jaipur for Rahul')).toBeUndefined()
+  expect(exampleOf('1TB SSD under ₹6,000 for Rahul')).toBeUndefined()
 })
