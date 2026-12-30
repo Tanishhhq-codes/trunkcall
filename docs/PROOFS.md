@@ -83,7 +83,7 @@ On real calls `onlyHeardBack` also needs each price or time with a number to be 
 
 ### Hours, daily limit and one call at a time
 **Claim.** No call starts outside 10 am to 7 pm India time, past the daily limit, or to a number already on a call.
-**Exception.** The owner can set another stop with `CALL_UNTIL`, for every day or for one named day. The public site stops at 11 pm.
+**Exception.** The owner can set another stop with `CALL_UNTIL`, for every day or for one named day. The public site stops at 11 pm. The site admin (`ADMIN_NUMBERS`), once their number is proven, has no hours or daily counts. A number that asked not to be called is still never rung.
 **Assumptions.** The server's clock is right. When several copies of the server run, they share one database.
 **Argument.** `mayDial()` checks all three. The limit is counted before dialling and the number is claimed in one indivisible step, so two requests at once cannot both pass.
 **Test.** One broken machine each for hours, limit and one call per number, plus `tests/calls.test.ts`.

@@ -8,6 +8,7 @@ vi.mock('node:fs', () => ({
 }))
 vi.mock('node:fs/promises', () => ({ appendFile: async () => {}, mkdir: async () => {}, writeFile: async () => {}, readFile: async () => { throw new Error('none') } }))
 const { proveCaller, publicState, ringNow, sendCallerCode, setOpen, ticket } = await import('../server/open.ts')
+const { hidden, set } = await import('../server/store.ts')
 const { hook, hookSecret } = await import('../server/telegram.ts')
 
 const json = (body: unknown) => new Response(JSON.stringify(body))
@@ -84,6 +85,21 @@ it('gives a listed number no daily count, but still protects whoever it rings', 
   expect(dialled).toBe(11)
   await expect(ask('2', { mine: ME, proof: 'made-up' })).rejects.toThrow('code is not right')
   await expect(ask('2')).rejects.toThrow('limit on calls')
+})
+it('lets the site admin, once proven, ring at any hour without counts, and nobody else', async () => {
+  const { proof } = await proveCaller({ mine: ME, otp: await code() })
+  const ring = (p = proof) => ringNow({ kind: 'person', phone: FRIEND, to: 'Rahul', name: 'TJ', text: 'I will be late', mine: ME, proof: p }, '1')
+  vi.setSystemTime(new Date('2026-12-22T21:30:00Z')) // 3 am in India
+  await expect(ring()).rejects.toThrow('between 10 am')
+  vi.stubEnv('ADMIN_NUMBERS', ME)
+  vi.stubEnv('CALLS_PER_DAY', '1')
+  for (let i = 0; i < 7; i++) await ring()
+  expect(dialled).toBe(7)
+  await expect(ring('made-up')).rejects.toThrow('code is not right')
+  await expect(ask('1')).rejects.toThrow('between 10 am')
+  await set(`blocked:${hidden(FRIEND)}`, true, 60)
+  await expect(ring()).rejects.toThrow('asked not to be called')
+  expect(dialled).toBe(7)
 })
 it('gives no code for a forwarded contact, a foreign number or a message not from Telegram', async () => {
   expect(await share({ phone_number: ME, user_id: 8 })).toContain('someone else')

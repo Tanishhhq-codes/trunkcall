@@ -14,7 +14,7 @@ import { SIMRAN, VOICES } from '../shared/voices.ts'
 import { agentVoices, approve, approveTyped, callCap, callUntil, isFull, placeCall, placedToday } from './calls.ts'
 import { UserError } from './error.ts'
 import { base, bearer, browser, esc, mcpReady, page, signInFor, type Tester } from './mcp-auth.ts'
-import { PER_NUMBER, PER_VISITOR, publicState, screen, ticket, watch } from './open.ts'
+import { isAdmin, PER_NUMBER, PER_VISITOR, publicState, screen, ticket, watch } from './open.ts'
 import { findPlaces } from './places.ts'
 import { visitor } from './sarvam.ts'
 import { addWithin, claim, day, get, hidden, limitsOff, remove, set, unlessOff } from './store.ts'
@@ -36,6 +36,7 @@ async function mayStart(t: Tester, phone: string, person: boolean) {
   const open = await publicState()
   if (!open.open) throw new UserError('The site admin has switched real calling off for now.', 403)
   if (person && !open.people) throw new UserError('Calling people is not set up on this server.', 403)
+  if (isAdmin(t.phone)) return
   if (!callingHours(new Date(), callUntil())) throw new UserError(`trunkcall only rings phones between 10 am and ${callUntil() - 12} pm India time.`, 403)
   if ((await placedToday()) >= callCap()) throw new UserError("Today's shared limit on calls is used up. It starts again at midnight India time.", 429)
   if (((await get<number>(`publicby:${day()}:${t.id}`)) ?? 0) >= PER_VISITOR) throw new UserError(`You can place ${PER_VISITOR} calls a day.`, 429)
@@ -58,9 +59,12 @@ async function dial(t: Tester, id: string): Promise<string> {
   const mine = `publicby:${day()}:${t.id}`, theirs = `publicto:${day()}:${hidden(w.phone)}`, spent: string[] = []
   const count = async (k: string, most: number, why: string) => { if (!(await addWithin(k, 1, most))) throw new UserError(why, 429); spent.push(k) }
   try {
-    await count(mine, PER_VISITOR, `You can place ${PER_VISITOR} calls a day.`)
-    await count(theirs, PER_NUMBER, 'trunkcall has rung this number enough today.')
-    const call = await placeCall(id)
+    const admin = isAdmin(t.phone)
+    if (!admin) {
+      await count(mine, PER_VISITOR, `You can place ${PER_VISITOR} calls a day.`)
+      await count(theirs, PER_NUMBER, 'trunkcall has rung this number enough today.')
+    }
+    const call = await (admin ? placeCall(id, Infinity, Number.MAX_SAFE_INTEGER) : placeCall(id))
     await set(`mcpcall:${call}`, { user: t.id, who: w.who }, DAY)
     await set(`mcpplaced:${id}`, call, DAY)
     await set(`mcplast:${t.id}`, call, DAY)

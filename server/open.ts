@@ -17,8 +17,11 @@ import { botLink, codeRight, telegramReady } from './telegram.ts'
 const env = (k: string) => process.env[k]?.trim() ?? ''
 /** One address can be a whole hostel or phone network, so it gets more than one person does. */
 export const PER_VISITOR = 5, PER_NUMBER = 5, PER_ADDRESS = 25
-/** Numbers with no daily count limit, once proven to be the caller's own. Kept in the settings, never in the code. */
-const unlimited = (own: string) => env('UNLIMITED_NUMBERS').split(',').some((n) => dialable(n) === own)
+const inList = (k: string, own: string) => env(k).split(',').some((n) => dialable(n) === own)
+/** The site admin's own numbers, once proven: any hour, and no counts. Someone who asked not to be called is still never rung. Kept in the settings, never in the code. */
+export const isAdmin = (own: string) => inList('ADMIN_NUMBERS', own)
+/** Numbers with no daily count limit, once proven to be the caller's own. */
+const unlimited = (own: string) => isAdmin(own) || inList('UNLIMITED_NUMBERS', own)
 const flag = async () => (await get<boolean>('public:open')) ?? env('PUBLIC_CALLS') === 'open'
 /** What visitors may do right now. Closed unless calling is set up, limits are kept, and the owner has it open. */
 export async function publicState() {
@@ -112,12 +115,12 @@ export async function ringNow(b: Record<string, any>, ip: string) {
     await screen(person ? `${name}: ${String(b.text ?? '')}` : `${name}: ${String(b.what ?? '').slice(0, 120)}. ${asked(b.questions).map((q) => `${q.label}: ${q.hi} / ${q.en}`).join(' ')}`, person)
     if (!free && !(await count(`public:${day()}:${hidden(ip)}`, unlessOff(PER_ADDRESS)))) throw new UserError('Too many calls came from this internet connection today.', 429)
     // Anyone else is still protected from being rung over and over.
-    if (phone !== free && !(await count(`publicto:${day()}:${hidden(phone)}`, PER_NUMBER))) throw new UserError('trunkcall has rung this number enough today.', 429)
+    if (phone !== free && !isAdmin(free) && !(await count(`publicto:${day()}:${hidden(phone)}`, PER_NUMBER))) throw new UserError('trunkcall has rung this number enough today.', 429)
   }
   const approval = person
     ? await approveTyped({ phone, to: String(b.to ?? '').trim().slice(0, 40), kind: b.ask ? 'ask' : 'tell', text: String(b.text ?? '').slice(0, 240), answer: 'text', lang, name, voice })
     : await approve({ phone, shop: String(b.to ?? '').slice(0, 120), what: String(b.what ?? '').trim().slice(0, 120), questions: asked(b.questions), lang, name, voice })
-  const id = await placeCall(approval.id, undefined, free ? Number.MAX_SAFE_INTEGER : undefined).catch(async (e) => {
+  const id = await placeCall(approval.id, isAdmin(free) ? Infinity : undefined, free ? Number.MAX_SAFE_INTEGER : undefined).catch(async (e) => {
     if (!isFull(e)) throw e
     // Someone else took the last line a moment ago. Nothing rang, so nothing is counted.
     for (const k of counted) await addWithin(k, -1, Number.MAX_SAFE_INTEGER)

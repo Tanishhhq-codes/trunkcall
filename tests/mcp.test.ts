@@ -299,6 +299,17 @@ it('prepares nothing that could not be placed: closed, out of hours, abusive, or
   expect(dialled).toHaveLength(5)
 })
 
+it('lets the site admin ring at any hour without counts, still only after a yes', async () => {
+  vi.stubEnv('ADMIN_NUMBERS', ME)
+  vi.stubEnv('CALLS_PER_DAY', '1')
+  vi.setSystemTime(new Date('2026-12-23T21:30:00Z')) // 3 am in India
+  const { access_token } = await connect()
+  const { use, seen } = await app(access_token!, yes)
+  for (let i = 0; i < 7; i++) expect((await use('call_person', late)).text).toContain('Calling Rahul now')
+  expect(seen).toHaveLength(7)
+  expect(dialled).toHaveLength(7)
+})
+
 it('gives back a call refused before dialling, and reports a finished one as a stranger’s words', async () => {
   const { access_token } = await connect(), { use } = await app(access_token!, yes)
   vi.stubEnv('CALL_ONLY', FRIEND)

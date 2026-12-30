@@ -20,10 +20,10 @@ export const APPROVAL_LASTS = 60 * 60_000
 
 /** "Try it" calls may run until 10 pm: people ring their own phone, moments after asking for it. */
 export const TRY_UNTIL = 22
-/** Automated calls stay between 10 am and 7 pm India time. */
+/** Automated calls stay between 10 am and 7 pm India time. Infinity is for the site admin alone, who may call at any hour. */
 export const callingHours = (now = new Date(), until = 19) => {
   const h = (now.getUTCHours() + 5.5 + now.getUTCMinutes() / 60) % 24
-  return h >= 10 && h < until
+  return until === Infinity || (h >= 10 && h < until)
 }
 
 /** Null means the call may be placed. Anything else is the reason it may not. */
