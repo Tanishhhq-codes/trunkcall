@@ -1,4 +1,4 @@
-<img src="public/og.png" alt="trunkcall: Place one call. We'll make the rest." width="100%">
+<img src="docs/home.jpg" alt="The trunkcall home page: a large marigold on dark blue, and the words Place one call. We'll make the rest." width="100%">
 
 # trunkcall
 
@@ -20,11 +20,11 @@ Most small shops, mechanics and clinics in India don't put prices online. To com
 
 It passes on messages to people too: "Call Mom and ask what's for dinner."
 
-![A result. The best pick is ₹5,500. A shop that said ₹5,200 is not picked, because it did not confirm availability and warranty.](docs/result.png)
+![A result. The best pick is ₹5,500. A shop that said ₹5,200 is not picked, because it did not confirm availability and warranty.](docs/result.jpg)
 *Sample data. The ₹5,200 shop is cheaper but never confirmed stock or warranty, so it is not recommended.*
 
 ## Try it
-![The Try it page. Someone asks for bike servicing in Meerut, then which shop is best, and the chat answers from the ratings.](docs/try-it.jpg)
+![The Try it page. In the chat on the phone, someone asks which of three bike shops is best, and it answers from the ratings and distance.](docs/try-it.jpg)
 *Sample shops and a sample reply.*
 
 | On the [Try it](https://trunkcall-ten.vercel.app/#/try) page | What happens |
@@ -34,10 +34,10 @@ It passes on messages to people too: "Call Mom and ask what's for dinner."
 | **Call a friend or family** | It passes on a short message, if they agree to hear it. |
 | **Call a business** | It finds shops near you and rings the one you pick. |
 
-There is no account to make. Real calls ring Indian numbers only, from 10 am to 11 pm India time. Before your first one you prove your own number with a [free Telegram code](docs/TELEGRAM.md). Each person gets up to five calls a day, and the whole site shares one daily limit to control cost.
+You can hear six voices and choose the one practice calls use. There is no account to make. Real calls ring Indian numbers only, from 10 am to 11 pm India time. Before your first one you prove your own number with a [free Telegram code](docs/TELEGRAM.md). Each person gets up to five calls a day.
 
 ## Use it from your AI app
-![The MCP page: Give your AI a phone. Pick Claude, Claude Code, Codex, Cursor or any other app, and copy the address.](docs/mcp.jpg)
+![The MCP page: Give your AI a phone. Pick Claude Code, Codex, Cursor or any other app. Claude Code is picked, with one command to copy.](docs/mcp.jpg)
 
 trunkcall is also a public MCP server, with five tools: `find_businesses`, `call_business`, `call_person`, `call_me` and `get_call`. Your AI prepares the call, and you approve the number and the words.
 
@@ -94,7 +94,7 @@ The site is React and Vite with an Express server, hosted on Vercel, with Upstas
 
 This was one run on 27 Dec 2026, on written Hindi, Hinglish and English replies. We did not tune on them, but we did not write them blind either, and typed text leaves out speech recognition errors. Most misses were correct answers shown as MAYBE.
 
-619 automated tests pass. They include visiting every state of a small model of the call flow: 201,698 states with two calls at once.
+625 automated tests pass. They include visiting every state of a small model of the call flow: 201,698 states with two calls at once.
 
 **Real calls so far.** Short ones to personal phones, and informal calls to local businesses that were not told beforehand. Some of those businesses did not understand the call, some were confused and some got angry. One personal call was placed from Claude Code through the MCP server on 29 Dec 2026. She answered the question, and it came back in her own words.
 
@@ -145,7 +145,7 @@ Practice calls work with only the Sarvam key. Real calls need the setup in [AGEN
 | `npx tsx scripts/tongues.ts` | The nine extra languages, spoken and heard. A few rupees. |
 | `npm run latency` | Time per practice turn. About ₹14. |
 
-**Public calling** is off by default. It needs the Voice Agents settings and Upstash Redis, then `PUBLIC_CALLS=open`, and a Telegram bot (`npm run telegram -- https://your-site`) or Twilio Verify to check callers. Calling people also needs the second agent. `CALLS_PER_DAY` limits the whole site, and `CALL_LINES` how many calls run at once.
+**Public calling** is off by default. It needs the Voice Agents settings and Upstash Redis, then `PUBLIC_CALLS=open`, and a Telegram bot (`npm run telegram -- https://your-site`) or Twilio Verify to check callers. Calling people also needs the second agent. `CALLS_PER_DAY` limits the whole site (on Vercel, set `LIMITS=on` to always apply it), and `CALL_LINES` how many calls run at once.
 
 **Hosting:** `npx vercel deploy --prod`. Vercel runs several copies of the server, so do not turn on real calls there without Upstash Redis.
 
